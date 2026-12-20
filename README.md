@@ -29,7 +29,7 @@ A playful, tactile **2005 *Barbie: Fairytopia* Bibble-themed** Chemical Engineer
 - **Frontend:** Vite + Vanilla JS + Fredoka/Nunito Typography + Lucide Outline SVG Icons + Fairytopia Palette CSS + PWA (`manifest.webmanifest` & offline `sw.js`)
 - **File reading:** PDF (`pdfjs-dist`) and DOCX (`mammoth`) text extraction runs in the browser (`src/lib/extractText.js`), so no server is needed
 - **Optional server:** Express (`server.js`) still serves the app on Cloud Run, but the app no longer calls its `/api/extract-resource` route
-- **Auth & Data:** Firebase Google Sign-In + Firestore with owner-scoped security rules (`firestore.rules`). Firebase Hosting builds use the project's default database (free on the Spark plan); other builds use the named `bibble-bet-db` database.
+- **Auth & Data:** Firebase Google Sign-In + Firestore with owner-scoped security rules (`firestore.rules`). All builds use the named `bibble-bet-db` database, which sits in the project's free "AI shared quota" group.
 - **Hosting:** Firebase Hosting on the free Spark plan (`firebase.json`), or Google Cloud Run (`asia-south1`) mapped to `bibble-cheme-hub.cloud.run`
 
 ```text
@@ -85,13 +85,12 @@ npm run check-links   # Check every study resource link
 
 ## Free Deploy: Firebase Hosting (no credit card)
 
-The app is fully static, so it runs on Firebase's free **Spark** plan.
+The app is fully static, so Firebase Hosting can serve it for free. The project is a Google AI Studio **Starter tier** project, and its `bibble-bet-db` Firestore database already runs free under the "AI shared quota" (Firestore → bibble-bet-db), so there is no database to create.
 
 **One-time setup**
 1. In the [Firebase console](https://console.firebase.google.com/), open project `elite-pager-1klwk`.
-2. **Firestore Database → Create database** to create the project's *default* database (the Spark plan includes one free database; the named `bibble-bet-db` needs billing).
-3. **Authentication → Settings → Authorized domains:** check that `elite-pager-1klwk.web.app` and `elite-pager-1klwk.firebaseapp.com` are listed (Firebase adds them automatically).
-4. On your computer (Node 18+), in this folder:
+2. **Authentication → Settings → Authorized domains:** check that `elite-pager-1klwk.web.app` and `elite-pager-1klwk.firebaseapp.com` are listed (Firebase adds them automatically).
+3. On your computer (Node 18+), in this folder:
 
 ```bash
 npm install
@@ -104,7 +103,7 @@ npx firebase-tools@latest login
 npm run deploy:firebase
 ```
 
-This builds with `--mode firebase` (default Firestore database) and deploys the site plus `firestore.rules`. The app goes live at https://elite-pager-1klwk.web.app.
+This builds the site and deploys it plus `firestore.rules` (to `bibble-bet-db`). The app goes live at https://elite-pager-1klwk.web.app.
 
 Once that site works, stop the Cloud Run service (Cloud Run → service → Delete) so it can't bill you.
 

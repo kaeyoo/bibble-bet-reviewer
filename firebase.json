@@ -18,7 +18,10 @@
       }
     ]
   },
-  "firestore": {
-    "rules": "firestore.rules"
-  }
+  "firestore": [
+    {
+      "database": "bibble-bet-db",
+      "rules": "firestore.rules"
+    }
+  ]
 }

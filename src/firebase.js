@@ -21,11 +21,9 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-// Firebase Hosting builds (`npm run build:firebase`) use the project's default Firestore
-// database, the only one included in the free Spark plan. Other builds keep the named database.
-const firestoreDatabaseId =
-  import.meta.env.MODE === 'firebase' ? '(default)' : firebaseConfig.firestoreDatabaseId;
-export const db = getFirestore(app, firestoreDatabaseId);
+// Every build uses the named `bibble-bet-db` database. Google AI Studio created it in the
+// project's free "AI shared quota" group, so it needs no billing.
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 export const OperationType = {
   CREATE: 'create',
