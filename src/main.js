@@ -252,7 +252,7 @@ function applyTheme(mode, notify = true) {
   themeMode = mode === 'dark' ? 'dark' : 'light';
   document.body.classList.toggle('theme-dark', themeMode === 'dark');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', themeMode === 'dark' ? '#1A0F2E' : '#FDF6FF');
+  if (meta) meta.setAttribute('content', themeMode === 'dark' ? '#1B1233' : '#FFF6F9');
   const btn = document.getElementById('themeToggleBtn');
   if (btn) {
     btn.innerHTML = iconSvg(themeMode === 'dark' ? 'sun' : 'moon', 20);

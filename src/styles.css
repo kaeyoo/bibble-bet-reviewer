@@ -1,39 +1,58 @@
 /* ==========================================================================
-   Bibble's BET Reviewer v2.0 — Clean Native Mobile-First Design System
-   Exact Palette Tokens · Fredoka + Nunito · 8-pt Grid · 390px -> 1024px+
+   StudyBibble — "Bibble in Fairytopia" Design System
+   Morning Fairy Meadow · Aqua, Orchid, Blush Sky & Meadow Green
+   Fredoka + Nunito · 8-pt Grid · 360px -> 1920px
    ========================================================================== */
 
 :root {
-  --bg-nav: #FDF6FF;
-  --bg-stage: #E7D5FF;
-  --bg-surface: #FFFFFF;
-  --bg-lilac: #F3E8FF;
-  --bg-soft: #FAF5FF;
-  --accent-berry: #D6337D;
-  --accent-berry-deep: #A11E5A;
-  --accent-blush: #FFE1EF;
-  --accent-blush-edge: #F2B5D3;
-  --bibble-mint: #7AC6D8;
-  --doodle: #CBB9F8;
-  --ink-plum: #2A1740;
-  --ink-body: #3E2A57;
-  --ink-muted: #6B5785;
-  --border-soft: #E1CEFA;
-  --border-chip: #DCC8F7;
-  --pass-bg: #E3FCEF;
-  --pass-ink: #117A55;
-  --pass-edge: #16A37A;
-  --error-bg: #FFE6EE;
-  --error-ink: #A11E5A;
-  --hero-yellow: #F7D060;
+  /* Core Bibble in Fairytopia Tokens */
+  --bibble-orchid: #A63DB8;       /* primary: buttons, links, active icons (5.3:1 on white) */
+  --bibble-orchid-deep: #7A3FA8;  /* hover/pressed, active nav label, hero gradient end */
+  --bibble-hair: #DF88E1;         /* decoration and glows only, never text */
+  --bibble-orchid-mist: #F7E6F8;  /* active nav pill, icon tiles, chips */
+  --bibble-aqua: #8FC9D4;         /* fur: progress rings, focus rings, decoration */
+  --bibble-aqua-ink: #26707E;     /* aqua text and icons on white (5.7:1) */
+  --bibble-aqua-mist: #E3F3F6;    /* alternate icon tiles, info chips */
+  --sky-blush: #FFF6F9;           /* page background */
+  --sky-pink: #FCDDE6;            /* top of the sky gradient */
+  --meadow: #A9D3B5;              /* hills (decoration) */
+  --meadow-deep: #4E7D63;         /* success text (4.7:1) */
+  --fairy-glow: #F7D060;          /* sunny CTA, with ink text on it */
+  --ink: #2A1F4A;                 /* headings: Bibble's eye navy-plum */
+  --ink-muted: #6A5A86;           /* secondary text (5.8:1) */
+  --line: #EEDDF0;                /* borders */
+  --surface: #FFFFFF;
+  --shadow-soft: 0 1px 2px rgba(42, 31, 74, 0.04), 0 8px 24px rgba(166, 61, 184, 0.08);
+  --radius-card: 20px;
+  --radius-btn: 14px;
+
+  /* Remapped Legacy Tokens so every existing component picks up Fairytopia */
+  --bg-nav: var(--surface);
+  --bg-stage: var(--bibble-aqua-mist);
+  --bg-surface: var(--surface);
+  --bg-lilac: var(--bibble-orchid-mist);
+  --bg-soft: var(--sky-blush);
+  --accent-berry: var(--bibble-orchid);
+  --accent-berry-deep: var(--bibble-orchid-deep);
+  --accent-blush: var(--bibble-orchid-mist);
+  --accent-blush-edge: #E9C2EE;
+  --bibble-mint: var(--bibble-aqua);
+  --doodle: #C9B4E8;
+  --ink-plum: var(--ink);
+  --ink-body: #3E315E;
+  --border-soft: var(--line);
+  --border-chip: var(--line);
+  --pass-bg: #EBF7F0;
+  --pass-ink: var(--meadow-deep);
+  --pass-edge: var(--meadow-deep);
+  --error-bg: #FDE8EF;
+  --error-ink: #9E2656;
+  --hero-yellow: var(--fairy-glow);
+  --card-shadow: var(--shadow-soft);
 
   --font-display: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
   --font-body: 'Nunito', ui-rounded, system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, monospace;
-
-  --card-shadow: 0 2px 8px rgba(42, 23, 64, 0.06);
-  --radius-card: 20px;
-  --radius-btn: 16px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -43,7 +62,7 @@ html, body {
   padding: 0;
   max-width: 100%;
   overflow-x: clip;
-  background: var(--bg-soft);
+  background: var(--sky-blush);
   color: var(--ink-body);
   font-family: var(--font-body);
   font-size: 15px;
@@ -56,7 +75,7 @@ button, input, select, textarea, a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-berry);
+  outline: 3px solid var(--bibble-aqua);
   outline-offset: 2px;
 }
 
