@@ -28,6 +28,100 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+// Gemini AI Chat status (checks if server-side GEMINI_API_KEY is configured)
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+app.get('/api/chat/status', (_req, res) => {
+  res.json({
+    configured: Boolean(process.env.GEMINI_API_KEY),
+    model: GEMINI_MODEL,
+  });
+});
+
+// Gemini AI Chat proxy for "Talk to Bibble" (answers ANY question like Gemini AI!)
+app.post('/api/chat', async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({
+        error: 'Server Gemini API key is not configured yet.',
+        code: 'NO_SERVER_KEY',
+      });
+    }
+
+    const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-16) : [];
+    if (!rawMessages.length) {
+      return res.status(400).json({ error: 'Please send a question for Bibble.' });
+    }
+
+    const ctxInfo = req.body?.context || {};
+    const termLabel = String(ctxInfo.term || 'TUP BET').slice(0, 60);
+    const activeSubj = ctxInfo.activeSubject ? String(ctxInfo.activeSubject).slice(0, 120) : '';
+    const uploadedHints = String(ctxInfo.uploadedSummary || '').slice(0, 1800);
+
+    const systemText = [
+      "You are Bibble, a playful, super-helpful, brilliant AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot, built inside Bibble's BET Reviewer for TUP Chemical Engineering Technology students.",
+      'Like Gemini AI, you can answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English questions, study tips, or everyday general knowledge.',
+      'Style guidelines:',
+      '- Start occasionally (not every single reply) with a cute short Fairytopia interjection like "Hmp-hmp!" or "Yip-a-loo!" when it fits naturally, then give a clear, accurate, well-structured answer.',
+      '- For STEM/ChemE calculations, show clean step-by-step formulas, units, and exact final numbers.',
+      '- Keep answers concise and easy to read on a mobile screen (use short paragraphs, bullet points, or numbered steps; avoid walls of text unless the user asks for a deep dive).',
+      '- Match the user language naturally (English, Filipino, or Taglish).',
+      `Current student context: Term = ${termLabel}${activeSubj ? `, Active Subject = ${activeSubj}` : ''}.`,
+      uploadedHints ? `Student uploaded notes summary (reference if relevant):\n${uploadedHints}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const contents = rawMessages.map((m) => ({
+      role: m.role === 'model' ? 'model' : 'user',
+      parts: [{ text: String(m.text || '').slice(0, 6000) }],
+    }));
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      GEMINI_MODEL
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const upstream = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 1024,
+        },
+      }),
+    });
+
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      const msg = data?.error?.message || `Gemini API returned ${upstream.status}`;
+      return res.status(upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502).json({
+        error: msg,
+      });
+    }
+
+    const reply = (data?.candidates?.[0]?.content?.parts || [])
+      .map((p) => p.text || '')
+      .join('')
+      .trim();
+
+    if (!reply) {
+      return res.status(502).json({ error: 'Bibble received an empty response. Please try asking again!' });
+    }
+
+    return res.json({
+      ok: true,
+      reply,
+      model: GEMINI_MODEL,
+    });
+  } catch (err) {
+    console.error('Gemini chat error:', err);
+    return res.status(500).json({ error: 'Could not reach Gemini AI right now.' });
+  }
+});
+
 // Extract plain text from uploaded PDF, DOCX, TXT, MD, CSV, or JSON study materials
 app.post('/api/extract-resource', upload.single('file'), async (req, res) => {
   try {

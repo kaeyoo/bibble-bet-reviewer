@@ -102,8 +102,50 @@ function persistMastered() {
   saveProgress(progress);
 }
 
-function playFx(type = 'hmp') {
+const CHEM_BURST_COLORS = ['#D6337D', '#7AC6D8', '#F7D060', '#CBB9F8', '#FFE1EF', '#16A37A'];
+
+function hopElement(el) {
+  if (!el) return;
+  el.classList.remove('is-bibble-hop');
+  void el.offsetWidth;
+  el.classList.add('is-bibble-hop');
+}
+
+function triggerChemBurst(anchorEl = null, count = 12) {
+  const layer = document.getElementById('chemFxLayer');
+  if (!layer || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let cx = window.innerWidth * 0.5;
+  let cy = window.innerHeight * 0.45;
+  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+    const r = anchorEl.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      cx = r.left + r.width / 2;
+      cy = r.top + r.height / 2;
+    }
+  }
+  const shapes = ['', 'is-hex', 'is-diamond'];
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('span');
+    p.className = `chem-particle ${shapes[i % shapes.length]}`;
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+    const dist = 46 + Math.random() * 68;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist - 22;
+    const rot = `${Math.round((Math.random() - 0.5) * 260)}deg`;
+    p.style.left = `${cx - 6}px`;
+    p.style.top = `${cy - 6}px`;
+    p.style.background = CHEM_BURST_COLORS[i % CHEM_BURST_COLORS.length];
+    p.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+    p.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+    p.style.setProperty('--rot', rot);
+    layer.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
+
+function playFx(type = 'hmp', burstEl = null) {
   playBibbleEffect(type, soundOn);
+  if (burstEl) triggerChemBurst(burstEl, type === 'celebrate' ? 14 : 10);
 }
 
 let toastTimer = null;
@@ -188,6 +230,8 @@ function hydrateStaticIcons() {
   document.getElementById('closeTalkBtn').innerHTML = iconSvg('x', 20);
   document.getElementById('closeTimerModal').innerHTML = iconSvg('x', 20);
   document.getElementById('closeInstallModal').innerHTML = iconSvg('x', 20);
+  document.getElementById('chatClearBtn').innerHTML = iconSvg('refresh', 18);
+  document.getElementById('chatKeyBtn').innerHTML = iconSvg('keyRound', 18);
   document.getElementById('chatSendBtn').innerHTML = iconSvg('send', 19);
   syncSoundButtons();
 }
@@ -711,23 +755,23 @@ function renderStudyFeed() {
   });
 }
 
-// Poke Bibble on Home hero
+// Poke Bibble on Home hero (cycles Fairytopia moods + voices + Mermaidia voice-berry Easter egg!)
 const homePokeMoods = [
-  ['welcome', 'Your study buddy is ready!'],
-  ['thinking', 'Lab goggles on — check those units!'],
-  ['celebrate', 'Berry-bowl boost for your streak!'],
-  ['side_eye', 'Did you convert °C to Kelvin yet?'],
+  ['welcome', 'giggle', 'Hee-hee! Ask me anything like Gemini AI!'],
+  ['thinking', 'chatter', 'Lab goggles on — check those units!'],
+  ['celebrate', 'berry', 'Nom-nom-yip! Berry-bowl boost for your streak!'],
+  ['side_eye', 'side_eye', 'Eh-eh-eh! Did you convert °C to Kelvin yet?'],
+  ['panic', 'panic', 'BWAAAH-la-la! Don\'t panic, we\'ll solve it together!'],
+  ['celebrate', 'deep_berry', 'Mhm-mm... (Mermaidia voice-berry activated!)'],
 ];
 let homePokeIdx = 0;
 document.getElementById('homeBibbleSpriteBtn').addEventListener('click', (e) => {
   homePokeIdx = (homePokeIdx + 1) % homePokeMoods.length;
-  const [m, txt] = homePokeMoods[homePokeIdx];
-  document.getElementById('homeBibbleImg').src = SPRITES[m];
+  const [spriteKey, fxKey, txt] = homePokeMoods[homePokeIdx];
+  document.getElementById('homeBibbleImg').src = SPRITES[spriteKey] || SPRITES.welcome;
   document.getElementById('homeHeroSub').textContent = txt;
-  e.currentTarget.classList.remove('is-squished');
-  void e.currentTarget.offsetWidth;
-  e.currentTarget.classList.add('is-squished');
-  playFx(m);
+  hopElement(e.currentTarget);
+  playFx(fxKey, e.currentTarget);
 });
 
 document.getElementById('homeTalkBtn').addEventListener('click', () => openTalkSheet());
@@ -1818,7 +1862,7 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
     if (isRight) {
       quizSessionCorrect++;
       missedQuizItems = missedQuizItems.filter((m) => m.q !== item.q);
-      playFx('celebrate');
+      playFx('celebrate', document.getElementById('quizPrimaryBtn'));
     } else {
       if (!missedQuizItems.some((m) => m.q === item.q)) missedQuizItems.push(item);
       playFx('side_eye');
@@ -2083,7 +2127,13 @@ function runActiveCalculator(calc, silent = false) {
       progress.calcRuns = (progress.calcRuns || 0) + 1;
       recordActivityToday(progress);
       saveProgress(progress);
-      playFx('celebrate');
+      const rc = document.getElementById('calcResultCard');
+      if (rc) {
+        rc.classList.remove('is-flashing');
+        void rc.offsetWidth;
+        rc.classList.add('is-flashing');
+      }
+      playFx('chatter', rc);
     }
   } catch (err) {
     document.getElementById('calcBigNum').textContent = 'Check input';
@@ -2210,11 +2260,53 @@ document.getElementById('progDrillBtn').addEventListener('click', () => {
 });
 
 // =========================================================================
-// 12. TALK TO BIBBLE (BOTTOM SHEET ON MOBILE, DOCKED RIGHT ON DESKTOP)
+// 12. TALK TO BIBBLE (GEMINI AI INSIDE BIBBLE'S WINDOW + FAIRYTOPIA VOICES)
 // =========================================================================
 const talkSheet = document.getElementById('talkSheet');
 const talkBackdrop = document.getElementById('talkBackdrop');
 const chatLog = document.getElementById('chatLog');
+const GEMINI_KEY_STORAGE = 'bibble_gemini_user_key_v1';
+const GEMINI_MODEL_CLIENT = 'gemini-2.5-flash';
+
+let serverGeminiReady = false;
+let chatHistory = [];
+let chatBusy = false;
+
+function getSavedUserGeminiKey() {
+  try {
+    return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function updateAiStatusBadge() {
+  const badge = document.getElementById('chatAiBadge');
+  const status = document.getElementById('chatStatusText');
+  const hasUserKey = Boolean(getSavedUserGeminiKey());
+  if (serverGeminiReady || hasUserKey) {
+    badge.textContent = 'GEMINI';
+    badge.classList.add('is-live');
+    status.textContent = serverGeminiReady ? 'Gemini 2.5 Flash · Ask anything' : 'Personal Gemini Key · Live';
+  } else {
+    badge.textContent = 'AI';
+    badge.classList.remove('is-live');
+    status.textContent = 'Tap key icon for Gemini AI';
+  }
+}
+
+async function checkGeminiServerStatus() {
+  try {
+    const r = await fetch('/api/chat/status');
+    if (r.ok) {
+      const d = await r.json();
+      serverGeminiReady = Boolean(d?.configured);
+    }
+  } catch {
+    serverGeminiReady = false;
+  }
+  updateAiStatusBadge();
+}
 
 function openTalkSheet() {
   playFx('hmp');
@@ -2227,12 +2319,146 @@ function closeTalkSheet() {
   talkBackdrop.classList.add('hidden');
 }
 
-document.getElementById('fabBibbleBtn').addEventListener('click', openTalkSheet);
+document.getElementById('fabBibbleBtn').addEventListener('click', (e) => {
+  hopElement(e.currentTarget);
+  if (talkSheet.classList.contains('is-open')) {
+    playFx('tap');
+    closeTalkSheet();
+  } else {
+    openTalkSheet();
+  }
+});
 document.getElementById('topTalkBtn').addEventListener('click', openTalkSheet);
-document.getElementById('closeTalkBtn').addEventListener('click', closeTalkSheet);
+document.getElementById('closeTalkBtn').addEventListener('click', () => {
+  playFx('tap');
+  closeTalkSheet();
+});
 talkBackdrop.addEventListener('click', closeTalkSheet);
 
-function appendChat(sender, text, moodKey = 'welcome') {
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (talkSheet.classList.contains('is-open')) {
+    playFx('tap');
+    closeTalkSheet();
+  } else if (!document.getElementById('timerModal')?.classList.contains('hidden')) {
+    document.getElementById('timerModal').classList.add('hidden');
+  } else if (!document.getElementById('installModal')?.classList.contains('hidden')) {
+    document.getElementById('installModal').classList.add('hidden');
+  }
+});
+
+// Clickable Bibble avatar in Talk header cycles her Fairytopia voices & bounces!
+const chatPokeSprites = ['welcome', 'celebrate', 'thinking', 'side_eye', 'panic', 'celebrate'];
+let chatPokeIdx = 0;
+document.getElementById('chatAvatarPokeBtn').addEventListener('click', (e) => {
+  chatPokeIdx = (chatPokeIdx + 1) % chatPokeSprites.length;
+  const sp = chatPokeSprites[chatPokeIdx];
+  document.getElementById('chatBibbleAvatar').src = SPRITES[sp] || SPRITES.welcome;
+  hopElement(e.currentTarget);
+  playFx('poke', e.currentTarget);
+});
+
+// Collapsible Gemini API Key drawer
+const chatKeyDrawer = document.getElementById('chatKeyDrawer');
+const chatKeyInput = document.getElementById('chatKeyInput');
+document.getElementById('chatKeyBtn').addEventListener('click', () => {
+  playFx('tap');
+  chatKeyInput.value = getSavedUserGeminiKey();
+  chatKeyDrawer.classList.toggle('hidden');
+  if (!chatKeyDrawer.classList.contains('hidden')) chatKeyInput.focus();
+});
+document.getElementById('chatKeySaveBtn').addEventListener('click', () => {
+  const val = chatKeyInput.value.trim();
+  if (!val) {
+    showToast('Paste your Gemini API key first.');
+    playFx('side_eye');
+    return;
+  }
+  try {
+    localStorage.setItem(GEMINI_KEY_STORAGE, val);
+  } catch {}
+  chatKeyDrawer.classList.add('hidden');
+  updateAiStatusBadge();
+  playFx('berry', document.getElementById('chatKeyBtn'));
+  showToast('Gemini AI key saved locally! Ask Bibble anything.');
+});
+document.getElementById('chatKeyClearBtn').addEventListener('click', () => {
+  try {
+    localStorage.removeItem(GEMINI_KEY_STORAGE);
+  } catch {}
+  chatKeyInput.value = '';
+  chatKeyDrawer.classList.add('hidden');
+  updateAiStatusBadge();
+  playFx('tap');
+  showToast('Saved Gemini key cleared.');
+});
+
+// Reset conversation ("New chat")
+document.getElementById('chatClearBtn').addEventListener('click', () => {
+  chatHistory = [];
+  chatLog.innerHTML = '';
+  playFx('giggle');
+  appendChat(
+    'bibble',
+    'Hmp-hmp! Fresh lab notebook ready! Ask me **anything** — ChemE problems, calculus, physics, AutoCAD, essays, Taglish explanations, or general questions!',
+    'welcome',
+    { silent: true }
+  );
+});
+
+// Safe Markdown formatter (escapes all HTML first, then formats bold, inline code, lists & paragraphs)
+function escapeHtmlStr(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatInlineMd(escaped) {
+  return escaped
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+}
+
+function formatChatMarkdown(rawText) {
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  let html = '';
+  let inUl = false;
+  let inOl = false;
+
+  const closeLists = () => {
+    if (inUl) { html += '</ul>'; inUl = false; }
+    if (inOl) { html += '</ol>'; inOl = false; }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      closeLists();
+      continue;
+    }
+    const ulMatch = line.match(/^[-*•]\s+(.+)/);
+    const olMatch = line.match(/^\d+\.\s+(.+)/);
+    if (ulMatch) {
+      if (inOl) { html += '</ol>'; inOl = false; }
+      if (!inUl) { html += '<ul>'; inUl = true; }
+      html += `<li>${formatInlineMd(escapeHtmlStr(ulMatch[1]))}</li>`;
+    } else if (olMatch) {
+      if (inUl) { html += '</ul>'; inUl = false; }
+      if (!inOl) { html += '<ol>'; inOl = true; }
+      html += `<li>${formatInlineMd(escapeHtmlStr(olMatch[1]))}</li>`;
+    } else {
+      closeLists();
+      html += `<p>${formatInlineMd(escapeHtmlStr(line))}</p>`;
+    }
+  }
+  closeLists();
+  return html || `<p>${escapeHtmlStr(rawText)}</p>`;
+}
+
+function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
   const row = document.createElement('div');
   row.className = `chat-row ${sender === 'user' ? 'is-user' : 'is-bibble'}`;
   if (sender !== 'user') {
@@ -2241,36 +2467,113 @@ function appendChat(sender, text, moodKey = 'welcome') {
     av.src = SPRITES[moodKey] || SPRITES.welcome;
     av.alt = 'Bibble';
     row.appendChild(av);
-    document.getElementById('chatBibbleAvatar').src = SPRITES[moodKey] || SPRITES.welcome;
+    const headerAv = document.getElementById('chatBibbleAvatar');
+    headerAv.src = SPRITES[moodKey] || SPRITES.welcome;
     document.getElementById('fabBibbleImg').src = SPRITES[moodKey] || SPRITES.welcome;
+    if (!opts.silent) hopElement(document.getElementById('chatAvatarPokeBtn'));
   }
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble';
-  bubble.textContent = text;
+  if (sender === 'user') {
+    bubble.textContent = text;
+  } else {
+    bubble.innerHTML = formatChatMarkdown(text);
+    if (opts.showKeyPrompt) {
+      const keyAct = document.createElement('button');
+      keyAct.type = 'button';
+      keyAct.className = 'chat-inline-action';
+      keyAct.innerHTML = `${iconSvg('keyRound', 14)}<span>Connect free Gemini AI key</span>`;
+      keyAct.addEventListener('click', () => {
+        playFx('tap');
+        chatKeyInput.value = getSavedUserGeminiKey();
+        chatKeyDrawer.classList.remove('hidden');
+        chatKeyInput.focus();
+      });
+      bubble.appendChild(keyAct);
+    }
+  }
   row.appendChild(bubble);
   chatLog.appendChild(row);
   chatLog.scrollTop = chatLog.scrollHeight;
-  if (sender !== 'user') playFx(moodKey);
+  if (sender !== 'user' && !opts.silent) {
+    playFx(opts.fxKey || moodKey);
+  }
 }
 
-function solveBibblePrompt(raw) {
-  const q = raw.trim().toLowerCase();
-  if (!q) return;
-  appendChat('user', raw.trim());
-  recordActivityToday(progress);
+function appendThinkingRow() {
+  const row = document.createElement('div');
+  row.className = 'chat-row is-bibble';
+  row.id = 'chatThinkingRow';
+  row.innerHTML = `
+    <img class="chat-row-avatar is-bibble-hop" src="${SPRITES.thinking}" alt="Bibble thinking" />
+    <div class="chat-thinking-bubble">
+      <svg class="thinking-flask-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M12 5h8M14 5v7L7.2 24.4A2.5 2.5 0 0 0 9.4 28h13.2a2.5 2.5 0 0 0 2.2-3.6L18 12V5" stroke="#A11E5A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M9.8 21h12.4l2.1 3.9a1.4 1.4 0 0 1-1.2 2.1H8.9a1.4 1.4 0 0 1-1.2-2.1L9.8 21z" fill="#D6337D" opacity="0.35" />
+        <circle class="flask-b1" cx="14" cy="23" r="1.8" fill="#D6337D" />
+        <circle class="flask-b2" cx="18.2" cy="21.5" r="1.5" fill="#7AC6D8" />
+        <circle class="flask-b3" cx="16" cy="18.5" r="1.3" fill="#A11E5A" />
+      </svg>
+      <span>Bibble is mixing up an answer...</span>
+    </div>
+  `;
+  chatLog.appendChild(row);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return row;
+}
 
-  if (q.includes('open upload') || q === 'upload') {
-    appendChat('bibble', 'Opening Upload & Study! Drop a PDF, DOCX or notes to generate flashcards and a quiz.', 'celebrate');
-    closeTalkSheet();
-    navigateTo('upload');
-    return;
-  }
-  if (q.includes('quiz')) {
-    appendChat('bibble', 'Yip-a-loo! Opening Practice quizzes for your term right now!', 'celebrate');
-    closeTalkSheet();
-    navigateTo('practice');
-    return;
-  }
+function buildBibbleContext() {
+  const uploadedSummary = savedReviewers
+    .slice(0, 4)
+    .map((r) => `- ${r.title} (${r.subjectCode}): ${(r.keyConcepts || []).slice(0, 4).map((c) => c.term).join(', ')}`)
+    .join('\n');
+  return {
+    term: CURRICULUM[currentTerm]?.name || currentTerm,
+    activeSubject: activeSubject ? `${activeSubject.code} — ${activeSubject.title}` : '',
+    uploadedSummary,
+  };
+}
+
+function detectReplyMood(replyText) {
+  const lower = String(replyText || '').toLowerCase();
+  if (/yip-a-loo|great job|congrats|correct|solved|voilà|exact/.test(lower)) return { sprite: 'celebrate', fx: 'sparkle' };
+  if (/careful|watch out|mistake|don't forget|warning/.test(lower)) return { sprite: 'side_eye', fx: 'chatter' };
+  if (/break|rest|sleep|hydrate|tired/.test(lower)) return { sprite: 'sleepy', fx: 'sleepy' };
+  if (/formula|step 1|calculate|equation|molar|integral|derivative/.test(lower)) return { sprite: 'thinking', fx: 'sparkle' };
+  return { sprite: 'welcome', fx: 'sparkle' };
+}
+
+async function callGeminiDirectBrowser(apiKey, history, ctx) {
+  const systemText = [
+    "You are Bibble, a playful, brilliant AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot inside Bibble's BET Reviewer for TUP Chemical Engineering Technology students.",
+    'Like Gemini AI, answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English, or general knowledge.',
+    'Keep answers clear, accurate, concise, and mobile-friendly with step-by-step formulas/units when doing STEM math. Occasionally open with a short cute interjection like "Hmp-hmp!" or "Yip-a-loo!".',
+    `Current context: Term = ${ctx.term}${ctx.activeSubject ? `, Active Subject = ${ctx.activeSubject}` : ''}.`,
+    ctx.uploadedSummary ? `Student uploaded notes:\n${ctx.uploadedSummary}` : '',
+  ].filter(Boolean).join('\n');
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_CLIENT}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: history.slice(-16).map((m) => ({
+        role: m.role === 'model' ? 'model' : 'user',
+        parts: [{ text: m.text }],
+      })),
+      generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error?.message || `Gemini returned ${res.status}`);
+  const reply = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+  if (!reply) throw new Error('Empty reply from Gemini.');
+  return reply;
+}
+
+function tryLocalBibbleSolver(raw) {
+  const q = raw.trim().toLowerCase();
 
   // Molar mass solver
   const mmMatch = raw.trim().match(/(?:molar\s*mass|molecular\s*weight|mw|mm)\s*(?:of\s*)?([A-Z][A-Za-z0-9()·*.\[\]]+)/i);
@@ -2278,12 +2581,11 @@ function solveBibblePrompt(raw) {
     try {
       const res = computeMolarMass(mmMatch[1]);
       const top = res.breakdown.map((b) => `${b.element} ${b.percent.toFixed(1)}%`).join(', ');
-      appendChat('bibble', `Molar mass of ${res.formula} = ${res.molarMass.toFixed(3)} g/mol (${top}).`, 'celebrate');
-      return;
+      return { text: `Molar mass of **${res.formula}** = \`${res.molarMass.toFixed(3)} g/mol\` (${top}).`, mood: 'celebrate' };
     } catch {}
   }
 
-  // Quadratic solver (e.g. "solve 2x^2 - 3x - 2 = 0")
+  // Quadratic solver
   const quadMatch = q.replace(/\s+/g, '').match(/([+-]?\d*\.?\d*)x\^2([+-]\d*\.?\d*)x([+-]\d+\.?\d*)=0/);
   if (quadMatch) {
     const a = quadMatch[1] === '' || quadMatch[1] === '+' ? 1 : quadMatch[1] === '-' ? -1 : parseFloat(quadMatch[1]);
@@ -2293,29 +2595,24 @@ function solveBibblePrompt(raw) {
     if (d >= 0) {
       const r1 = (-b + Math.sqrt(d)) / (2 * a);
       const r2 = (-b - Math.sqrt(d)) / (2 * a);
-      appendChat('bibble', `Discriminant Δ = ${d}. Roots: x = ${r1.toFixed(3)} and x = ${r2.toFixed(3)}!`, 'celebrate');
-    } else {
-      appendChat('bibble', `Discriminant Δ = ${d} < 0, so there are 2 complex roots.`, 'thinking');
+      return { text: `Discriminant \`Δ = ${d}\`. Roots: \`x = ${r1.toFixed(3)}\` and \`x = ${r2.toFixed(3)}\`!`, mood: 'celebrate' };
     }
-    return;
+    return { text: `Discriminant \`Δ = ${d} < 0\`, so there are 2 complex roots.`, mood: 'thinking' };
   }
 
-  // BMI solver (First Term PATHFIT1 prompt)
+  // BMI solver
   const bmiMatch = q.match(/bmi.*?([0-9]*\.?[0-9]+)\s*kg.*?([0-9]*\.?[0-9]+)\s*m/);
   if (bmiMatch) {
     const kg = parseFloat(bmiMatch[1]);
     const m = parseFloat(bmiMatch[2]);
-    const bmi = kg / (m * m);
-    appendChat('bibble', `BMI = ${kg} / (${m})² = ${bmi.toFixed(1)} kg/m²!`, 'celebrate');
-    return;
+    return { text: `BMI = \`${kg} / (${m})² = ${(kg / (m * m)).toFixed(1)} kg/m²\`!`, mood: 'celebrate' };
   }
 
   // Uploaded reviewers search
   for (const rev of savedReviewers) {
     for (const c of rev.keyConcepts || []) {
       if (c.term.length >= 4 && q.includes(c.term.toLowerCase())) {
-        appendChat('bibble', `From your uploaded "${rev.title}" (${rev.subjectCode}): ${c.term} — ${c.definition}`, 'celebrate');
-        return;
+        return { text: `From your uploaded **${rev.title}** (${rev.subjectCode}): **${c.term}** — ${c.definition}`, mood: 'celebrate' };
       }
     }
   }
@@ -2327,8 +2624,7 @@ function solveBibblePrompt(raw) {
     const ka = 1.8e-5;
     const h = (-ka + Math.sqrt(ka * ka + 4 * ka * c0)) / 2;
     const ph = -Math.log10(h);
-    appendChat('bibble', `For ${c0} M acetic acid (Ka = 1.8×10⁻⁵): [H⁺] = ${h.toExponential(2)} M → pH = ${ph.toFixed(2)}!`, 'celebrate');
-    return;
+    return { text: `For **${c0} M** acetic acid (\`Ka = 1.8×10⁻⁵\`): \`[H⁺] = ${h.toExponential(2)} M\` → **pH = ${ph.toFixed(2)}**!`, mood: 'celebrate' };
   }
 
   // Projectile
@@ -2340,42 +2636,23 @@ function solveBibblePrompt(raw) {
     const R = (v0 * v0 * Math.sin(2 * rad)) / 9.81;
     const H = (v0 * v0 * Math.sin(rad) ** 2) / (2 * 9.81);
     const T = (2 * v0 * Math.sin(rad)) / 9.81;
-    appendChat('bibble', `At v₀ = ${v0} m/s, θ = ${deg}°: Range R = ${R.toFixed(2)} m, Max Height H = ${H.toFixed(2)} m, Flight T = ${T.toFixed(2)} s.`, 'celebrate');
-    return;
+    return { text: `At \`v₀ = ${v0} m/s, θ = ${deg}°\`: Range \`R = ${R.toFixed(2)} m\`, Max Height \`H = ${H.toFixed(2)} m\`, Flight \`T = ${T.toFixed(2)} s\`.`, mood: 'celebrate' };
   }
 
-  if (q.includes('limiting')) {
-    appendChat('bibble', 'The limiting reagent is the reactant consumed first—it sets the theoretical yield. Always convert masses to moles before comparing ratios!', 'thinking');
-    return;
-  }
-  if (q.includes('chain rule') || q.includes('derivative')) {
-    appendChat('bibble', 'Chain Rule (MATH1-T): d/dx [f(g(x))] = f\'(g(x)) · g\'(x). Differentiate outside, keep inside, multiply by inner derivative!', 'thinking');
-    return;
-  }
-  if (q.includes('buffer')) {
-    appendChat('bibble', 'A buffer pairs a weak acid with its conjugate base (like CH₃COOH / CH₃COONa) to resist pH shifts: pH = pKa + log₁₀([A⁻]/[HA]).', 'welcome');
-    return;
-  }
-  if (q.includes('beer') || q.includes('lambert')) {
-    appendChat('bibble', 'Beer–Lambert Law (ACHE2A-T): A = ε·b·c, and A = 2 − log₁₀(%T).', 'thinking');
-    return;
-  }
+  if (q.includes('limiting')) return { text: 'The **limiting reagent** is the reactant consumed first—it sets the theoretical yield. Always convert masses to moles before comparing mole ratios!', mood: 'thinking' };
+  if (q.includes('chain rule') || q.includes('derivative')) return { text: '**Chain Rule (MATH1-T):** `d/dx [f(g(x))] = f\'(g(x)) · g\'(x)`. Differentiate outside, keep inside, multiply by inner derivative!', mood: 'thinking' };
+  if (q.includes('buffer')) return { text: 'A **buffer** pairs a weak acid with its conjugate base (`CH₃COOH / CH₃COONa`) to resist pH shifts: `pH = pKa + log₁₀([A⁻]/[HA])`.', mood: 'welcome' };
+  if (q.includes('beer') || q.includes('lambert')) return { text: '**Beer–Lambert Law (ACHE2A-T):** `A = ε·b·c`, and `A = 2 − log₁₀(%T)`.', mood: 'thinking' };
+
   const chemMatch = q.match(/c(\d+)h(\d+)/i);
   if (q.includes('ihd') || q.includes('unsaturation') || chemMatch) {
     const C = chemMatch ? parseInt(chemMatch[1], 10) : 6;
     const H = chemMatch ? parseInt(chemMatch[2], 10) : 6;
     const ihd = (2 * C + 2 - H) / 2;
-    appendChat('bibble', `For C${C}H${H}: IHD = (2(${C}) + 2 − ${H})/2 = ${ihd} (each unit = 1 ring or 1 π bond).`, 'celebrate');
-    return;
+    return { text: `For **C${C}H${H}**: \`IHD = (2(${C}) + 2 − ${H})/2 = ${ihd}\` (each unit = 1 ring or 1 π bond).`, mood: 'celebrate' };
   }
-  if (q.includes('bcc') || q.includes('fcc') || q.includes('crystal')) {
-    appendChat('bibble', 'FMSE Crystal Check: BCC = 2 atoms/cell (APF 0.68), FCC = 4 atoms/cell (APF 0.74 close-packed).', 'thinking');
-    return;
-  }
-  if (q.includes('autocad') || q.includes('cad')) {
-    appendChat('bibble', 'AutoCAD Lab essentials: L (Line), PL (Pline), O (Offset), TR (Trim), F (Fillet), MI (Mirror), F3 (OSNAP), F8 (ORTHO).', 'thinking');
-    return;
-  }
+  if (q.includes('bcc') || q.includes('fcc') || q.includes('crystal')) return { text: '**FMSE Crystal Check:** BCC = 2 atoms/cell (`APF 0.68`), FCC = 4 atoms/cell (`APF 0.74` close-packed).', mood: 'thinking' };
+  if (q.includes('autocad') || q.includes('cad')) return { text: '**AutoCAD Lab essentials:** `L` (Line), `PL` (Pline), `O` (Offset), `TR` (Trim), `F` (Fillet), `MI` (Mirror), `F3` (OSNAP), `F8` (ORTHO).', mood: 'thinking' };
 
   // Search all 19 subject study packs
   const keywords = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['what', 'explain', 'tell', 'about', 'define', 'calculate', 'find', 'give', 'with', 'from'].includes(w));
@@ -2383,20 +2660,115 @@ function solveBibblePrompt(raw) {
     for (const [code, pack] of Object.entries(SUBJECT_PACKS)) {
       for (const wp of pack.workedProblems || []) {
         if (keywords.some((kw) => `${wp.title} ${wp.problem}`.toLowerCase().includes(kw))) {
-          appendChat('bibble', `From ${code} (${wp.title}): ${wp.problem} → ${(wp.steps || []).slice(-1)[0] || ''}`, 'thinking');
-          return;
+          return { text: `From **${code}** (${wp.title}): ${wp.problem} → ${(wp.steps || []).slice(-1)[0] || ''}`, mood: 'thinking' };
         }
       }
       for (const card of pack.extraCards || []) {
         if (keywords.some((kw) => `${card.q} ${card.a}`.toLowerCase().includes(kw))) {
-          appendChat('bibble', `From ${code}: ${card.q} — ${card.a}`, 'thinking');
-          return;
+          return { text: `From **${code}**: ${card.q} — ${card.a}`, mood: 'thinking' };
         }
       }
     }
   }
+  return null;
+}
 
-  appendChat('bibble', 'Hmp-hmp! Try asking for molar mass of H2SO4, pH of 0.1 M acetic acid, projectile range, IHD of C6H6, limiting reagent, or upload your lecture notes!', 'thinking');
+async function solveBibblePrompt(raw) {
+  const trimmed = raw.trim();
+  const q = trimmed.toLowerCase();
+  if (!trimmed || chatBusy) return;
+
+  appendChat('user', trimmed);
+  recordActivityToday(progress);
+
+  // Instant app-navigation commands
+  if (q === 'upload' || q.includes('open upload') || q.includes('upload notes')) {
+    appendChat('bibble', 'Opening **Upload & Study**! Drop a PDF, DOCX or notes to generate flashcards and a quiz.', 'celebrate', { fxKey: 'berry' });
+    closeTalkSheet();
+    navigateTo('upload');
+    return;
+  }
+  if (q === 'quiz me' || q === 'quiz me!' || q.includes('open quiz')) {
+    appendChat('bibble', 'Yip-a-loo! Opening **Practice** quizzes for your term right now!', 'celebrate');
+    closeTalkSheet();
+    navigateTo('practice');
+    return;
+  }
+
+  chatHistory.push({ role: 'user', text: trimmed });
+  const userKey = getSavedUserGeminiKey();
+  const canUseGemini = serverGeminiReady || Boolean(userKey);
+
+  // If Gemini AI is available (server key OR personal key), answer ANY question like Gemini AI!
+  if (canUseGemini) {
+    chatBusy = true;
+    const sendBtn = document.getElementById('chatSendBtn');
+    sendBtn.disabled = true;
+    playFx('curious');
+    const thinkingEl = appendThinkingRow();
+
+    try {
+      const ctx = buildBibbleContext();
+      let reply = '';
+      if (serverGeminiReady) {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: chatHistory, context: ctx }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (data?.code === 'NO_SERVER_KEY' && userKey) {
+            reply = await callGeminiDirectBrowser(userKey, chatHistory, ctx);
+          } else {
+            throw new Error(data?.error || 'Could not reach Gemini AI.');
+          }
+        } else {
+          reply = data.reply;
+        }
+      } else {
+        reply = await callGeminiDirectBrowser(userKey, chatHistory, ctx);
+      }
+
+      thinkingEl.remove();
+      chatHistory.push({ role: 'model', text: reply });
+      const { sprite, fx } = detectReplyMood(reply);
+      appendChat('bibble', reply, sprite, { fxKey: fx });
+      chatBusy = false;
+      sendBtn.disabled = false;
+      return;
+    } catch (err) {
+      thinkingEl.remove();
+      chatBusy = false;
+      sendBtn.disabled = false;
+      // Fall through to local ChemE solver if it matches, else report clearly
+      const localFallback = tryLocalBibbleSolver(trimmed);
+      if (localFallback) {
+        appendChat('bibble', localFallback.text, localFallback.mood);
+        return;
+      }
+      appendChat('bibble', `Hmp-hmp! Gemini AI hit a snag: ${err.message}. Check your key or try again in a moment!`, 'panic', {
+        fxKey: 'side_eye',
+        showKeyPrompt: !serverGeminiReady,
+      });
+      return;
+    }
+  }
+
+  // Offline / no Gemini key configured yet: try instant local ChemE solver first
+  const localHit = tryLocalBibbleSolver(trimmed);
+  if (localHit) {
+    chatHistory.push({ role: 'model', text: localHit.text });
+    appendChat('bibble', localHit.text, localHit.mood);
+    return;
+  }
+
+  appendChat(
+    'bibble',
+    'Hmp-hmp! I can answer **any question like Gemini AI** once a free Google AI Studio key is connected—or ask me offline for molar mass (`H2SO4`), weak acid `pH`, projectile range, `IHD`, quadratics, or any of your 19 BET subjects!',
+    'thinking',
+    { fxKey: 'chatter', showKeyPrompt: true }
+  );
 }
 
 function renderQuickChips() {
@@ -2415,8 +2787,9 @@ function renderQuickChips() {
 document.getElementById('chatForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const inp = document.getElementById('chatInput');
-  solveBibblePrompt(inp.value);
+  const val = inp.value;
   inp.value = '';
+  solveBibblePrompt(val);
 });
 
 // =========================================================================
@@ -2560,6 +2933,12 @@ hydrateStaticIcons();
 populateUploadSubjects();
 renderQuickChips();
 renderSavedLibrary();
-appendChat('bibble', 'Hmp-hmp! I\'m Bibble, your fluffy BET ChemE study buddy. Ask me for a molar mass, weak acid pH, projectile range, or open any subject deck!', 'welcome');
+appendChat(
+  'bibble',
+  'Hmp-hmp! I\'m **Bibble**, your fluffy BET ChemE & Gemini AI study buddy! Ask me **anything** — molar mass, weak acid `pH`, calculus, Taglish explanations, essays, or tap my face for Fairytopia voices!',
+  'welcome',
+  { silent: true }
+);
+checkGeminiServerStatus();
 updatePomoUI();
 applyHashRoute();

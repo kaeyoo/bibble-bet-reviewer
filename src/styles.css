@@ -1386,10 +1386,10 @@ button, input, select, textarea, a {
 }
 
 /* ==========================================================================
-   DESKTOP LAYOUT (>=1024px): Left Sidebar + Centered 720px + Docked Right Chat
+   DESKTOP LAYOUT (>=1024px): Left Sidebar + Centered Study Area + Floating Bibble Chat
    ========================================================================== */
 @media (min-width: 1024px) {
-  .mob-only, .fab-bibble, .sheet-backdrop { display: none !important; }
+  .mob-only { display: none !important; }
 
   .context-bar {
     position: sticky;
@@ -1398,10 +1398,10 @@ button, input, select, textarea, a {
   }
 
   .app-shell {
-    max-width: 1360px;
+    max-width: 1200px;
     margin: 0 auto;
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr) 350px;
+    grid-template-columns: 220px minmax(0, 1fr);
     align-items: start;
   }
 
@@ -1434,7 +1434,8 @@ button, input, select, textarea, a {
   .tab-lbl { font-size: 15px; }
 
   .app-main {
-    padding: 24px 28px 104px;
+    max-width: 780px;
+    padding: 24px 32px 104px;
   }
 
   /* Sticky action bar stays neatly inside center column on desktop */
@@ -1443,31 +1444,378 @@ button, input, select, textarea, a {
     bottom: 0;
     left: auto;
     right: auto;
-    margin: 8px -28px -24px;
-    padding: 14px 28px;
+    margin: 8px -32px -24px;
+    padding: 14px 32px;
     border-radius: 0;
   }
 
-  /* Docked Right Talk Panel */
+  /* Floating 3D Bibble FAB on Desktop (bottom-right) */
+  .fab-bibble {
+    display: inline-flex;
+    right: 24px;
+    bottom: 24px;
+    width: 64px;
+    height: 64px;
+  }
+  .fab-bibble img {
+    width: 52px;
+    height: 52px;
+  }
+
+  /* Floating Bibble AI Chat Window on Desktop (toggleable, with Close & Esc!) */
+  .sheet-backdrop {
+    background: rgba(42, 23, 64, 0.14);
+  }
   .talk-sheet {
-    position: sticky;
-    top: 114px;
-    height: calc(100dvh - 114px);
-    max-height: calc(100dvh - 114px);
-    transform: none !important;
-    border-radius: 0;
-    border-left: 1px solid var(--border-soft);
-    box-shadow: none;
-    z-index: 20;
+    position: fixed;
+    left: auto;
+    right: 24px;
+    bottom: 98px;
+    width: 400px;
+    max-width: calc(100vw - 48px);
+    height: 580px;
+    max-height: calc(100dvh - 124px);
+    border-radius: 24px;
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 18px 48px rgba(42, 23, 64, 0.22);
+    z-index: 70;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(18px) scale(0.96);
+    transform-origin: bottom right;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out;
+  }
+  .talk-sheet.is-open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
   }
 
   .modal-backdrop { align-items: center; }
+}
+
+/* ==========================================================================
+   BIBBLE × CHEME ANIMATIONS & GEMINI AI CHAT ENHANCEMENTS
+   ========================================================================== */
+.row-gap-2 { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+
+/* Berry Hero ChemE Backdrop (Bubbles + Benzene Ring + Erlenmeyer Flask) */
+.berry-hero-card {
+  position: relative;
+  overflow: hidden;
+}
+.berry-hero-copy {
+  position: relative;
+  z-index: 2;
+}
+.hero-bibble-btn {
+  position: absolute;
+  z-index: 2;
+}
+.chem-hero-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.chem-bubble {
+  position: absolute;
+  bottom: -18px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.72), rgba(122, 198, 216, 0.25) 60%, rgba(255, 225, 239, 0.08));
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  animation: chem-bubble-rise 6.5s ease-in infinite;
+}
+.chem-bubble.b1 { left: 10%; width: 12px; height: 12px; animation-duration: 5.8s; animation-delay: 0s; }
+.chem-bubble.b2 { left: 28%; width: 8px; height: 8px; animation-duration: 7.2s; animation-delay: 1.4s; }
+.chem-bubble.b3 { left: 48%; width: 15px; height: 15px; animation-duration: 6.4s; animation-delay: 2.6s; }
+.chem-bubble.b4 { left: 66%; width: 10px; height: 10px; animation-duration: 5.2s; animation-delay: 0.9s; }
+.chem-bubble.b5 { left: 82%; width: 13px; height: 13px; animation-duration: 6.9s; animation-delay: 3.1s; }
+
+.chem-hex-svg {
+  position: absolute;
+  top: 10px;
+  right: 112px;
+  width: 54px;
+  height: 54px;
+  color: rgba(255, 255, 255, 0.16);
+  animation: chem-hex-drift 11s ease-in-out infinite;
+}
+.chem-flask-svg {
+  position: absolute;
+  bottom: 8px;
+  left: 52%;
+  width: 44px;
+  height: 44px;
+  color: rgba(255, 225, 239, 0.15);
+  animation: chem-hex-drift 9s ease-in-out infinite reverse;
+}
+
+@keyframes chem-bubble-rise {
+  0% { transform: translateY(0) translateX(0) scale(0.7); opacity: 0; }
+  15% { opacity: 0.85; }
+  60% { transform: translateY(-95px) translateX(7px) scale(1); opacity: 0.65; }
+  100% { transform: translateY(-190px) translateX(-6px) scale(1.15); opacity: 0; }
+}
+@keyframes chem-hex-drift {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(12deg); }
+}
+
+/* Bibble Fairy Hover & Squash-Stretch Hop */
+.hero-bibble-img {
+  animation: bibble-hover 3.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+@keyframes bibble-hover {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(-1.5deg); }
+}
+.is-squished,
+.is-bibble-hop {
+  animation: bibble-squash-hop 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes bibble-squash-hop {
+  0% { transform: scale(1, 1) translateY(0); }
+  22% { transform: scale(1.15, 0.84) translateY(4px); }
+  52% { transform: scale(0.92, 1.12) translateY(-10px) rotate(-4deg); }
+  76% { transform: scale(1.04, 0.96) translateY(1px) rotate(2deg); }
+  100% { transform: scale(1, 1) translateY(0) rotate(0deg); }
+}
+
+/* Floating Bibble FAB gentle bob + pastel aura ring */
+.fab-bibble {
+  animation: fab-bob 3.4s ease-in-out infinite;
+}
+.fab-bibble::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid rgba(214, 51, 125, 0.32);
+  pointer-events: none;
+  animation: fab-aura-pulse 2.8s ease-out infinite;
+}
+@keyframes fab-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes fab-aura-pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  75% { transform: scale(1.24); opacity: 0; }
+  100% { transform: scale(1.24); opacity: 0; }
+}
+
+/* Calculator Berry Result Card Rotating Orbital + Solve Flash */
+.berry-result-card {
+  position: relative;
+  overflow: hidden;
+}
+.berry-result-card > *:not(.chem-orbit-bg) {
+  position: relative;
+  z-index: 2;
+}
+.chem-orbit-bg {
+  position: absolute;
+  right: -22px;
+  top: -18px;
+  width: 132px;
+  height: 132px;
+  color: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: 1;
+  animation: chem-orbit-spin 22s linear infinite;
+}
+@keyframes chem-orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.berry-result-card.is-flashing {
+  animation: result-reagent-flash 420ms ease-out;
+}
+@keyframes result-reagent-flash {
+  0% { filter: brightness(1.16); transform: scale(1.01); }
+  100% { filter: brightness(1); transform: scale(1); }
+}
+
+/* Liquid Reagent Shimmer on Mastery Progress Bars */
+.progress-fill {
+  position: relative;
+  overflow: hidden;
+}
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: translateX(-100%);
+  animation: progress-shimmer 2.8s ease-in-out infinite;
+}
+@keyframes progress-shimmer {
+  0% { transform: translateX(-100%); }
+  60%, 100% { transform: translateX(120%); }
+}
+
+/* Talk to Bibble: Clickable Avatar, AI Badge, Key Drawer, Markdown & Bubbling Flask Thinking */
+.talk-sheet-header .icon-sq-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.talk-sheet-header .card-title {
+  font-size: 15px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.talk-sheet-header .caption {
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-avatar-poke {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 160ms ease-out;
+}
+.chat-avatar-poke:hover { transform: scale(1.08); }
+.chat-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-blush);
+  color: var(--accent-berry-deep);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chat-ai-badge.is-live {
+  background: var(--pass-bg);
+  color: var(--pass-ink);
+}
+.chat-key-drawer {
+  padding: 12px 16px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chat-key-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+/* Rich Formatted AI Chat Bubbles */
+.chat-bubble p { margin: 0 0 6px; }
+.chat-bubble p:last-child { margin-bottom: 0; }
+.chat-bubble ul,
+.chat-bubble ol {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.chat-bubble ul:last-child,
+.chat-bubble ol:last-child { margin-bottom: 0; }
+.chat-bubble code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(42, 23, 64, 0.08);
+}
+.chat-row.is-user .chat-bubble code {
+  background: rgba(255, 255, 255, 0.22);
+}
+.chat-bubble strong { font-weight: 800; }
+.chat-inline-action {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-chip);
+  background: var(--bg-surface);
+  color: var(--accent-berry-deep);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chat-inline-action:hover { border-color: var(--accent-berry); background: var(--accent-blush); }
+
+/* Animated Bubbling Erlenmeyer Flask Thinking Bubble */
+.chat-thinking-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  border-bottom-left-radius: 6px;
+  background: var(--bg-lilac);
+  color: var(--ink-plum);
+  font-size: 13px;
+  font-weight: 700;
+}
+.thinking-flask-svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.flask-b1 { animation: flask-bubble-pop 1.1s ease-in-out infinite 0s; }
+.flask-b2 { animation: flask-bubble-pop 1.1s ease-in-out infinite 0.35s; }
+.flask-b3 { animation: flask-bubble-pop 1.1s ease-in-out infinite 0.7s; }
+@keyframes flask-bubble-pop {
+  0% { transform: translateY(3px); opacity: 0.2; }
+  50% { transform: translateY(-4px); opacity: 1; }
+  100% { transform: translateY(-9px); opacity: 0; }
+}
+
+/* Global 60fps ChemE Celebration Particle Burst Layer */
+.chem-fx-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 98;
+}
+.chem-particle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  will-change: transform, opacity;
+  animation: chem-particle-burst 850ms cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+}
+.chem-particle.is-hex {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+}
+.chem-particle.is-diamond {
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+@keyframes chem-particle-burst {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
+  70% { opacity: 0.95; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(var(--rot)); opacity: 0; }
 }
 
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

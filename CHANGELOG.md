@@ -12,6 +12,25 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [2.2.0] - 2026-12-20
+
+### Added
+- **Gemini AI Inside Talk to Bibble (`server.js`, `src/main.js`, `index.html`, `src/styles.css`):**
+  - Powered the existing **Talk to Bibble** window with **Gemini 2.5 Flash** (`POST /api/chat`, `GET /api/chat/status`) so Bibble can answer **any question** (ChemE, chemistry, calculus, physics, AutoCAD, essays, Tagalog/Taglish/English, general knowledge) with multi-turn memory and automatic awareness of the active term, subject, and uploaded study notes.
+  - Upgraded desktop (`≥1024px`) from a fixed right column to a **floating Bibble AI chat window** toggled by the bottom-right floating 3D Bibble button, complete with a visible **`×` Close button**, **`Escape` key** shortcut, and backdrop dismiss.
+  - Added **New Chat** (`refresh`) and **AI Key** (`keyRound`) buttons in the Talk header with a collapsible optional Google AI Studio key drawer (stored only in browser `localStorage`) so full Gemini AI works even on static hosting or without a server key, alongside graceful offline ChemE solver fallback and safe Markdown formatting (bold, inline code/formulas, bullet & numbered lists).
+- **Bibble × Chemical Engineering Theme Animations (`src/styles.css`, `index.html`, `src/main.js`):**
+  - Rising translucent pastel ChemE bubbles, floating benzene-ring SVG, and Erlenmeyer flask silhouettes inside the Berry Hero card.
+  - Animated **bubbling Erlenmeyer flask** thinking indicator while Bibble mixes up a Gemini AI response.
+  - Rotating atomic orbital accent + reagent flash on the Calculator Berry Result card, iridescent liquid shimmer on mastery progress bars, floating Bibble hover + pastel aura ring on the FAB, squash-and-stretch Bibble poke hops, and 60fps pastel berry/hexagon/sparkle celebration particle bursts on correct quiz answers, calculator solves, and Bibble pokes (fully respecting `prefers-reduced-motion`).
+- **12-Voice Authentic Fairytopia Bibble Audio Engine (`src/lib/bibbleVoice.js`):**
+  - Rebuilt Web Audio synthesis with a parallel 3-formant vocal tract (F1/F2/F3), vowel shaping, rolled tongue-trill AM, lip-pop plosives, and subtle pitch jitter for 12 distinct *Fairytopia* / *Mermaidia*-inspired voice reactions across every touch (`tap` 3-variant cycle, `hmp`, `giggle`, `celebrate` "yip-a-loo!", `side_eye` "eh-eh-eh!", `chatter`, `curious` bubbling flask, `sparkle`, `berry` "nom-nom-yip!", `panic` Mermaidia opera vibrato, `sleepy` purr-sigh, and a hidden Mermaidia deep voice-berry Easter egg when poking Bibble).
+
+### Changed
+- Bumped Service Worker cache (`public/sw.js`) to `bibble-bet-app-v2.2`.
+
+---
+
 ## [2.1.0] - 2026-12-20
 
 ### Added

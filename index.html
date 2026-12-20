@@ -119,10 +119,25 @@
 
         <!-- Talk to Bibble Berry Hero Card -->
         <div class="berry-hero-card">
+          <div class="chem-hero-stage" aria-hidden="true">
+            <span class="chem-bubble b1"></span>
+            <span class="chem-bubble b2"></span>
+            <span class="chem-bubble b3"></span>
+            <span class="chem-bubble b4"></span>
+            <span class="chem-bubble b5"></span>
+            <svg class="chem-hex-svg hex1" viewBox="0 0 64 64" fill="none">
+              <polygon points="32,6 54,19 54,45 32,58 10,45 10,19" stroke="currentColor" stroke-width="2.2" />
+              <circle cx="32" cy="32" r="13" stroke="currentColor" stroke-width="1.8" stroke-dasharray="5 4" />
+            </svg>
+            <svg class="chem-flask-svg" viewBox="0 0 64 64" fill="none">
+              <path d="M24 10h16M27 10v14L14 48a5 5 0 0 0 4.3 7.5h27.4A5 5 0 0 0 50 48L37 24V10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M19 41h26" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 3" />
+            </svg>
+          </div>
           <div class="berry-hero-copy">
-            <div class="hero-kicker">BIBBLE'S CORNER</div>
+            <div class="hero-kicker">BIBBLE'S CORNER · GEMINI AI</div>
             <h2 class="hero-card-title">Talk to Bibble</h2>
-            <p id="homeHeroSub" class="hero-card-sub">Your study buddy is ready.</p>
+            <p id="homeHeroSub" class="hero-card-sub">Ask anything — ChemE, math &amp; beyond.</p>
             <button id="homeTalkBtn" class="btn-yellow" type="button">
               <span>Tap Bibble</span>
               <span data-ico="arrowRight"></span>
@@ -692,6 +707,12 @@
 
         <!-- Berry Result Card (Fredoka 40 big value + unit + substituted equation) -->
         <div id="calcResultCard" class="berry-result-card">
+          <svg class="chem-orbit-bg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <circle cx="60" cy="60" r="8" fill="currentColor" opacity="0.22" />
+            <ellipse cx="60" cy="60" rx="46" ry="18" stroke="currentColor" stroke-width="1.6" transform="rotate(30 60 60)" />
+            <ellipse cx="60" cy="60" rx="46" ry="18" stroke="currentColor" stroke-width="1.6" transform="rotate(-30 60 60)" />
+            <ellipse cx="60" cy="60" rx="46" ry="18" stroke="currentColor" stroke-width="1.6" transform="rotate(90 60 60)" />
+          </svg>
           <div class="hero-kicker">COMPUTED RESULT</div>
           <div class="result-big-row">
             <span id="calcBigNum" class="result-big-num font-mono">60.052</span>
@@ -802,15 +823,36 @@
     <aside id="talkSheet" class="talk-sheet" aria-label="Talk to Bibble">
       <div class="talk-sheet-header">
         <div class="row-gap-10 min-w-0">
-          <span class="brand-tile"><img id="chatBibbleAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" /></span>
+          <button id="chatAvatarPokeBtn" class="brand-tile chat-avatar-poke" type="button" aria-label="Poke Bibble for a Fairytopia voice">
+            <img id="chatBibbleAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" />
+          </button>
           <div class="min-w-0">
-            <div class="card-title">Talk to Bibble</div>
-            <div id="chatStatusText" class="caption">Your ChemE study buddy</div>
+            <div class="row-gap-6">
+              <div class="card-title">Talk to Bibble</div>
+              <span id="chatAiBadge" class="chat-ai-badge">AI</span>
+            </div>
+            <div id="chatStatusText" class="caption">Gemini AI · Ask anything</div>
           </div>
         </div>
-        <div class="row-gap-6">
+        <div class="row-gap-2">
+          <button id="chatClearBtn" class="icon-sq-btn" type="button" aria-label="Start new chat" title="New chat"></button>
+          <button id="chatKeyBtn" class="icon-sq-btn" type="button" aria-label="Gemini API key settings" title="Gemini API key"></button>
           <button id="chatSoundBtn" class="icon-sq-btn" type="button" aria-label="Toggle sound effects"></button>
-          <button id="closeTalkBtn" class="icon-sq-btn mob-only" type="button" aria-label="Close chat"></button>
+          <button id="closeTalkBtn" class="icon-sq-btn" type="button" aria-label="Close chat" title="Close (Esc)"></button>
+        </div>
+      </div>
+
+      <!-- Optional Collapsible Gemini AI Key Drawer (stored only in browser localStorage) -->
+      <div id="chatKeyDrawer" class="chat-key-drawer hidden">
+        <div class="caption">
+          <strong>Gemini AI Key</strong> (optional): Get a free key at
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="link-btn">Google AI Studio</a>
+          to unlock full Gemini 2.5 Flash answers if not set on the server.
+        </div>
+        <div class="row-gap-8">
+          <input id="chatKeyInput" class="bet-input chat-key-input" type="password" placeholder="Paste AIza... Gemini API key" autocomplete="off" aria-label="Gemini API key" />
+          <button id="chatKeySaveBtn" class="btn-secondary btn-sm" type="button">Save</button>
+          <button id="chatKeyClearBtn" class="outline-chip-btn btn-sm" type="button">Clear</button>
         </div>
       </div>
 
@@ -819,7 +861,7 @@
       <div id="quickChips" class="chip-scroller chat-chips" aria-label="Quick study prompts"></div>
 
       <form id="chatForm" class="chat-input-bar">
-        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble (e.g. 'molar mass of H2SO4')..." autocomplete="off" aria-label="Ask Bibble a question" />
+        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble anything (ChemE, math, Taglish...)" autocomplete="off" aria-label="Ask Bibble a question" />
         <button id="chatSendBtn" class="chat-send-btn" type="submit" aria-label="Send message"></button>
       </form>
     </aside>
@@ -895,6 +937,9 @@
       </div>
     </div>
   </div>
+
+  <!-- CHEME CELEBRATION PARTICLE LAYER (60fps, pointer-events: none) -->
+  <div id="chemFxLayer" class="chem-fx-layer" aria-hidden="true"></div>
 
   <!-- TOAST NOTIFICATION -->
   <div id="appToast" class="app-toast hidden" role="status" aria-live="polite"></div>
