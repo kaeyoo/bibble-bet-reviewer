@@ -16,85 +16,114 @@
   <title>StudyBibble — ChemE Study Hub</title>
 </head>
 <body>
-  <!-- TOP APP BAR (56px sticky, --bg-nav) -->
-  <header class="top-bar">
-    <div class="top-bar-inner">
-      <button id="brandBtn" class="brand-btn" type="button" aria-label="Go to Home">
-        <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="StudyBibble" /></span>
-        <span class="brand-title">StudyBibble</span>
-      </button>
-
-      <div class="top-bar-actions">
-        <span class="dept-pill">CHEM ENG</span>
-        <button id="topTimerPill" class="icon-pill-btn" type="button" aria-label="Focus Timer">
-          <span id="topTimerIcon"></span>
-          <span id="topTimerText" class="timer-pill-text">25:00</span>
-        </button>
-        <button id="topTalkBtn" class="icon-sq-btn mob-only" type="button" aria-label="Talk to Bibble"><span data-ico="messageCircle"></span></button>
-        <button id="themeToggleBtn" class="icon-sq-btn" type="button" aria-pressed="false" aria-label="Toggle Starlight dark mode" title="Starlight Night Mode"></button>
-        <button id="soundToggleBtn" class="icon-sq-btn" type="button" aria-pressed="true" aria-label="Toggle Bibble sound effects"></button>
-        <button id="topAvatarBtn" class="icon-sq-btn hidden" type="button" aria-label="Account"></button>
-      </div>
-    </div>
-  </header>
-
-  <!-- CONTEXT ROW (Term picker + Sign in chip) -->
-  <div class="context-bar">
-    <div class="context-bar-inner">
-      <div class="term-select-wrap">
-        <select id="termSelect" class="term-chip-select" aria-label="Select Term">
-          <option value="first">First Term</option>
-          <option value="second" selected>Second Term</option>
-          <option value="third">Third Term</option>
-        </select>
-      </div>
-
-      <button id="authBtn" class="outline-chip-btn" type="button">
-        <span id="authBtnIcon"></span>
-        <span>Sign in with Google</span>
-      </button>
-
-      <div id="userChip" class="user-chip hidden">
-        <img id="userPhoto" alt="Profile photo" />
-        <span id="userName"></span>
-        <button id="signOutBtn" class="link-btn" type="button">Sign out</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- AUTH ALERT BANNER -->
-  <div id="authAlert" class="auth-alert-wrap hidden">
-    <div id="authAlertInner" class="alert-banner" role="alert"></div>
-  </div>
-
-  <!-- APP SHELL: Left Sidebar (Desktop >=1024px) | Main Center Column (780px) | Floating Bibble Chat -->
+  <!-- APP SHELL: Full-Height Left Sidebar (Desktop >=1024px) | Workspace Pane (Top Bar + Content) -->
   <div class="app-shell">
-    <!-- PRIMARY NAVIGATION (Bottom Tab Bar on Mobile, Left Sidebar on Desktop >=1024px) -->
-    <nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
-      <button class="tab-btn is-active" data-tab="home" type="button">
-        <span class="tab-ico" data-ico="home"></span>
-        <span class="tab-lbl">Home</span>
-      </button>
-      <button class="tab-btn" data-tab="subjects" type="button">
-        <span class="tab-ico" data-ico="bookOpen"></span>
-        <span class="tab-lbl">Subjects</span>
-      </button>
-      <button class="tab-btn" data-tab="practice" type="button">
-        <span class="tab-ico" data-ico="zap"></span>
-        <span class="tab-lbl">Practice</span>
-      </button>
-      <button class="tab-btn" data-tab="tools" type="button">
-        <span class="tab-ico" data-ico="calculator"></span>
-        <span class="tab-lbl">Tools</span>
-      </button>
-      <button class="tab-btn" data-tab="progress" type="button">
-        <span class="tab-ico" data-ico="trendingUp"></span>
-        <span class="tab-lbl">Progress</span>
-      </button>
-    </nav>
+    <!-- FULL-HEIGHT LEFT SIDEBAR (Desktop >=1024px) · Transparent wrapper on Mobile (<1024px) -->
+    <aside id="appSidebar" class="app-sidebar" aria-label="StudyBibble navigation">
+      <div id="sidebarBrandSlot" class="sidebar-brand-slot desk-only"></div>
+      <div id="sidebarTermSlot" class="sidebar-term-slot desk-only"></div>
 
-    <!-- MAIN CONTENT COLUMN -->
-    <main id="appMain" class="app-main">
+      <!-- PRIMARY NAVIGATION (Bottom Tab Bar on Mobile, Vertical Nav inside Sidebar on Desktop >=1024px) -->
+      <nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
+        <button class="tab-btn is-active" data-tab="home" type="button">
+          <span class="tab-ico" data-ico="home"></span>
+          <span class="tab-lbl">Home</span>
+        </button>
+        <button class="tab-btn" data-tab="subjects" type="button">
+          <span class="tab-ico" data-ico="bookOpen"></span>
+          <span class="tab-lbl">Subjects</span>
+        </button>
+        <button class="tab-btn" data-tab="practice" type="button">
+          <span class="tab-ico" data-ico="zap"></span>
+          <span class="tab-lbl">Practice</span>
+        </button>
+        <button class="tab-btn" data-tab="tools" type="button">
+          <span class="tab-ico" data-ico="calculator"></span>
+          <span class="tab-lbl">Tools</span>
+        </button>
+        <button class="tab-btn" data-tab="progress" type="button">
+          <span class="tab-ico" data-ico="trendingUp"></span>
+          <span class="tab-lbl">Progress</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-spacer desk-only" aria-hidden="true"></div>
+
+      <!-- Bibble's Corner Mini Card (Desktop Sidebar) -->
+      <button id="sidebarTalkCard" class="sidebar-bibble-card desk-only" type="button" aria-label="Talk to Bibble">
+        <span class="sidebar-bibble-thumb">
+          <img src="/sprites/bibble_welcome_flask.png" alt="" aria-hidden="true" />
+        </span>
+        <span class="sidebar-bibble-copy">
+          <span class="sidebar-bibble-title">Bibble's corner</span>
+          <span class="sidebar-bibble-sub">Stuck? Ask Bibble</span>
+        </span>
+      </button>
+
+      <div id="sidebarAccountSlot" class="sidebar-account-slot desk-only"></div>
+      <div class="sidebar-meadow desk-only" aria-hidden="true"></div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE PANE (Sticky Top Bar + Mobile Context Bar + Main Content) -->
+    <div class="app-workspace">
+      <!-- TOP APP BAR (Mobile: 56px sticky with logo; Desktop >=1024px: 64px slim translucent bar, actions right) -->
+      <header class="top-bar">
+        <div class="top-bar-inner">
+          <div id="mobileBrandSlot" class="mobile-brand-slot">
+            <button id="brandBtn" class="brand-btn" type="button" aria-label="Go to Home">
+              <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="StudyBibble" /></span>
+              <span class="brand-title">StudyBibble</span>
+            </button>
+          </div>
+
+          <div class="top-bar-actions">
+            <span class="dept-pill">CHEM ENG</span>
+            <button id="topTimerPill" class="icon-pill-btn" type="button" aria-label="Focus Timer">
+              <span id="topTimerIcon"></span>
+              <span id="topTimerText" class="timer-pill-text">25:00</span>
+            </button>
+            <button id="topTalkBtn" class="icon-sq-btn mob-only" type="button" aria-label="Talk to Bibble"><span data-ico="messageCircle"></span></button>
+            <button id="themeToggleBtn" class="icon-sq-btn" type="button" aria-pressed="false" aria-label="Toggle Starlight dark mode" title="Starlight Night Mode"></button>
+            <button id="soundToggleBtn" class="icon-sq-btn" type="button" aria-pressed="true" aria-label="Toggle Bibble sound effects"></button>
+          </div>
+        </div>
+      </header>
+
+      <!-- CONTEXT ROW (Mobile/Tablet <1024px non-sticky 48px; hidden on Desktop >=1024px where controls live in sidebar) -->
+      <div class="context-bar">
+        <div class="context-bar-inner">
+          <div id="mobileTermSlot" class="term-select-wrap">
+            <select id="termSelect" class="term-chip-select" aria-label="Select Term">
+              <option value="first">First Term</option>
+              <option value="second" selected>Second Term</option>
+              <option value="third">Third Term</option>
+            </select>
+          </div>
+
+          <div id="mobileAccountSlot" class="account-slot">
+            <button id="authBtn" class="outline-chip-btn" type="button">
+              <span id="authBtnIcon"></span>
+              <span>Sign in with Google</span>
+            </button>
+
+            <div id="userChip" class="user-chip hidden">
+              <img id="userPhoto" alt="Profile photo" />
+              <span id="userName"></span>
+              <button id="signOutBtn" class="link-btn" type="button">Sign out</button>
+            </div>
+
+            <button id="topAvatarBtn" class="icon-sq-btn hidden" type="button" aria-label="Account"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUTH ALERT BANNER -->
+      <div id="authAlert" class="auth-alert-wrap hidden">
+        <div id="authAlertInner" class="alert-banner" role="alert"></div>
+      </div>
+
+      <!-- MAIN CONTENT COLUMN -->
+      <main id="appMain" class="app-main">
       <!-- ==================== 1. HOME SCREEN ==================== -->
       <section id="screen-home" class="screen">
         <header class="page-head">
@@ -162,10 +191,10 @@
           <span class="chev-muted" data-ico="chevronRight"></span>
         </button>
 
-        <!-- Study Modules 2-Column Grid (6 Compact Tiles) -->
+        <!-- Study Modules Grid (2 cols <1280px, 3 cols >=1280px) -->
         <div class="section-block">
           <h2 class="section-title">Study modules</h2>
-          <div class="grid-2-fixed">
+          <div class="grid-2-fixed modules-grid">
             <button class="module-tile" data-nav="subjects" type="button">
               <span class="icon-tile tint-lilac" data-ico="bookOpen"></span>
               <span class="card-title">Subjects</span>
@@ -885,57 +914,58 @@
           <button id="settingsInstallBtn" class="btn-secondary btn-sm" type="button">Install</button>
         </div>
       </section>
-    </main>
-
-    <!-- TALK TO BIBBLE (Full-Height Bottom Sheet on Mobile, Floating Window on Desktop >=1024px) -->
-    <aside id="talkSheet" class="talk-sheet" aria-label="Talk to Bibble">
-      <div class="talk-sheet-header">
-        <div class="row-gap-10 min-w-0">
-          <button id="chatAvatarPokeBtn" class="brand-tile chat-avatar-poke" type="button" aria-label="Poke Bibble for a Fairytopia voice">
-            <img id="chatBibbleAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" />
-          </button>
-          <div class="min-w-0">
-            <div class="row-gap-6">
-              <div class="card-title">Talk to Bibble</div>
-              <span id="chatAiBadge" class="chat-ai-badge">AI</span>
-            </div>
-            <div id="chatStatusText" class="caption">Your ChemE study buddy</div>
-          </div>
-        </div>
-        <div class="row-gap-2">
-          <button id="chatHistoryBtn" class="icon-sq-btn" type="button" aria-label="Chat history" title="Chat history"></button>
-          <button id="chatClearBtn" class="icon-sq-btn" type="button" aria-label="Start new chat" title="New chat"></button>
-          <button id="chatSoundBtn" class="icon-sq-btn" type="button" aria-label="Toggle sound effects"></button>
-          <button id="closeTalkBtn" class="icon-sq-btn" type="button" aria-label="Close chat" title="Close (Esc)"></button>
-        </div>
-      </div>
-
-      <!-- Collapsible Bibble Chat History Drawer -->
-      <div id="chatHistoryDrawer" class="chat-history-drawer hidden">
-        <div class="row-between">
-          <span class="overline">SAVED STUDY CHATS</span>
-          <button id="chatHistoryNewBtn" class="link-btn" type="button">+ New chat</button>
-        </div>
-        <div id="chatHistoryList" class="chat-history-list"></div>
-      </div>
-
-      <div id="chatLog" class="chat-log"></div>
-
-      <div id="quickChips" class="chip-scroller chat-chips" aria-label="Quick study prompts"></div>
-
-      <!-- Attached File / Image Preview Chip -->
-      <div id="chatAttachPreview" class="chat-attach-preview hidden"></div>
-
-      <form id="chatForm" class="chat-input-bar">
-        <input id="chatFileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json,image/png,image/jpeg,image/webp" class="hidden" aria-label="Upload PDF, DOCX, text, or image for Bibble" />
-        <input id="chatCameraInput" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo with camera for Bibble" />
-        <button id="chatAttachBtn" class="chat-attach-btn" type="button" aria-label="Attach a file or image" title="Attach PDF, DOCX, notes, or image"></button>
-        <button id="chatCameraBtn" class="chat-attach-btn" type="button" aria-label="Take a photo with camera" title="Take photo of a problem"></button>
-        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble, attach or snap..." autocomplete="off" aria-label="Ask Bibble a question" />
-        <button id="chatSendBtn" class="chat-send-btn" type="submit" aria-label="Send message"></button>
-      </form>
-    </aside>
+      </main>
+    </div>
   </div>
+
+  <!-- TALK TO BIBBLE (Full-Height Bottom Sheet on Mobile, Floating Window on Desktop >=1024px) -->
+  <aside id="talkSheet" class="talk-sheet" aria-label="Talk to Bibble">
+    <div class="talk-sheet-header">
+      <div class="row-gap-10 min-w-0">
+        <button id="chatAvatarPokeBtn" class="brand-tile chat-avatar-poke" type="button" aria-label="Poke Bibble for a Fairytopia voice">
+          <img id="chatBibbleAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" />
+        </button>
+        <div class="min-w-0">
+          <div class="row-gap-6">
+            <div class="card-title">Talk to Bibble</div>
+            <span id="chatAiBadge" class="chat-ai-badge">AI</span>
+          </div>
+          <div id="chatStatusText" class="caption">Your ChemE study buddy</div>
+        </div>
+      </div>
+      <div class="row-gap-2">
+        <button id="chatHistoryBtn" class="icon-sq-btn" type="button" aria-label="Chat history" title="Chat history"></button>
+        <button id="chatClearBtn" class="icon-sq-btn" type="button" aria-label="Start new chat" title="New chat"></button>
+        <button id="chatSoundBtn" class="icon-sq-btn" type="button" aria-label="Toggle sound effects"></button>
+        <button id="closeTalkBtn" class="icon-sq-btn" type="button" aria-label="Close chat" title="Close (Esc)"></button>
+      </div>
+    </div>
+
+    <!-- Collapsible Bibble Chat History Drawer -->
+    <div id="chatHistoryDrawer" class="chat-history-drawer hidden">
+      <div class="row-between">
+        <span class="overline">SAVED STUDY CHATS</span>
+        <button id="chatHistoryNewBtn" class="link-btn" type="button">+ New chat</button>
+      </div>
+      <div id="chatHistoryList" class="chat-history-list"></div>
+    </div>
+
+    <div id="chatLog" class="chat-log"></div>
+
+    <div id="quickChips" class="chip-scroller chat-chips" aria-label="Quick study prompts"></div>
+
+    <!-- Attached File / Image Preview Chip -->
+    <div id="chatAttachPreview" class="chat-attach-preview hidden"></div>
+
+    <form id="chatForm" class="chat-input-bar">
+      <input id="chatFileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json,image/png,image/jpeg,image/webp" class="hidden" aria-label="Upload PDF, DOCX, text, or image for Bibble" />
+      <input id="chatCameraInput" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo with camera for Bibble" />
+      <button id="chatAttachBtn" class="chat-attach-btn" type="button" aria-label="Attach a file or image" title="Attach PDF, DOCX, notes, or image"></button>
+      <button id="chatCameraBtn" class="chat-attach-btn" type="button" aria-label="Take a photo with camera" title="Take photo of a problem"></button>
+      <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble, attach or snap..." autocomplete="off" aria-label="Ask Bibble a question" />
+      <button id="chatSendBtn" class="chat-send-btn" type="submit" aria-label="Send message"></button>
+    </form>
+  </aside>
 
   <!-- ADD EXAM / LAB DEADLINE MODAL -->
   <div id="examModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="examModalTitle">

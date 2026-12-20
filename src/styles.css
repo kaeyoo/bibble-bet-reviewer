@@ -1387,67 +1387,298 @@ button, input, select, textarea, a {
   text-overflow: ellipsis;
 }
 
+/* Shell structural helpers */
+.app-shell {
+  position: relative;
+  z-index: 1;
+}
+.app-sidebar {
+  display: contents;
+}
+.app-workspace {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.mobile-brand-slot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.account-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 1023px) {
+  .desk-only { display: none !important; }
+  .context-bar {
+    position: static;
+    min-height: 48px;
+  }
+  .context-bar-inner {
+    min-height: 48px;
+    padding: 4px 16px;
+    flex-wrap: nowrap;
+  }
+}
+
 /* ==========================================================================
-   DESKTOP LAYOUT (>=1024px): Left Sidebar + Centered Study Area + Floating Bibble Chat
+   DESKTOP LAYOUT (>=1024px): Full-Height Left-Edge Sidebar (x = 0) +
+   Slim Translucent Top Bar + Left-Aligned 1120px Workspace + Floating Chat
    ========================================================================== */
 @media (min-width: 1024px) {
   .mob-only { display: none !important; }
+  .desk-only { display: flex; }
 
-  .context-bar {
-    position: sticky;
-    top: 57px;
-    z-index: 35;
-  }
+  .context-bar { display: none !important; }
+  .mobile-brand-slot { display: none !important; }
 
   .app-shell {
-    max-width: 1200px;
-    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 232px minmax(0, 1fr);
     align-items: start;
+    min-height: 100dvh;
   }
 
-  /* Left Sidebar */
-  .primary-nav {
+  /* Full-Height Left-Edge Sticky Sidebar (x = 0) */
+  .app-sidebar {
     position: sticky;
-    top: 114px;
-    height: calc(100dvh - 114px);
+    top: 0;
+    height: 100dvh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 16px 16px;
+    background: var(--bg-nav);
+    border-right: 1px solid var(--border-soft);
+    z-index: 45;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .sidebar-brand-slot,
+  .sidebar-term-slot,
+  .sidebar-account-slot {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .sidebar-brand-slot .brand-btn {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 2px 4px;
+    min-height: 44px;
+  }
+  .sidebar-brand-slot .brand-tile {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .sidebar-brand-slot .brand-tile img {
+    width: 34px;
+    height: 34px;
+  }
+  .sidebar-brand-slot .brand-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 24px;
+  }
+
+  /* Full-width Term Picker inside Sidebar */
+  .sidebar-term-slot .term-chip-select {
+    width: 100%;
+    min-height: 42px;
+    border-radius: 12px;
+    padding: 8px 34px 8px 12px;
+    font-size: 13.5px;
+  }
+
+  /* Vertical Primary Nav inside Sidebar */
+  .primary-nav {
+    position: static;
+    height: auto;
+    width: 100%;
     grid-template-columns: 1fr;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
-    padding: 20px 12px;
-    background: var(--bg-soft);
-    border-top: 0;
-    border-right: 1px solid var(--border-soft);
+    padding: 4px 0;
+    background: transparent;
+    border: 0;
+    z-index: 2;
   }
   .tab-btn {
     flex-direction: row;
     justify-content: flex-start;
-    gap: 12px;
-    padding: 0 14px;
-    border-radius: 14px;
-    min-height: 48px;
+    gap: 11px;
+    padding: 0 12px;
+    border-radius: 12px;
+    min-height: 44px;
+    height: 44px;
   }
   .tab-btn:hover { background: var(--bg-lilac); }
   .tab-btn.is-active { background: var(--accent-blush); }
-  .tab-ico { width: 24px; height: 24px; background: transparent !important; }
-  .tab-lbl { font-size: 15px; }
-
-  .app-main {
-    max-width: 780px;
-    padding: 24px 32px 104px;
+  .tab-ico {
+    width: 20px;
+    height: 20px;
+    background: transparent !important;
+  }
+  .tab-lbl {
+    font-size: 14.5px;
+    line-height: 20px;
+    font-weight: 700;
+  }
+  .tab-btn.is-active .tab-lbl {
+    font-weight: 800;
   }
 
-  /* Sticky action bar stays neatly inside center column on desktop */
+  /* Flexible Spacer pushes Bibble's Corner + Account to bottom */
+  .sidebar-spacer {
+    flex: 1 1 auto;
+    min-height: 12px;
+  }
+
+  /* Bibble's Corner Mini Card in Sidebar */
+  .sidebar-bibble-card {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--border-soft);
+    background: var(--bg-soft);
+    color: var(--ink-plum);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 160ms ease-out, background-color 160ms ease-out, transform 160ms ease-out;
+  }
+  .sidebar-bibble-card:hover {
+    border-color: var(--accent-berry);
+    background: var(--accent-blush);
+  }
+  .sidebar-bibble-thumb {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--bg-lilac);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .sidebar-bibble-thumb img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+  }
+  .sidebar-bibble-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .sidebar-bibble-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 18px;
+    color: var(--ink-plum);
+  }
+  .sidebar-bibble-sub {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  /* Full-width Account Row pinned cleanly at bottom (zero layout shift on sign-in) */
+  .sidebar-account-slot {
+    min-height: 44px;
+    justify-content: center;
+  }
+  .sidebar-account-slot .outline-chip-btn {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 12px;
+    justify-content: center;
+    padding: 8px 12px;
+    background: var(--bg-surface);
+  }
+  .sidebar-account-slot .user-chip {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 12px;
+    padding: 6px 10px;
+    justify-content: space-between;
+  }
+  .sidebar-account-slot .user-chip #userName {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Slim Translucent Sticky Top Bar right of Sidebar (64px, actions right, NO logo) */
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 64px;
+    background: rgba(255, 255, 255, 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-soft);
+    padding-top: 0;
+  }
+  .top-bar-inner {
+    height: 64px;
+    max-width: none;
+    margin: 0;
+    padding: 0 32px;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .auth-alert-wrap {
+    max-width: 1120px;
+    margin: 12px 0 0;
+    padding: 0 48px;
+  }
+
+  /* Left-aligned Content Column: exact 48px gap next to sidebar, max-width 1120px */
+  .app-main {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0;
+    padding: 32px 48px 104px;
+  }
+
+  .modules-grid {
+    gap: 16px;
+  }
+
+  /* Sticky action bar stays neatly inside content column on desktop */
   .sticky-action-bar {
     position: sticky;
     bottom: 0;
     left: auto;
     right: auto;
-    margin: 8px -32px -24px;
-    padding: 14px 32px;
+    margin: 8px -48px -24px;
+    padding: 14px 48px;
     border-radius: 0;
   }
 
@@ -1466,7 +1697,7 @@ button, input, select, textarea, a {
 
   /* Floating Bibble AI Chat Window on Desktop (toggleable, with Close & Esc!) */
   .sheet-backdrop {
-    background: rgba(42, 23, 64, 0.14);
+    background: rgba(42, 31, 74, 0.14);
   }
   .talk-sheet {
     position: fixed;
@@ -1479,7 +1710,7 @@ button, input, select, textarea, a {
     max-height: calc(100dvh - 124px);
     border-radius: 24px;
     border: 1px solid var(--border-soft);
-    box-shadow: 0 18px 48px rgba(42, 23, 64, 0.22);
+    box-shadow: 0 18px 48px rgba(42, 31, 74, 0.2);
     z-index: 70;
     opacity: 0;
     pointer-events: none;
@@ -1494,6 +1725,16 @@ button, input, select, textarea, a {
   }
 
   .modal-backdrop { align-items: center; }
+}
+
+@media (min-width: 1280px) {
+  .app-shell {
+    grid-template-columns: 256px minmax(0, 1fr);
+  }
+  .modules-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
 }
 
 /* ==========================================================================

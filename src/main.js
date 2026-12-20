@@ -2859,11 +2859,42 @@ document.getElementById('fabBibbleBtn').addEventListener('click', (e) => {
   }
 });
 document.getElementById('topTalkBtn').addEventListener('click', openTalkSheet);
+document.getElementById('sidebarTalkCard')?.addEventListener('click', openTalkSheet);
 document.getElementById('closeTalkBtn').addEventListener('click', () => {
   playFx('tap');
   closeTalkSheet();
 });
 talkBackdrop.addEventListener('click', closeTalkSheet);
+
+// Responsive slot placement: move single DOM nodes between Desktop sidebar (>=1024px) & Mobile bars (<1024px)
+const desktopLayoutMq = window.matchMedia('(min-width: 1024px)');
+function syncResponsiveSlots(isDesktop = desktopLayoutMq.matches) {
+  const brandBtnEl = document.getElementById('brandBtn');
+  const termSelEl = document.getElementById('termSelect');
+  const topAvatarEl = document.getElementById('topAvatarBtn');
+
+  const brandTarget = document.getElementById(isDesktop ? 'sidebarBrandSlot' : 'mobileBrandSlot');
+  const termTarget = document.getElementById(isDesktop ? 'sidebarTermSlot' : 'mobileTermSlot');
+  const acctTarget = document.getElementById(isDesktop ? 'sidebarAccountSlot' : 'mobileAccountSlot');
+
+  if (brandBtnEl && brandTarget && brandBtnEl.parentElement !== brandTarget) {
+    brandTarget.appendChild(brandBtnEl);
+  }
+  if (termSelEl && termTarget && termSelEl.parentElement !== termTarget) {
+    termTarget.appendChild(termSelEl);
+  }
+  if (acctTarget) {
+    [authBtn, userChip, topAvatarEl].forEach((node) => {
+      if (node && node.parentElement !== acctTarget) acctTarget.appendChild(node);
+    });
+  }
+}
+syncResponsiveSlots();
+if (desktopLayoutMq.addEventListener) {
+  desktopLayoutMq.addEventListener('change', (e) => syncResponsiveSlots(e.matches));
+} else if (desktopLayoutMq.addListener) {
+  desktopLayoutMq.addListener((e) => syncResponsiveSlots(e.matches));
+}
 
 document.getElementById('chatHistoryBtn').addEventListener('click', () => {
   const drawer = document.getElementById('chatHistoryDrawer');
