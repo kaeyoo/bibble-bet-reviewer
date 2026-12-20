@@ -1517,7 +1517,7 @@ function buildResourceCard(r, returnTo = 'resources') {
 
   const reportBtn = document.createElement('button');
   reportBtn.type = 'button';
-  reportBtn.className = 'icon-ghost-btn';
+  reportBtn.className = 'icon-ghost-btn res-report';
   reportBtn.title = 'Report broken link';
   reportBtn.setAttribute('aria-label', 'Report broken link');
   reportBtn.innerHTML = iconSvg('flag', 16);
@@ -1530,8 +1530,8 @@ function buildResourceCard(r, returnTo = 'resources') {
     showToast('Saved broken link report for review.');
   });
 
-  acts.append(saveBtn, doneBtn, reportBtn);
-  card.appendChild(acts);
+  acts.append(saveBtn, doneBtn);
+  card.append(acts, reportBtn);
   return card;
 }
 
@@ -2228,6 +2228,7 @@ function closeTalkSheet() {
 }
 
 document.getElementById('fabBibbleBtn').addEventListener('click', openTalkSheet);
+document.getElementById('topTalkBtn').addEventListener('click', openTalkSheet);
 document.getElementById('closeTalkBtn').addEventListener('click', closeTalkSheet);
 talkBackdrop.addEventListener('click', closeTalkSheet);
 

@@ -457,7 +457,13 @@ button, input, select, textarea, a {
 /* Hide bottom tab bar on sub-screens that own a sticky action bar (mobile only) */
 @media (max-width: 1023px) {
   body.is-subscreen .primary-nav { display: none; }
-  body.is-subscreen .fab-bibble { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  /* The FAB would cover answers, results and sticky buttons here; Talk stays in the top bar */
+  body.is-subscreen .fab-bibble,
+  body.is-practice .fab-bibble { display: none; }
+  /* Let the last card on tab screens scroll clear of the FAB */
+  body:not(.is-subscreen):not(.is-practice) .app-main {
+    padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
   body:not(.is-subscreen) .sticky-action-bar {
     bottom: calc(64px + env(safe-area-inset-bottom, 0px));
     padding-bottom: 12px;
@@ -465,9 +471,6 @@ button, input, select, textarea, a {
   }
   body.is-practice .app-main {
     padding-bottom: calc(184px + env(safe-area-inset-bottom, 0px));
-  }
-  body.is-practice .fab-bibble {
-    bottom: calc(152px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -1052,7 +1055,9 @@ button, input, select, textarea, a {
 .search-input:focus { outline: none; }
 
 /* Interactive Resources & Sim Viewer */
-.resource-card { display: flex; flex-direction: column; gap: 10px; }
+.resource-card { display: flex; flex-direction: column; gap: 10px; position: relative; }
+.resource-card > .row-gap-12 { padding-right: 36px; }
+.resource-card .res-report { position: absolute; top: 6px; right: 6px; }
 .resource-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .resource-card.is-done { border-color: var(--pass-edge); }
 .sim-frame-wrap { padding: 0; overflow: hidden; }
