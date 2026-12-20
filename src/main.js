@@ -38,6 +38,7 @@ import {
   removeUserDoc,
   getStandaloneUrl,
 } from './firebase.js';
+import { extractTextFromFile } from './lib/extractText.js';
 
 // =========================================================================
 // 1. STATE & HELPERS
@@ -1190,11 +1191,7 @@ async function handleUploadedFile(file) {
   const statusEl = document.getElementById('uploadFileStatus');
   statusEl.textContent = `Extracting text from ${file.name}...`;
   try {
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch('/api/extract-resource', { method: 'POST', body: fd });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not extract file.');
+    const data = await extractTextFromFile(file);
     uploadedFileName = data.fileName;
     document.getElementById('uploadContentInput').value = data.text;
     if (!document.getElementById('uploadTitleInput').value.trim()) {

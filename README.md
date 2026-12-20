@@ -4,6 +4,7 @@ A playful, tactile **2005 *Barbie: Fairytopia* Bibble-themed** Chemical Engineer
 
 - **Live App (Custom Domain):** https://bibble-cheme-hub.cloud.run
 - **Cloud Run URL:** https://bibble-bet-reviewer-32147238394.asia-south1.run.app
+- **Free Firebase Hosting:** https://elite-pager-1klwk.web.app (after the first `npm run deploy:firebase`)
 - **Installable PWA:** Works offline on **iPhone (Safari → Add to Home Screen)**, **Android (Chrome → Install App)**, and **Desktop**.
 
 ---
@@ -26,14 +27,16 @@ A playful, tactile **2005 *Barbie: Fairytopia* Bibble-themed** Chemical Engineer
 ## Tech Stack & Project Structure
 
 - **Frontend:** Vite + Vanilla JS + Fredoka/Nunito Typography + Lucide Outline SVG Icons + Fairytopia Palette CSS + PWA (`manifest.webmanifest` & offline `sw.js`)
-- **Backend:** Express (`server.js`) with `multer`, `pdf-parse`, and `mammoth` for document extraction
-- **Auth & Data:** Firebase Google Sign-In + Firestore (`bibble-bet-db`) with owner-scoped security rules (`firestore.rules`)
-- **Hosting:** Google Cloud Run (`asia-south1`) mapped to `bibble-cheme-hub.cloud.run`
+- **File reading:** PDF (`pdfjs-dist`) and DOCX (`mammoth`) text extraction runs in the browser (`src/lib/extractText.js`), so no server is needed
+- **Optional server:** Express (`server.js`) still serves the app on Cloud Run, but the app no longer calls its `/api/extract-resource` route
+- **Auth & Data:** Firebase Google Sign-In + Firestore with owner-scoped security rules (`firestore.rules`). Firebase Hosting builds use the project's default database (free on the Spark plan); other builds use the named `bibble-bet-db` database.
+- **Hosting:** Firebase Hosting on the free Spark plan (`firebase.json`), or Google Cloud Run (`asia-south1`) mapped to `bibble-cheme-hub.cloud.run`
 
 ```text
 bibble-bet-reviewer/
 ├── index.html                   # v2.0 native mobile-first app shell, 5-tab nav, sheets & modals
-├── server.js                    # Express server + PDF/DOCX extractor + static PWA headers
+├── firebase.json                # Firebase Hosting (dist/, SPA rewrite, sw.js headers) + Firestore rules
+├── server.js                    # Optional Express server for Cloud Run (static files + legacy extractor)
 ├── firestore.rules              # Owner-scoped Firestore security rules
 ├── firebase-blueprint.json      # Schema & security design reference
 ├── scripts/
@@ -55,6 +58,7 @@ bibble-bet-reviewer/
 │   └── lib/
 │       ├── bibbleVoice.js       # Pure Fairytopia Bibble "hmp-hmp!" Web Audio FX engine
 │       ├── calculators.js       # 11 ChemE & BET calculator catalog + exact solvers
+│       ├── extractText.js       # In-browser PDF/DOCX/TXT text extraction for Upload & Study
 │       ├── icons.js             # Crisp Lucide outline SVG icon library (1.75px stroke)
 │       ├── molarMass.js         # IUPAC chemical formula parser & elemental % calculator
 │       ├── progressStore.js     # LocalStorage streaks, 28-day calendar, mastery, saved resources & badges
@@ -73,8 +77,36 @@ bibble-bet-reviewer/
 npm install
 npm run dev      # Local Vite dev server
 npm run build    # Build production bundle into dist/
-npm start        # Run Express server serving dist/ + /api/extract-resource
+npm start        # Run Express server serving dist/ (Cloud Run)
+npm run check-links   # Check every study resource link
 ```
+
+---
+
+## Free Deploy: Firebase Hosting (no credit card)
+
+The app is fully static, so it runs on Firebase's free **Spark** plan.
+
+**One-time setup**
+1. In the [Firebase console](https://console.firebase.google.com/), open project `elite-pager-1klwk`.
+2. **Firestore Database → Create database** to create the project's *default* database (the Spark plan includes one free database; the named `bibble-bet-db` needs billing).
+3. **Authentication → Settings → Authorized domains:** check that `elite-pager-1klwk.web.app` and `elite-pager-1klwk.firebaseapp.com` are listed (Firebase adds them automatically).
+4. On your computer (Node 18+), in this folder:
+
+```bash
+npm install
+npx firebase-tools@latest login
+```
+
+**Deploy (every update)**
+
+```bash
+npm run deploy:firebase
+```
+
+This builds with `--mode firebase` (default Firestore database) and deploys the site plus `firestore.rules`. The app goes live at https://elite-pager-1klwk.web.app.
+
+Once that site works, stop the Cloud Run service (Cloud Run → service → Delete) so it can't bill you.
 
 ---
 
