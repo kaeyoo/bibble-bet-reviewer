@@ -232,6 +232,7 @@ function hydrateStaticIcons() {
   document.getElementById('closeInstallModal').innerHTML = iconSvg('x', 20);
   document.getElementById('chatClearBtn').innerHTML = iconSvg('refresh', 18);
   document.getElementById('chatKeyBtn').innerHTML = iconSvg('keyRound', 18);
+  document.getElementById('chatAttachBtn').innerHTML = iconSvg('paperclip', 19);
   document.getElementById('chatSendBtn').innerHTML = iconSvg('send', 19);
   syncSoundButtons();
 }
@@ -2406,7 +2407,7 @@ document.getElementById('chatClearBtn').addEventListener('click', () => {
   );
 });
 
-// Safe Markdown formatter (escapes all HTML first, then formats bold, inline code, lists & paragraphs)
+// Safe Markdown + Chemistry/Math LaTeX formatter (escapes all HTML first)
 function escapeHtmlStr(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -2415,15 +2416,133 @@ function escapeHtmlStr(str) {
     .replace(/"/g, '&quot;');
 }
 
-function formatInlineMd(escaped) {
-  return escaped
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+function renderLatexExpr(rawEscaped) {
+  let s = String(rawEscaped || '').trim();
+  // Unwrap \text{...}, \mathrm{...}, \mathbf{...}, \textbf{...}, \ce{...}, \operatorname{...} (nested safe)
+  for (let pass = 0; pass < 3; pass++) {
+    s = s.replace(/\\(?:text|mathrm|mathbf|textbf|mathit|textit|ce|operatorname)\{([^{}]*)\}/g, '$1');
+  }
+  // Fractions \frac{a}{b} -> (a)/(b) or a/b
+  for (let pass = 0; pass < 3; pass++) {
+    s = s.replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, num, den) => {
+      const n = num.length > 6 && /[+\-\s]/.test(num) ? `(${num})` : num;
+      const d = den.length > 6 && /[+\-\s]/.test(den) ? `(${den})` : den;
+      return `${n} / ${d}`;
+    });
+  }
+  // Square roots \sqrt{x} -> √(x)
+  s = s.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
+
+  // Arrows, operators & Greek letters
+  const symbols = [
+    [/\\rightleftharpoons/g, '⇌'],
+    [/\\longleftrightarrow|\\leftrightarrow|\\iff/g, '↔'],
+    [/\\longrightarrow|\\rightarrow|\\to|\\implies/g, '→'],
+    [/\\longleftarrow|\\leftarrow/g, '←'],
+    [/\\times/g, '×'],
+    [/\\cdot/g, '·'],
+    [/\\div/g, '÷'],
+    [/\\pm/g, '±'],
+    [/\\mp/g, '∓'],
+    [/\\approx/g, '≈'],
+    [/\\neq|\\ne(?![a-zA-Z])/g, '≠'],
+    [/\\leq|\\le(?![a-zA-Z])/g, '≤'],
+    [/\\geq|\\ge(?![a-zA-Z])/g, '≥'],
+    [/\\infty/g, '∞'],
+    [/\\circ|\\degree/g, '°'],
+    [/\\Delta/g, 'Δ'],
+    [/\\Sigma/g, 'Σ'],
+    [/\\Omega/g, 'Ω'],
+    [/\\alpha/g, 'α'],
+    [/\\beta/g, 'β'],
+    [/\\gamma/g, 'γ'],
+    [/\\delta/g, 'δ'],
+    [/\\varepsilon|\\epsilon/g, 'ε'],
+    [/\\theta/g, 'θ'],
+    [/\\lambda/g, 'λ'],
+    [/\\mu/g, 'μ'],
+    [/\\pi/g, 'π'],
+    [/\\rho/g, 'ρ'],
+    [/\\sigma/g, 'σ'],
+    [/\\phi|\\varphi/g, 'φ'],
+    [/\\omega/g, 'ω'],
+    [/\\int/g, '∫'],
+    [/\\sum/g, '∑'],
+    [/\\partial/g, '∂'],
+    [/\\ln(?![a-zA-Z])/g, 'ln'],
+    [/\\log(?![a-zA-Z])/g, 'log'],
+    [/\\sin(?![a-zA-Z])/g, 'sin'],
+    [/\\cos(?![a-zA-Z])/g, 'cos'],
+    [/\\tan(?![a-zA-Z])/g, 'tan'],
+    [/\\left|\\right/g, ''],
+    [/\\[,;:! ]/g, ' '],
+    [/\\([%#&_{}])/g, '$1'],
+  ];
+  for (const [re, rep] of symbols) s = s.replace(re, rep);
+
+  // Subscripts & superscripts: _{12}, _2, ^{2+}, ^2
+  s = s.replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>');
+  s = s.replace(/_([A-Za-z0-9+\-])/g, '<sub>$1</sub>');
+  s = s.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>');
+  s = s.replace(/\^([A-Za-z0-9+\-°])/g, '<sup>$1</sup>');
+
+  // Remove any stray unescaped braces left from grouping
+  s = s.replace(/[{}]/g, '');
+  return s.replace(/\s{2,}/g, ' ').trim();
+}
+
+function formatInlineMd(rawLine) {
+  let escaped = escapeHtmlStr(rawLine);
+  // Protect inline code spans first
+  const codeSpans = [];
+  escaped = escaped.replace(/`([^`]+)`/g, (_, inner) => {
+    const idx = codeSpans.length;
+    codeSpans.push(`<code>${inner}</code>`);
+    return `@@CODE${idx}@@`;
+  });
+
+  // Render inline LaTeX ($...$ and \(...\))
+  escaped = escaped.replace(/\$\$([^$]+)\$\$/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
+  escaped = escaped.replace(/\\\((.+?)\\\)/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
+  escaped = escaped.replace(/\$([^$\n]+?)\$/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
+
+  // Catch any stray raw LaTeX commands outside $ delimiters (e.g. \rightarrow or \text{CO}_2)
+  if (/\\(?:text|mathrm|ce|rightarrow|leftarrow|rightleftharpoons|times|cdot|Delta|frac|sqrt)/.test(escaped)) {
+    escaped = renderLatexExpr(escaped);
+  }
+
+  // Bold & italic
+  escaped = escaped
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+
+  // Restore inline code spans
+  escaped = escaped.replace(/@@CODE(\d+)@@/g, (_, idx) => codeSpans[Number(idx)] || '');
+  return escaped;
 }
 
 function formatChatMarkdown(rawText) {
-  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  const normalized = String(rawText || '').replace(/\r\n/g, '\n');
+
+  // Extract multiline $$ ... $$ and \[ ... \] blocks cleanly onto single display tokens
+  const displayBlocks = [];
+  let text = normalized.replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, (_, code) => {
+    const idx = displayBlocks.length;
+    displayBlocks.push(`<pre class="chat-code-block">${escapeHtmlStr(code.trim())}</pre>`);
+    return `\n@@BLOCK${idx}@@\n`;
+  });
+  text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => {
+    const idx = displayBlocks.length;
+    displayBlocks.push(`<div class="chat-eq-block font-mono">${renderLatexExpr(escapeHtmlStr(expr))}</div>`);
+    return `\n@@BLOCK${idx}@@\n`;
+  });
+  text = text.replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => {
+    const idx = displayBlocks.length;
+    displayBlocks.push(`<div class="chat-eq-block font-mono">${renderLatexExpr(escapeHtmlStr(expr))}</div>`);
+    return `\n@@BLOCK${idx}@@\n`;
+  });
+
+  const lines = text.split('\n');
   let html = '';
   let inUl = false;
   let inOl = false;
@@ -2439,24 +2558,155 @@ function formatChatMarkdown(rawText) {
       closeLists();
       continue;
     }
+    const blockMatch = line.match(/^@@BLOCK(\d+)@@$/);
+    if (blockMatch) {
+      closeLists();
+      html += displayBlocks[Number(blockMatch[1])] || '';
+      continue;
+    }
+    if (/^[-*_]{3,}$/.test(line)) {
+      closeLists();
+      html += '<hr class="chat-md-hr" />';
+      continue;
+    }
+    const headMatch = line.match(/^#{1,4}\s+(.+)/);
+    if (headMatch) {
+      closeLists();
+      html += `<div class="chat-md-heading">${formatInlineMd(headMatch[1])}</div>`;
+      continue;
+    }
     const ulMatch = line.match(/^[-*•]\s+(.+)/);
     const olMatch = line.match(/^\d+\.\s+(.+)/);
     if (ulMatch) {
       if (inOl) { html += '</ol>'; inOl = false; }
       if (!inUl) { html += '<ul>'; inUl = true; }
-      html += `<li>${formatInlineMd(escapeHtmlStr(ulMatch[1]))}</li>`;
+      html += `<li>${formatInlineMd(ulMatch[1])}</li>`;
     } else if (olMatch) {
       if (inUl) { html += '</ul>'; inUl = false; }
       if (!inOl) { html += '<ol>'; inOl = true; }
-      html += `<li>${formatInlineMd(escapeHtmlStr(olMatch[1]))}</li>`;
+      html += `<li>${formatInlineMd(olMatch[1])}</li>`;
     } else {
       closeLists();
-      html += `<p>${formatInlineMd(escapeHtmlStr(line))}</p>`;
+      html += `<p>${formatInlineMd(line)}</p>`;
     }
   }
   closeLists();
   return html || `<p>${escapeHtmlStr(rawText)}</p>`;
 }
+
+let pendingChatAttachment = null;
+
+function renderChatAttachmentPreview() {
+  const wrap = document.getElementById('chatAttachPreview');
+  const btn = document.getElementById('chatAttachBtn');
+  if (!pendingChatAttachment) {
+    wrap.innerHTML = '';
+    wrap.classList.add('hidden');
+    btn.classList.remove('has-file');
+    return;
+  }
+  btn.classList.add('has-file');
+  wrap.classList.remove('hidden');
+  wrap.innerHTML = '';
+
+  const chip = document.createElement('div');
+  chip.className = 'chat-attach-chip';
+  if (pendingChatAttachment.kind === 'image' && pendingChatAttachment.previewUrl) {
+    const img = document.createElement('img');
+    img.src = pendingChatAttachment.previewUrl;
+    img.alt = pendingChatAttachment.name;
+    img.className = 'chat-attach-thumb';
+    chip.appendChild(img);
+  } else {
+    const ico = document.createElement('span');
+    ico.innerHTML = iconSvg('fileText', 15);
+    chip.appendChild(ico);
+  }
+  const nameEl = document.createElement('span');
+  nameEl.className = 'chat-attach-name';
+  nameEl.textContent =
+    pendingChatAttachment.kind === 'text'
+      ? `${pendingChatAttachment.name} · ${(pendingChatAttachment.text.length / 1000).toFixed(1)}k chars`
+      : pendingChatAttachment.name;
+  chip.appendChild(nameEl);
+
+  const rmBtn = document.createElement('button');
+  rmBtn.type = 'button';
+  rmBtn.className = 'chat-attach-remove';
+  rmBtn.setAttribute('aria-label', 'Remove attached file');
+  rmBtn.innerHTML = iconSvg('x', 13);
+  rmBtn.addEventListener('click', () => {
+    pendingChatAttachment = null;
+    document.getElementById('chatFileInput').value = '';
+    renderChatAttachmentPreview();
+    playFx('tap');
+  });
+  chip.appendChild(rmBtn);
+  wrap.appendChild(chip);
+}
+
+document.getElementById('chatAttachBtn').addEventListener('click', () => {
+  playFx('tap');
+  document.getElementById('chatFileInput').click();
+});
+
+document.getElementById('chatFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const maxBytes = 6 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    showToast('File is too large (max 6 MB).');
+    playFx('side_eye');
+    e.target.value = '';
+    return;
+  }
+
+  try {
+    if (/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
+      if (file.size > 4 * 1024 * 1024) {
+        showToast('Image is too large (max 4 MB).');
+        playFx('side_eye');
+        e.target.value = '';
+        return;
+      }
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read image.'));
+        reader.readAsDataURL(file);
+      });
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+      pendingChatAttachment = {
+        kind: 'image',
+        name: file.name,
+        mimeType: file.type,
+        base64,
+        previewUrl: dataUrl,
+      };
+      renderChatAttachmentPreview();
+      playFx('berry', document.getElementById('chatAttachBtn'));
+      showToast(`Attached image: ${file.name}`);
+      document.getElementById('chatInput')?.focus();
+      return;
+    }
+
+    showToast(`Reading ${file.name}...`);
+    const extracted = await extractTextFromFile(file);
+    pendingChatAttachment = {
+      kind: 'text',
+      name: extracted.fileName || file.name,
+      text: extracted.text,
+    };
+    renderChatAttachmentPreview();
+    playFx('berry', document.getElementById('chatAttachBtn'));
+    showToast(`Attached ${file.name} — ask Bibble anything about it!`);
+    document.getElementById('chatInput')?.focus();
+  } catch (err) {
+    showToast(err?.message || 'Could not read that file.');
+    playFx('side_eye');
+    e.target.value = '';
+  }
+});
 
 function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
   const row = document.createElement('div');
@@ -2475,7 +2725,27 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble';
   if (sender === 'user') {
-    bubble.textContent = text;
+    if (opts.attachment) {
+      const attBadge = document.createElement('div');
+      attBadge.className = 'chat-msg-attachment';
+      if (opts.attachment.kind === 'image' && opts.attachment.previewUrl) {
+        const im = document.createElement('img');
+        im.src = opts.attachment.previewUrl;
+        im.alt = opts.attachment.name;
+        attBadge.appendChild(im);
+      } else {
+        const ic = document.createElement('span');
+        ic.innerHTML = iconSvg('fileText', 14);
+        attBadge.appendChild(ic);
+      }
+      const nm = document.createElement('span');
+      nm.textContent = opts.attachment.name;
+      attBadge.appendChild(nm);
+      bubble.appendChild(attBadge);
+    }
+    const txtDiv = document.createElement('div');
+    txtDiv.textContent = text;
+    bubble.appendChild(txtDiv);
   } else {
     bubble.innerHTML = formatChatMarkdown(text);
     if (opts.showKeyPrompt) {
@@ -2546,7 +2816,8 @@ function detectReplyMood(replyText) {
 async function callGeminiDirectBrowser(apiKey, history, ctx) {
   const systemText = [
     "You are Bibble, a playful, brilliant AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot inside Bibble's BET Reviewer for TUP Chemical Engineering Technology students.",
-    'Like Gemini AI, answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English, or general knowledge.',
+    'Like Gemini AI, answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English, attached files/images, or general knowledge.',
+    'Format chemical formulas and math with clean Unicode (6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, H⁺, ×, Δ, °C) instead of raw LaTeX ($...$, $$, \\text{}, \\rightarrow).',
     'Keep answers clear, accurate, concise, and mobile-friendly with step-by-step formulas/units when doing STEM math. Occasionally open with a short cute interjection like "Hmp-hmp!" or "Yip-a-loo!".',
     `Current context: Term = ${ctx.term}${ctx.activeSubject ? `, Active Subject = ${ctx.activeSubject}` : ''}.`,
     ctx.uploadedSummary ? `Student uploaded notes:\n${ctx.uploadedSummary}` : '',
@@ -2558,10 +2829,26 @@ async function callGeminiDirectBrowser(apiKey, history, ctx) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemText }] },
-      contents: history.slice(-16).map((m) => ({
-        role: m.role === 'model' ? 'model' : 'user',
-        parts: [{ text: m.text }],
-      })),
+      contents: history.slice(-16).map((m) => {
+        const parts = [];
+        if (m.attachment?.kind === 'image' && m.attachment.base64) {
+          parts.push({
+            inlineData: {
+              mimeType: m.attachment.mimeType === 'image/jpg' ? 'image/jpeg' : m.attachment.mimeType,
+              data: m.attachment.base64,
+            },
+          });
+        } else if (m.attachment?.kind === 'text' && m.attachment.text) {
+          parts.push({
+            text: `[Attached file: ${m.attachment.name}]\n${m.attachment.text.slice(0, 28000)}\n[End of attached file]`,
+          });
+        }
+        if (m.text) parts.push({ text: m.text });
+        return {
+          role: m.role === 'model' ? 'model' : 'user',
+          parts,
+        };
+      }),
       generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
     }),
   });
@@ -2673,33 +2960,48 @@ function tryLocalBibbleSolver(raw) {
   return null;
 }
 
-async function solveBibblePrompt(raw) {
-  const trimmed = raw.trim();
+async function solveBibblePrompt(raw, attachedOverride = null) {
+  const att = attachedOverride || pendingChatAttachment;
+  const trimmed = raw.trim() || (att ? `Please analyze and explain this attached file (${att.name}).` : '');
   const q = trimmed.toLowerCase();
   if (!trimmed || chatBusy) return;
 
-  appendChat('user', trimmed);
+  // Clear pending attachment UI immediately once sent
+  if (!attachedOverride && pendingChatAttachment) {
+    pendingChatAttachment = null;
+    document.getElementById('chatFileInput').value = '';
+    renderChatAttachmentPreview();
+  }
+
+  appendChat('user', trimmed, 'welcome', { attachment: att });
   recordActivityToday(progress);
 
-  // Instant app-navigation commands
-  if (q === 'upload' || q.includes('open upload') || q.includes('upload notes')) {
+  // Instant app-navigation commands (only when no file is attached)
+  if (!att && (q === 'upload' || q.includes('open upload') || q.includes('upload notes'))) {
     appendChat('bibble', 'Opening **Upload & Study**! Drop a PDF, DOCX or notes to generate flashcards and a quiz.', 'celebrate', { fxKey: 'berry' });
     closeTalkSheet();
     navigateTo('upload');
     return;
   }
-  if (q === 'quiz me' || q === 'quiz me!' || q.includes('open quiz')) {
+  if (!att && (q === 'quiz me' || q === 'quiz me!' || q.includes('open quiz'))) {
     appendChat('bibble', 'Yip-a-loo! Opening **Practice** quizzes for your term right now!', 'celebrate');
     closeTalkSheet();
     navigateTo('practice');
     return;
   }
 
-  chatHistory.push({ role: 'user', text: trimmed });
+  // Strip local previewUrl before putting into API history payload
+  const apiAtt = att
+    ? att.kind === 'image'
+      ? { kind: 'image', name: att.name, mimeType: att.mimeType, base64: att.base64 }
+      : { kind: 'text', name: att.name, text: att.text }
+    : undefined;
+
+  chatHistory.push({ role: 'user', text: trimmed, ...(apiAtt ? { attachment: apiAtt } : {}) });
   const userKey = getSavedUserGeminiKey();
   const canUseGemini = serverGeminiReady || Boolean(userKey);
 
-  // If Gemini AI is available (server key OR personal key), answer ANY question like Gemini AI!
+  // If Gemini AI is available (server key OR personal key), answer ANY question + attached files/images!
   if (canUseGemini) {
     chatBusy = true;
     const sendBtn = document.getElementById('chatSendBtn');
@@ -2731,6 +3033,10 @@ async function solveBibblePrompt(raw) {
       }
 
       thinkingEl.remove();
+      // Keep text history light after sending large base64 images
+      if (apiAtt?.kind === 'image') {
+        chatHistory[chatHistory.length - 1] = { role: 'user', text: `[Attached image: ${apiAtt.name}] ${trimmed}` };
+      }
       chatHistory.push({ role: 'model', text: reply });
       const { sprite, fx } = detectReplyMood(reply);
       appendChat('bibble', reply, sprite, { fxKey: fx });
@@ -2741,8 +3047,7 @@ async function solveBibblePrompt(raw) {
       thinkingEl.remove();
       chatBusy = false;
       sendBtn.disabled = false;
-      // Fall through to local ChemE solver if it matches, else report clearly
-      const localFallback = tryLocalBibbleSolver(trimmed);
+      const localFallback = !att ? tryLocalBibbleSolver(trimmed) : null;
       if (localFallback) {
         appendChat('bibble', localFallback.text, localFallback.mood);
         return;
@@ -2755,7 +3060,19 @@ async function solveBibblePrompt(raw) {
     }
   }
 
-  // Offline / no Gemini key configured yet: try instant local ChemE solver first
+  // Offline / no Gemini key configured yet: if a text file was attached, summarize key concepts locally!
+  if (att?.kind === 'text' && att.text) {
+    const pkt = generateStudyPacket(att.name, currentTerm, 'CHAT', att.text);
+    const concepts = (pkt.keyConcepts || []).slice(0, 5).map((c) => `- **${c.term}:** ${c.definition}`).join('\n');
+    appendChat(
+      'bibble',
+      `### ${att.name}\n${pkt.summary}\n${concepts ? `\n${concepts}` : ''}\n\nConnect a free Gemini AI key to ask deep follow-up questions about this file!`,
+      'celebrate',
+      { fxKey: 'berry', showKeyPrompt: true }
+    );
+    return;
+  }
+
   const localHit = tryLocalBibbleSolver(trimmed);
   if (localHit) {
     chatHistory.push({ role: 'model', text: localHit.text });
@@ -2765,7 +3082,7 @@ async function solveBibblePrompt(raw) {
 
   appendChat(
     'bibble',
-    'Hmp-hmp! I can answer **any question like Gemini AI** once a free Google AI Studio key is connected—or ask me offline for molar mass (`H2SO4`), weak acid `pH`, projectile range, `IHD`, quadratics, or any of your 19 BET subjects!',
+    'Hmp-hmp! I can answer **any question or uploaded file** like Gemini AI once a free Google AI Studio key is connected—or ask me offline for molar mass (`H2SO4`), weak acid `pH`, projectile range, `IHD`, quadratics, or any of your 19 BET subjects!',
     'thinking',
     { fxKey: 'chatter', showKeyPrompt: true }
   );

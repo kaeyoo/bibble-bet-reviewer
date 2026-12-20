@@ -860,8 +860,13 @@
 
       <div id="quickChips" class="chip-scroller chat-chips" aria-label="Quick study prompts"></div>
 
+      <!-- Attached File / Image Preview Chip -->
+      <div id="chatAttachPreview" class="chat-attach-preview hidden"></div>
+
       <form id="chatForm" class="chat-input-bar">
-        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble anything (ChemE, math, Taglish...)" autocomplete="off" aria-label="Ask Bibble a question" />
+        <input id="chatFileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json,image/png,image/jpeg,image/webp" class="hidden" aria-label="Upload PDF, DOCX, text, or image for Bibble" />
+        <button id="chatAttachBtn" class="chat-attach-btn" type="button" aria-label="Attach a file or image" title="Attach PDF, DOCX, notes, or image"></button>
+        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble or attach a file..." autocomplete="off" aria-label="Ask Bibble a question" />
         <button id="chatSendBtn" class="chat-send-btn" type="submit" aria-label="Send message"></button>
       </form>
     </aside>

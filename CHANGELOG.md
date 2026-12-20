@@ -12,6 +12,22 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [2.3.0] - 2026-12-20
+
+### Added
+- **Upload Files & Images Inside Talk to Bibble (`index.html`, `src/main.js`, `server.js`, `src/styles.css`):**
+  - Added a paperclip attach button inside the **Talk to Bibble** chat input bar supporting **PDF, DOCX, TXT, MD, CSV, JSON** (extracted in-browser via `src/lib/extractText.js`) and **PNG, JPG, WEBP** photos/screenshots (multimodal Gemini `inlineData`).
+  - Added a removable attachment preview chip above the chat input and file/thumbnail badges inside sent chat bubbles so students can ask Bibble to solve, explain, or summarize uploaded files and problem photos directly.
+
+### Fixed
+- **Clean Chemistry & Math Formatting in Talk to Bibble (`src/main.js`, `src/styles.css`, `server.js`):**
+  - Converted raw LaTeX output (`$$...$$`, `$...$`, `\text{...}`, `\ce{...}`, `\frac{a}{b}`, `\rightarrow`, `_{12}`, `^{2+}`) into crisp styled equation cards, real HTML subscripts/superscripts (`6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂`), and clean Unicode math symbols.
+  - Rendered Markdown headings (`### ...`), horizontal rules, and fenced code blocks cleanly instead of showing literal `###`.
+  - Updated Gemini system prompt to prefer clean Unicode chemistry/math notation directly.
+  - Bumped Service Worker cache (`public/sw.js`) to `bibble-bet-app-v2.3`.
+
+---
+
 ## [2.2.1] - 2026-12-20
 
 ### Fixed

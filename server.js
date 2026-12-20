@@ -21,7 +21,7 @@ const upload = multer({
   limits: { fileSize: 6 * 1024 * 1024 },
 });
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '8mb' }));
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -41,7 +41,7 @@ app.get('/api/chat/status', (_req, res) => {
   });
 });
 
-// Gemini AI Chat proxy for "Talk to Bibble" (answers ANY question like Gemini AI!)
+// Gemini AI Chat proxy for "Talk to Bibble" (answers ANY question + attached files/images!)
 app.post('/api/chat', async (req, res) => {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -64,10 +64,11 @@ app.post('/api/chat', async (req, res) => {
 
     const systemText = [
       "You are Bibble, a playful, super-helpful, brilliant AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot, built inside Bibble's BET Reviewer for TUP Chemical Engineering Technology students.",
-      'Like Gemini AI, you can answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English questions, study tips, or everyday general knowledge.',
+      'Like Gemini AI, you can answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English questions, study tips, attached PDFs/DOCX/notes/images, or everyday general knowledge.',
       'Style guidelines:',
       '- Start occasionally (not every single reply) with a cute short Fairytopia interjection like "Hmp-hmp!" or "Yip-a-loo!" when it fits naturally, then give a clear, accurate, well-structured answer.',
       '- For STEM/ChemE calculations, show clean step-by-step formulas, units, and exact final numbers.',
+      '- Format chemical formulas and math with clean Unicode (like 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, H⁺, ×, Δ, °C) instead of raw LaTeX ($...$, $$, \\text{}, \\rightarrow).',
       '- Keep answers concise and easy to read on a mobile screen (use short paragraphs, bullet points, or numbered steps; avoid walls of text unless the user asks for a deep dive).',
       '- Match the user language naturally (English, Filipino, or Taglish).',
       `Current student context: Term = ${termLabel}${activeSubj ? `, Active Subject = ${activeSubj}` : ''}.`,
@@ -76,10 +77,30 @@ app.post('/api/chat', async (req, res) => {
       .filter(Boolean)
       .join('\n');
 
-    const contents = rawMessages.map((m) => ({
-      role: m.role === 'model' ? 'model' : 'user',
-      parts: [{ text: String(m.text || '').slice(0, 6000) }],
-    }));
+    const contents = rawMessages.map((m) => {
+      const parts = [];
+      const att = m.attachment;
+      if (att && att.kind === 'image' && typeof att.base64 === 'string' && /^image\/(png|jpeg|jpg|webp|gif)$/.test(att.mimeType || '')) {
+        parts.push({
+          inlineData: {
+            mimeType: att.mimeType === 'image/jpg' ? 'image/jpeg' : att.mimeType,
+            data: att.base64.slice(0, 6_000_000),
+          },
+        });
+      } else if (att && att.kind === 'text' && typeof att.text === 'string' && att.text.trim()) {
+        const fname = String(att.name || 'attached-file').slice(0, 140);
+        parts.push({
+          text: `[Attached file: ${fname}]\n${att.text.slice(0, 28000)}\n[End of attached file]`,
+        });
+      }
+      const msgText = String(m.text || '').slice(0, 6000);
+      if (msgText) parts.push({ text: msgText });
+      if (!parts.length) parts.push({ text: 'Please analyze the attached file.' });
+      return {
+        role: m.role === 'model' ? 'model' : 'user',
+        parts,
+      };
+    });
 
     let lastStatus = 502;
     let lastErr = 'Could not reach Gemini AI right now.';
