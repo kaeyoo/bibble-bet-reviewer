@@ -1,8 +1,10 @@
-const CACHE_NAME = 'studybibble-v3.0.0';
+const CACHE_NAME = 'studybibble-v3.1.0';
 
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
+  '/bg/meadow.svg',
+  '/bg/meadow-night.svg',
   '/icons/apple-touch-icon.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

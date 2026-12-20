@@ -12,6 +12,25 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [3.1.0] - 2026-12-20
+
+### Fixed
+- **Desktop Layout Alignment (`>=1024px`):**
+  - Replaced the conflicting `1360px` / `1200px` / `780px` wrappers with a full-height left-edge sticky sidebar (`x = 0`, `232px` at `1024–1279px`, `256px` at `>=1280px`) and a single `64px` translucent top bar right of the sidebar.
+  - Moved the brand mark, full-width term picker, 5 navigation tabs, `"Bibble's corner"` quick-chat mini card, and full-width bottom account row into the sidebar on desktop via `matchMedia('(min-width: 1024px)')` slot reparenting (zero duplicate IDs), hiding `.context-bar` on desktop.
+  - Left-aligned `.app-main` (`max-width: 1120px`, exact `48px` gap from sidebar) and upgraded the Home **Study modules** grid to 3 columns at `>=1280px`.
+  - Moved `#talkSheet` outside `.app-shell`'s stacking context so `#talkBackdrop` never occludes the floating chat window's Close button.
+
+### Changed
+- **"Bibble in Fairytopia" Morning Meadow Theme:**
+  - Applied the airy morning meadow palette (`--bibble-orchid`, `--bibble-orchid-deep`, `--bibble-aqua`, `--sky-blush`, `--sky-pink`, `--meadow`, `--meadow-deep`, `--fairy-glow`, `--ink`) and updated PWA `theme_color` to `#FFF6F9`.
+  - Added original lightweight rolling meadow SVG illustrations (`public/bg/meadow.svg` & `public/bg/meadow-night.svg`, `<3 KB` each), miniature sidebar meadow strip, and twinkling top-right 4-point sparkles behind opaque white/dark cards.
+  - Restyled all cards, cycling 44px pastel module icon tiles, hero aqua glow & sparkles, aqua/meadow Daily Quest ring, Talk to Bibble bubbles, white/aqua-ring FAB, sentence-case kickers, and Starlight Night Mode (meadow at night).
+  - Polished mobile `<1024px`: single-row Install StudyBibble banner (`>=360px`), non-sticky `48px` context bar, `16px` FAB clearance above the bottom tab bar, full visible `StudyBibble` brand title at `360px`/`390px`, and `44px+` tap targets.
+  - Bumped Service Worker cache (`public/sw.js`) to `studybibble-v3.1.0` and precached both meadow SVGs.
+
+---
+
 ## [3.0.0] - 2026-12-20
 
 ### Changed

@@ -2637,6 +2637,7 @@ button, input, select, textarea, a {
   .context-bar .outline-chip-btn,
   .context-bar .user-chip {
     min-height: 44px;
+    white-space: nowrap;
   }
   .app-main {
     padding: 18px 16px calc(168px + env(safe-area-inset-bottom, 0px));
@@ -2657,6 +2658,30 @@ button, input, select, textarea, a {
   }
 }
 
+@media (max-width: 539px) {
+  .dept-pill {
+    display: none !important;
+  }
+  .top-bar-inner {
+    padding: 0 8px 0 14px;
+    gap: 6px;
+  }
+  .top-bar-actions {
+    gap: 2px;
+  }
+  .context-bar-inner {
+    padding: 4px 12px;
+  }
+  .context-bar .term-chip-select {
+    padding: 6px 28px 6px 12px;
+    font-size: 13px;
+  }
+  .context-bar .outline-chip-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 375px) {
   .install-banner {
     padding: 10px 10px 10px 12px;
@@ -2671,6 +2696,10 @@ button, input, select, textarea, a {
   }
   .context-bar .outline-chip-btn {
     padding: 6px 10px;
+    font-size: 12px;
+  }
+  .context-bar .term-chip-select {
+    padding: 6px 26px 6px 10px;
     font-size: 12.5px;
   }
 }
