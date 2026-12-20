@@ -20,6 +20,10 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ### Fixed
 - Firestore rules now accept First Term (`term: 'first'`) uploads, reviewers and quiz attempts; they were rejected before.
+- Floating Bibble button no longer covers quiz answers, calculator results or sticky action buttons: it hides on Practice and sub-screens on phones, and a **Talk** icon in the top bar opens the chat from every screen.
+- Tab screens get extra bottom space so the last card scrolls clear of the floating Bibble button.
+- Resource cards: the "Report broken link" flag sits in the card corner instead of wrapping onto its own row.
+- Subjects: removed the units chip that repeated the "SY 2627 · 16 Units (+3 NSTP)" line.
 
 ---
 
