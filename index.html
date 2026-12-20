@@ -10,785 +10,893 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-  <title>Bibble's BET Reviewer — Study Hub &amp; Resource Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <title>Bibble's BET Reviewer — ChemE Study Hub</title>
 </head>
 <body>
-  <!-- TOP NAVBAR (Crisp #FDF6FF, All 7 Modules Visible on Mobile & Desktop!) -->
-  <header class="bet-navbar">
-    <div class="bet-navbar-inner">
-      <button id="brandBtn" class="brand-btn" type="button">
-        <img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" />
-        <span class="brand-full">Bibble's BET Reviewer</span>
-        <span class="brand-short">Bibble</span>
+  <!-- TOP APP BAR (56px sticky, --bg-nav) -->
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <button id="brandBtn" class="brand-btn" type="button" aria-label="Go to Home">
+        <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" /></span>
+        <span class="brand-title">Bibble's BET Reviewer</span>
       </button>
 
-      <nav id="mainNav" class="nav-strip" aria-label="Main navigation">
-        <button class="nav-pill is-active" data-tab="home" type="button">
-          <span class="lbl-desk">Home</span><span class="lbl-mob">🏠 Home</span>
+      <div class="top-bar-actions">
+        <span class="dept-pill">CHEM ENG</span>
+        <button id="topTimerPill" class="icon-pill-btn" type="button" aria-label="Focus Timer">
+          <span id="topTimerIcon"></span>
+          <span id="topTimerText" class="timer-pill-text">25:00</span>
         </button>
-        <button class="nav-pill" data-tab="talk" type="button">
-          <span class="lbl-desk">Talk to Bibble</span><span class="lbl-mob">💬 Talk</span>
-        </button>
-        <button class="nav-pill" data-tab="upload" type="button">
-          <span class="lbl-desk">Upload &amp; Study</span><span class="lbl-mob">📤 Upload</span>
-        </button>
-        <button class="nav-pill" data-tab="subjects" type="button">
-          <span class="lbl-desk">Subjects</span><span class="lbl-mob">📚 Subjects</span>
-        </button>
-        <button class="nav-pill" data-tab="calculators" type="button">
-          <span class="lbl-desk">Calculators</span><span class="lbl-mob">🧮 Tools</span>
-        </button>
-        <button class="nav-pill" data-tab="formulas" type="button">
-          <span class="lbl-desk">Formulas</span><span class="lbl-mob">∑ Formulas</span>
-        </button>
-        <button class="nav-pill" data-tab="quizzes" type="button">
-          <span class="lbl-desk">Quizzes</span><span class="lbl-mob">⚡ Quizzes</span>
-        </button>
-        <button class="nav-pill" data-tab="resources" type="button">
-          <span class="lbl-desk">Resources</span><span class="lbl-mob">🔗 Links</span>
-        </button>
-      </nav>
-
-      <div class="nav-right">
-        <select id="termSelect" class="term-select" aria-label="Select Term">
-          <option value="second" selected>Second Term</option>
-          <option value="third">Third Term</option>
-        </select>
-
-        <button id="mobFxToggle" class="mob-fx-btn" type="button" aria-pressed="true" title="Toggle Bibble Sound FX">🫧</button>
-
-        <button id="authBtn" class="btn-chip" type="button">
-          <span class="lbl-desk">Sign in with Google</span><span class="lbl-mob">Sign in</span>
-        </button>
-        <div id="userChip" class="user-chip hidden">
-          <img id="userPhoto" alt="Profile" />
-          <span id="userName"></span>
-          <button id="signOutBtn" type="button" style="background:none;border:0;color:#D6337D;font-weight:800;cursor:pointer;font-size:0.75rem;">Sign out</button>
-        </div>
+        <button id="soundToggleBtn" class="icon-sq-btn" type="button" aria-pressed="true" aria-label="Toggle Bibble sound effects"></button>
+        <button id="topAvatarBtn" class="icon-sq-btn hidden" type="button" aria-label="Account"></button>
       </div>
     </div>
   </header>
 
-  <!-- MAIN LAVENDER STAGE -->
-  <main class="stage-main">
-    <!-- Subtle Chemical Line-Art Doodles -->
-    <svg class="doodle-bg" style="top:96px;left:24px;width:68px;height:68px;" viewBox="0 0 80 80">
-      <polygon points="40,6 70,23 70,57 40,74 10,57 10,23" fill="none" stroke="#CBB9F8" stroke-width="2.6" stroke-linejoin="round"/>
-      <circle cx="40" cy="40" r="18" fill="none" stroke="#CBB9F8" stroke-width="2.2"/>
-    </svg>
-    <svg class="doodle-bg" style="bottom:44px;left:36px;width:64px;height:64px;" viewBox="0 0 80 80">
-      <path d="M31 12 H49 M34 12 V30 L16 62 C14 66 17 70 22 70 H58 C63 70 66 66 64 62 L46 30 V12" fill="none" stroke="#CBB9F8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M23 52 Q32 48 40 52 T57 52" fill="none" stroke="#CBB9F8" stroke-width="2"/>
-    </svg>
-    <svg class="doodle-bg" style="top:34px;right:40px;width:88px;height:44px;" viewBox="0 0 96 48">
-      <path d="M6 34 Q24 6 42 34 T78 34 T90 22" fill="none" stroke="#CBB9F8" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round"/>
-      <circle cx="90" cy="22" r="3.5" fill="#CBB9F8"/>
-    </svg>
+  <!-- CONTEXT ROW (Term picker + Sign in chip) -->
+  <div class="context-bar">
+    <div class="context-bar-inner">
+      <div class="term-select-wrap">
+        <select id="termSelect" class="term-chip-select" aria-label="Select Term">
+          <option value="first">First Term</option>
+          <option value="second" selected>Second Term</option>
+          <option value="third">Third Term</option>
+        </select>
+      </div>
 
-    <div class="stage-grid">
-      <!-- LEFT COLUMN (Desktop) / COMPACT TOP BANNER (Mobile): Living Interactive Bibble -->
-      <section class="companion-col">
-        <h1 class="hero-title">Review your term<br/>with Bibble</h1>
-        <p class="hero-sub">Upload handouts, generate instant reviewers &amp; quizzes, run calculators, and ace your BET subjects.</p>
+      <button id="authBtn" class="outline-chip-btn" type="button">
+        <span id="authBtnIcon"></span>
+        <span>Sign in with Google</span>
+      </button>
 
-        <div class="companion-stage-row">
-          <div class="companion-bubble-col">
-            <div id="bibbleSpeech" class="bibble-speech">
-              Second Term it is! 6 subjects: Analytical Chem 1 (Lec &amp; Lab), Calculus 1, Physics (Lec &amp; Lab), PATHFIT 2, Purposive Comm, NSTP 2.
-            </div>
-            <div class="status-pills">
-              <span id="bibbleMoodPill" class="mood-pill">✦ Ready to study! · tap Bibble</span>
-              <span id="streakBadge" class="streak-pill">🍓 Streak: 0</span>
-              <button id="installAppBtn" class="install-pill" type="button">⬇ Install App</button>
+      <div id="userChip" class="user-chip hidden">
+        <img id="userPhoto" alt="Profile photo" />
+        <span id="userName"></span>
+        <button id="signOutBtn" class="link-btn" type="button">Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH ALERT BANNER -->
+  <div id="authAlert" class="auth-alert-wrap hidden">
+    <div id="authAlertInner" class="alert-banner" role="alert"></div>
+  </div>
+
+  <!-- APP SHELL: Left Sidebar (Desktop >=1024px) | Main Center Column (720px) | Right Docked Chat (Desktop) -->
+  <div class="app-shell">
+    <!-- PRIMARY NAVIGATION (Bottom Tab Bar on Mobile, Left Sidebar on Desktop >=1024px) -->
+    <nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
+      <button class="tab-btn is-active" data-tab="home" type="button">
+        <span class="tab-ico" data-ico="home"></span>
+        <span class="tab-lbl">Home</span>
+      </button>
+      <button class="tab-btn" data-tab="subjects" type="button">
+        <span class="tab-ico" data-ico="bookOpen"></span>
+        <span class="tab-lbl">Subjects</span>
+      </button>
+      <button class="tab-btn" data-tab="practice" type="button">
+        <span class="tab-ico" data-ico="zap"></span>
+        <span class="tab-lbl">Practice</span>
+      </button>
+      <button class="tab-btn" data-tab="tools" type="button">
+        <span class="tab-ico" data-ico="calculator"></span>
+        <span class="tab-lbl">Tools</span>
+      </button>
+      <button class="tab-btn" data-tab="progress" type="button">
+        <span class="tab-ico" data-ico="trendingUp"></span>
+        <span class="tab-lbl">Progress</span>
+      </button>
+    </nav>
+
+    <!-- MAIN CONTENT COLUMN -->
+    <main id="appMain" class="app-main">
+      <!-- ==================== 1. HOME SCREEN ==================== -->
+      <section id="screen-home" class="screen">
+        <header class="page-head">
+          <div class="overline">YOUR CHEM ENG STUDY BUDDY</div>
+          <h1 class="page-title">Hi, lab fairy!</h1>
+          <p id="homeSubtitle" class="page-sub">Second Term · 6 subjects ready</p>
+        </header>
+
+        <!-- Dismissible Install App Card (hidden once installed or dismissed) -->
+        <div id="homeInstallCard" class="surface-card install-banner hidden">
+          <div class="row-gap-12">
+            <img src="/icons/icon-192.png" alt="Bibble App Icon" class="install-thumb" />
+            <div class="min-w-0 flex-1">
+              <div class="card-title">Install Bibble's BET App</div>
+              <div class="caption">Home screen icon · Fullscreen · Works offline</div>
             </div>
           </div>
+          <div class="row-gap-8">
+            <button id="homeInstallBtn" class="btn-secondary btn-sm" type="button">Install</button>
+            <button id="homeInstallDismiss" class="icon-ghost-btn" type="button" aria-label="Dismiss install card"></button>
+          </div>
+        </div>
 
-          <button id="bibbleStageBtn" class="bibble-stage-btn" type="button" title="Tap to poke Bibble!">
-            <img id="bibbleImg" src="/sprites/bibble_welcome_flask.png" alt="Interactive Bibble Companion" class="bibble-hero-img" />
-            <div class="bibble-floor-shadow"></div>
+        <!-- Talk to Bibble Berry Hero Card -->
+        <div class="berry-hero-card">
+          <div class="berry-hero-copy">
+            <div class="hero-kicker">BIBBLE'S CORNER</div>
+            <h2 class="hero-card-title">Talk to Bibble</h2>
+            <p id="homeHeroSub" class="hero-card-sub">Your study buddy is ready.</p>
+            <button id="homeTalkBtn" class="btn-yellow" type="button">
+              <span>Tap Bibble</span>
+              <span data-ico="arrowRight"></span>
+            </button>
+          </div>
+          <button id="homeBibbleSpriteBtn" class="hero-bibble-btn" type="button" aria-label="Poke Bibble">
+            <img id="homeBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="Bibble mascot" class="hero-bibble-img" />
+          </button>
+        </div>
+
+        <!-- Daily Quest Card -->
+        <button id="homeQuestCard" class="surface-card quest-banner" type="button">
+          <div class="quest-banner-left">
+            <div id="homeQuestRing" class="quest-ring"></div>
+            <div class="min-w-0 flex-1">
+              <div class="overline">DAILY QUEST · 5 MIN</div>
+              <div id="homeQuestTitle" class="card-title">Acid–Base Buffers &amp; Dilutions</div>
+              <div id="homeQuestMeta" class="caption">Step 1 of 4 · Tap to start</div>
+            </div>
+          </div>
+          <span class="chev-muted" data-ico="chevronRight"></span>
+        </button>
+
+        <!-- Study Modules 2-Column Grid (6 Compact Tiles) -->
+        <div class="section-block">
+          <h2 class="section-title">Study modules</h2>
+          <div class="grid-2-fixed">
+            <button class="module-tile" data-nav="subjects" type="button">
+              <span class="icon-tile tint-lilac" data-ico="bookOpen"></span>
+              <span class="card-title">Subjects</span>
+              <span class="caption">Notes, files &amp; cards</span>
+            </button>
+            <button class="module-tile" data-nav="tools" type="button">
+              <span class="icon-tile tint-mint" data-ico="calculator"></span>
+              <span class="card-title">Chem Eng Tools</span>
+              <span class="caption">11 instant solvers</span>
+            </button>
+            <button class="module-tile" data-nav="upload" type="button">
+              <span class="icon-tile tint-blush" data-ico="upload"></span>
+              <span class="card-title">Upload &amp; Study</span>
+              <span class="caption">PDF/DOCX to quiz</span>
+            </button>
+            <button class="module-tile" data-nav="practice" type="button">
+              <span class="icon-tile tint-doodle" data-ico="zap"></span>
+              <span class="card-title">Practice</span>
+              <span class="caption">Decks &amp; missed drill</span>
+            </button>
+            <button class="module-tile" data-nav="formulas" type="button">
+              <span class="icon-tile tint-lilac" data-ico="sigma"></span>
+              <span class="card-title">Formulas</span>
+              <span class="caption">Equations &amp; CAD</span>
+            </button>
+            <button class="module-tile" data-nav="resources" type="button">
+              <span class="icon-tile tint-mint" data-ico="link"></span>
+              <span class="card-title">Resources</span>
+              <span class="caption">89 guides &amp; labs</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Study Feed -->
+        <div class="section-block">
+          <div class="section-row">
+            <h2 class="section-title">Study feed</h2>
+            <span class="caption">Personalised for your term</span>
+          </div>
+          <div id="studyFeedList" class="stack-12"></div>
+        </div>
+
+        <!-- Term Summary Strip -->
+        <div class="surface-card term-summary-strip">
+          <div class="min-w-0 flex-1">
+            <div id="termSummaryHeading" class="card-title">Second Term · 6 subjects</div>
+            <div id="termSummaryNames" class="caption"></div>
+          </div>
+          <div class="streak-chip">
+            <span data-ico="flame"></span>
+            <span id="homeStreakText">0 day streak</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 1b. DAILY QUEST SUB-SCREEN ==================== -->
+      <section id="screen-quest" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn" data-back="home" type="button" aria-label="Back to Home">
+            <span data-ico="arrowLeft"></span>
+            <span>Home</span>
+          </button>
+          <span id="questStepBadge" class="chip-soft">Step 1 of 4</span>
+        </div>
+
+        <div class="page-head">
+          <div id="questSubjOverline" class="overline">DAILY QUEST · ACHE1A-T</div>
+          <h1 id="questTopicTitle" class="page-title">Acid–Base Buffers &amp; Dilutions</h1>
+        </div>
+
+        <div id="questProgressBar" class="seg-progress"></div>
+
+        <!-- Step 1: Bibble's Rule (Berry Card) -->
+        <div id="questStep1" class="stack-12">
+          <div class="berry-hero-card berry-compact">
+            <div class="berry-hero-copy">
+              <div class="hero-kicker">BIBBLE'S RULE</div>
+              <h2 id="questRuleTitle" class="hero-card-title">Henderson–Hasselbalch Equation</h2>
+              <div id="questRuleEq" class="quest-eq font-mono"></div>
+              <p id="questRuleExplain" class="hero-card-sub"></p>
+            </div>
+            <img src="/sprites/bibble_thinking_goggles.png" alt="Bibble with lab goggles" class="hero-bibble-sm" />
+          </div>
+        </div>
+
+        <!-- Step 2: Worked Example + Flow Diagram -->
+        <div id="questStep2" class="stack-12 hidden">
+          <div class="surface-card stack-12">
+            <div class="overline">WORKED EXAMPLE</div>
+            <h2 id="questExTitle" class="section-title"></h2>
+            <p id="questExIntro" class="body-text"></p>
+            <div id="questFlowDiagram" class="flow-diagram"></div>
+            <div id="questExResult" class="formula-pill font-mono"></div>
+          </div>
+        </div>
+
+        <!-- Step 3: Bibble's Tip -->
+        <div id="questStep3" class="stack-12 hidden">
+          <div class="tip-box">
+            <span class="tip-ico" data-ico="sparkles"></span>
+            <div>
+              <div class="tip-title">Bibble's tip</div>
+              <div id="questTipText" class="body-text"></div>
+            </div>
+          </div>
+          <div class="surface-card center-card">
+            <img src="/sprites/bibble_welcome_flask.png" alt="Bibble ready for quiz" class="mascot-md" />
+            <div class="card-title">Ready for 3 quick practice questions?</div>
+            <div class="caption">Finish them to complete today's quest and grow your streak.</div>
+          </div>
+        </div>
+
+        <!-- Step 4: 3 Practice Questions -->
+        <div id="questStep4" class="stack-12 hidden">
+          <div id="questQuizBox" class="stack-12"></div>
+          <div id="questDoneBox" class="surface-card center-card hidden">
+            <img src="/sprites/bibble_celebrate_berries.png" alt="Bibble celebrating" class="mascot-lg" />
+            <div class="overline">DAILY QUEST COMPLETE</div>
+            <h2 class="section-title">Yip-a-loo! Streak extended!</h2>
+            <p id="questDoneSummary" class="body-text"></p>
+          </div>
+        </div>
+
+        <div class="sticky-action-bar">
+          <button id="questNextBtn" class="btn-primary" type="button">Continue to worked example</button>
+        </div>
+      </section>
+
+      <!-- ==================== 2. SUBJECTS SCREEN ==================== -->
+      <section id="screen-subjects" class="screen hidden">
+        <header class="page-head">
+          <div class="overline">YOUR STUDY LIBRARY</div>
+          <h1 id="subjectsTitle" class="page-title">Second Term Subjects</h1>
+          <p id="subjectsMeta" class="page-sub">SY 2627 · 16 Units (+3 NSTP)</p>
+        </header>
+
+        <div class="action-chip-row">
+          <span id="termUnitsChip" class="chip-soft">16 Units (+3 NSTP)</span>
+          <button class="btn-secondary btn-sm" data-nav="upload" type="button">
+            <span data-ico="upload"></span>
+            <span>Upload notes</span>
+          </button>
+          <button class="outline-chip-btn btn-sm" data-nav="resources" type="button">
+            <span data-ico="link"></span>
+            <span>All 89 resources</span>
+          </button>
+        </div>
+
+        <!-- Term Flashcard Mastery -->
+        <div class="surface-card stack-8">
+          <div class="section-row">
+            <span class="card-title">Term Flashcard Mastery</span>
+            <span id="masteryLabel" class="caption-berry">0 / 36 mastered (0%)</span>
+          </div>
+          <div class="progress-track"><div id="masteryFill" class="progress-fill"></div></div>
+        </div>
+
+        <!-- 2-Column Grid of Subject Tiles -->
+        <div id="subjectGrid" class="grid-2-fixed"></div>
+
+        <!-- My Subjects Berry Card -->
+        <div class="berry-hero-card berry-compact">
+          <div class="berry-hero-copy">
+            <div class="hero-kicker">MY SUBJECTS</div>
+            <h2 class="hero-card-title">Upload &amp; custom decks</h2>
+            <p class="hero-card-sub">Turn any lecture PDF, DOCX or notes into flashcards and quizzes.</p>
+            <button class="btn-yellow" data-nav="upload" type="button">
+              <span data-ico="plus"></span>
+              <span>Add subject / handout</span>
+            </button>
+          </div>
+          <img src="/sprites/bibble_thinking_goggles.png" alt="Bibble studying" class="hero-bibble-sm" />
+        </div>
+      </section>
+
+      <!-- ==================== 2b. SUBJECT DETAIL SUB-SCREEN ==================== -->
+      <section id="screen-subject-detail" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn" data-back="subjects" type="button">
+            <span data-ico="arrowLeft"></span>
+            <span>Subjects</span>
+          </button>
+          <span id="detailCodeChip" class="chip-soft">ACHE1A-T</span>
+        </div>
+
+        <header class="page-head">
+          <div id="detailMetaOverline" class="overline">2u Lec + 1u Lab · Prereq: CHET-T</div>
+          <h1 id="detailTitle" class="page-title">Analytical Chemistry 1</h1>
+        </header>
+
+        <!-- Segmented Control -->
+        <div class="seg-control" role="tablist" aria-label="Subject sections">
+          <button class="seg-btn is-active" data-subtab="notes" type="button">Notes</button>
+          <button class="seg-btn" data-subtab="files" type="button">Files</button>
+          <button class="seg-btn" data-subtab="cards" type="button">Flashcards</button>
+          <button class="seg-btn" data-subtab="links" type="button">Links</button>
+        </div>
+
+        <!-- Notes & Worked Examples -->
+        <div id="subpanel-notes" class="stack-12">
+          <div class="surface-card stack-8">
+            <div class="overline">KEY TOPICS</div>
+            <ul id="detailNotesList" class="clean-list"></ul>
+          </div>
+          <div class="section-block">
+            <h2 class="section-title">Worked examples</h2>
+            <div id="detailWorkedList" class="stack-12"></div>
+          </div>
+        </div>
+
+        <!-- Review Files -->
+        <div id="subpanel-files" class="stack-12 hidden">
+          <div id="detailHandoutsList" class="stack-12"></div>
+          <div id="handoutPreviewWrap" class="surface-card stack-8 hidden">
+            <div class="section-row">
+              <strong id="handoutPreviewTitle" class="card-title"></strong>
+              <button id="closeHandoutPreview" class="outline-chip-btn btn-sm" type="button">Close</button>
+            </div>
+            <div id="handoutPreviewText" class="handout-preview"></div>
+          </div>
+        </div>
+
+        <!-- Swipeable Flashcards -->
+        <div id="subpanel-cards" class="stack-12 hidden">
+          <div class="section-row">
+            <span class="caption">Tap card to flip · Swipe left/right</span>
+            <span id="fcCounter" class="caption-berry">1 / 6</span>
+          </div>
+          <button id="flashcardBtn" class="flashcard-card" type="button">
+            <span id="fcSideBadge" class="overline">QUESTION</span>
+            <span id="fcText" class="flashcard-text"></span>
+          </button>
+          <div class="fc-controls">
+            <button id="fcPrevBtn" class="outline-chip-btn" type="button">
+              <span data-ico="arrowLeft"></span>
+              <span>Prev</span>
+            </button>
+            <button id="fcMasterBtn" class="btn-secondary" type="button">
+              <span data-ico="star"></span>
+              <span id="fcMasterLabel">Mark mastered</span>
+            </button>
+            <button id="fcNextBtn" class="outline-chip-btn" type="button">
+              <span>Next</span>
+              <span data-ico="arrowRight"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Subject Links (Lecture + Lab groups from 89 ALL_RESOURCES) -->
+        <div id="subpanel-links" class="stack-12 hidden">
+          <div id="detailLinksList" class="stack-12"></div>
+        </div>
+
+        <div class="sticky-action-bar">
+          <button id="subjectUploadBtn" class="btn-primary" type="button">
+            <span data-ico="plus"></span>
+            <span>Upload my own handout</span>
           </button>
         </div>
       </section>
 
-      <!-- FOCUS / BREAK TIMER (Under Bibble on Desktop, Cleanly Below Console on Mobile) -->
-      <section class="pomo-slot">
-        <div class="pomo-box">
-          <div style="text-align:left;">
-            <div id="pomoLabel" style="font-size:0.7rem;font-weight:800;text-transform:uppercase;color:#6B5785;">Focus Timer</div>
-            <div id="pomoClock" class="font-chem" style="font-size:1.15rem;font-weight:800;color:#2A1740;">25:00</div>
+      <!-- ==================== 2c. UPLOAD & STUDY SUB-SCREEN ==================== -->
+      <section id="screen-upload" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn" data-back="subjects" type="button">
+            <span data-ico="arrowLeft"></span>
+            <span>Subjects</span>
+          </button>
+        </div>
+
+        <header class="page-head">
+          <div class="overline">UPLOAD &amp; STUDY STUDIO</div>
+          <h1 class="page-title">Plant a handout</h1>
+          <p class="page-sub">Turn any PDF, DOCX, TXT or MD file into flashcards and a practice quiz.</p>
+        </header>
+
+        <div class="surface-card stack-12">
+          <div class="field-group">
+            <label for="uploadSubjectSelect" class="field-label">Subject</label>
+            <select id="uploadSubjectSelect" class="bet-select"></select>
           </div>
-          <div style="display:flex;gap:0.35rem;align-items:center;">
-            <button id="pomoStartBtn" class="btn-berry" style="padding:0.35rem 0.75rem;font-size:0.76rem;" type="button">Start</button>
-            <button id="pomoBreakBtn" class="btn-chip" style="padding:0.32rem 0.65rem;font-size:0.76rem;" type="button">5m Break</button>
-            <button id="pomoResetBtn" class="btn-chip" style="padding:0.32rem 0.6rem;font-size:0.76rem;" type="button" title="Reset">↺</button>
+
+          <div id="customSubjectRow" class="grid-2-inputs hidden">
+            <div class="field-group">
+              <label for="customSubjCode" class="field-label">Custom subject code</label>
+              <input id="customSubjCode" class="bet-input" type="text" maxlength="40" placeholder="e.g. CHET201-T" />
+            </div>
+            <div class="field-group">
+              <label for="customSubjTitle" class="field-label">Custom subject title</label>
+              <input id="customSubjTitle" class="bet-input" type="text" maxlength="140" placeholder="e.g. Process Principles" />
+            </div>
           </div>
+
+          <div class="field-group">
+            <label for="uploadTitleInput" class="field-label">Resource title</label>
+            <input id="uploadTitleInput" class="bet-input" type="text" maxlength="160" placeholder="e.g. Week 4 Buffer &amp; Titration Slides" />
+          </div>
+
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop a PDF, DOCX, TXT or MD file">
+            <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json" class="hidden" />
+            <span class="icon-tile tint-lilac" data-ico="upload"></span>
+            <div class="card-title">Drop a PDF, DOCX, TXT or MD · max 6 MB</div>
+            <div id="uploadFileStatus" class="caption">Tap to browse your files</div>
+          </div>
+
+          <div class="field-group">
+            <div class="section-row">
+              <label for="uploadContentInput" class="field-label">Notes or extracted text</label>
+              <button id="loadSampleNotesBtn" class="link-btn" type="button">Try sample notes</button>
+            </div>
+            <textarea id="uploadContentInput" class="bet-textarea" rows="5" maxlength="38000" placeholder="Paste lecture notes, definitions (Term: definition), or formulas..."></textarea>
+          </div>
+
+          <div id="uploadSaveHint" class="caption">Sign in with Google on save to sync reviewers across devices.</div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-row">
+            <h2 class="section-title">Saved reviewers</h2>
+            <span id="libraryCount" class="caption">Sign in to view</span>
+          </div>
+          <div id="savedLibraryList" class="stack-12"></div>
+        </div>
+
+        <div class="sticky-action-bar">
+          <button id="generateReviewerBtn" class="btn-primary" type="button">
+            <span data-ico="sparkles"></span>
+            <span>Generate reviewer + quiz</span>
+          </button>
         </div>
       </section>
 
-      <!-- RIGHT COLUMN (Desktop) / IMMEDIATE ABOVE-THE-FOLD CARD (Mobile): Paper Study Console -->
-      <section id="studyConsoleCard" class="console-card">
-        <div class="console-header">
-          <div style="display:flex;align-items:center;gap:0.65rem;min-width:0;">
-            <img id="consoleMiniImg" src="/sprites/bibble_welcome_flask.png" alt="Bibble mini" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;" />
-            <div style="min-width:0;">
-              <div class="font-display" style="font-weight:800;font-size:1.02rem;color:#2A1740;line-height:1.15;">Bibble</div>
-              <div id="consoleStatusSub" style="font-size:0.75rem;font-weight:700;color:#6B5785;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">BET ChemE buddy · tap Bibble!</div>
-            </div>
-          </div>
-          <button id="voiceToggle" class="btn-blush" style="flex-shrink:0;" type="button" aria-pressed="true">🫧 Sound FX: on</button>
+      <!-- ==================== 2d. GENERATED REVIEWER RESULT SUB-SCREEN ==================== -->
+      <section id="screen-reviewer" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn" data-back="upload" type="button">
+            <span data-ico="arrowLeft"></span>
+            <span>Upload &amp; Study</span>
+          </button>
+          <span id="revSubjTag" class="chip-soft"></span>
         </div>
 
-        <!-- Auth popup fallback alert (shown only if popup blocked or inside embedded preview) -->
-        <div id="authAlert" class="hidden" style="padding:0.75rem 1.25rem 0;">
-          <div id="authAlertInner" class="alert-banner" role="alert"></div>
+        <header class="page-head">
+          <div class="overline">GENERATED REVIEWER</div>
+          <h1 id="revTitle" class="page-title"></h1>
+        </header>
+
+        <div class="surface-card stack-8">
+          <div class="overline">STUDY SUMMARY</div>
+          <p id="revSummary" class="body-text"></p>
         </div>
 
-        <!-- ==================== TAB 0: HOME DASHBOARD ==================== -->
-        <div id="panel-home" class="console-panel">
-          <div>
-            <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#D6337D;">Bibble's Study Hub</div>
-            <h2 style="margin:0.15rem 0 0;font-size:1.35rem;">Hi, lab fairy!</h2>
-            <p id="dashSubtitle" style="margin:0.18rem 0 0;font-size:0.8rem;font-weight:700;color:#6B5785;">Second Term · 6 BET subjects ready to review.</p>
+        <div class="section-block">
+          <div class="section-row">
+            <h2 class="section-title">Flip flashcards</h2>
+            <span id="revFcCounter" class="caption-berry">1 / 1</span>
           </div>
-
-          <!-- Term Progress & Quick Start Card -->
-          <div class="soft-card" style="display:flex;flex-direction:column;gap:0.65rem;border-color:#D6337D;background:#FFF8FC;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;font-size:0.76rem;font-weight:800;color:#2A1740;">
-              <span>🌈 Term Mastery</span>
-              <span id="dashMasteryLabel" class="font-chem" style="color:#D6337D;">0 / 36 (0%)</span>
-            </div>
-            <div class="mastery-track"><div id="dashMasteryFill" class="mastery-fill"></div></div>
-            <div class="dash-cta-row">
-              <button class="btn-berry dash-jump-btn" data-jump="subjects" type="button">📚 Review Subjects</button>
-              <button class="btn-blush dash-jump-btn" data-jump="quizzes" type="button">⚡ Practice Quiz</button>
-            </div>
-          </div>
-
-          <!-- Clean 2-Column All-Modules Launcher (Zero Overflow!) -->
-          <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
-              <span style="font-size:0.78rem;font-weight:800;color:#2A1740;">Study Modules</span>
-              <span style="font-size:0.72rem;font-weight:700;color:#6B5785;">All 7 tools</span>
-            </div>
-            <div class="dash-mod-grid">
-              <button class="dash-mod-card dash-jump-btn" data-jump="talk" type="button">
-                <span class="dash-mod-ico">💬</span>
-                <span class="dash-mod-title">Talk to Bibble</span>
-                <span class="dash-mod-sub">Ask ChemE &amp; math</span>
-              </button>
-              <button class="dash-mod-card dash-jump-btn" data-jump="upload" type="button">
-                <span class="dash-mod-ico">📤</span>
-                <span class="dash-mod-title">Upload Notes</span>
-                <span class="dash-mod-sub">PDF/DOCX → Quiz</span>
-              </button>
-              <button class="dash-mod-card dash-jump-btn" data-jump="calculators" type="button">
-                <span class="dash-mod-ico">🧮</span>
-                <span class="dash-mod-title">Calculators</span>
-                <span class="dash-mod-sub">11 ChemE solvers</span>
-              </button>
-              <button class="dash-mod-card dash-jump-btn" data-jump="formulas" type="button">
-                <span class="dash-mod-ico">∑</span>
-                <span class="dash-mod-title">Formula Bank</span>
-                <span class="dash-mod-sub">Equations &amp; CAD</span>
-              </button>
-              <button class="dash-mod-card dash-jump-btn" data-jump="quizzes" type="button">
-                <span class="dash-mod-ico">⚡</span>
-                <span class="dash-mod-title">Quizzes</span>
-                <span class="dash-mod-sub">Decks &amp; missed drill</span>
-              </button>
-              <button class="dash-mod-card dash-jump-btn" data-jump="resources" type="button">
-                <span class="dash-mod-ico">🔗</span>
-                <span class="dash-mod-title">Study Links</span>
-                <span class="dash-mod-sub">Books &amp; Install App</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Pick a Subject List (Clean iOS Rows) -->
-          <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
-              <span style="font-size:0.78rem;font-weight:800;color:#2A1740;">Pick a Subject</span>
-              <button class="dash-jump-btn" data-jump="subjects" type="button" style="background:none;border:0;padding:0;color:#D6337D;font-weight:800;font-size:0.75rem;cursor:pointer;">See all →</button>
-            </div>
-            <div id="dashSubjectList" style="display:flex;flex-direction:column;gap:0.48rem;"></div>
+          <button id="revFlashcardBtn" class="flashcard-card" type="button">
+            <span id="revFcSide" class="overline">QUESTION</span>
+            <span id="revFcText" class="flashcard-text"></span>
+          </button>
+          <div class="fc-controls">
+            <button id="revFcPrev" class="outline-chip-btn" type="button"><span data-ico="arrowLeft"></span><span>Prev</span></button>
+            <button id="revDownloadBtn" class="btn-secondary" type="button"><span data-ico="download"></span><span>Download .md</span></button>
+            <button id="revFcNext" class="outline-chip-btn" type="button"><span>Next</span><span data-ico="arrowRight"></span></button>
           </div>
         </div>
 
-        <!-- ==================== TAB 1: TALK TO BIBBLE ==================== -->
-        <div id="panel-talk" class="console-panel hidden">
-          <div id="chatLog" class="scroll-list" style="max-height:330px;">
-            <div class="lilac-box">
-              <p style="margin:0;">Hmp-hmp! I'm Bibble, your fluffy BET ChemE review buddy. Ask a chemistry or engineering question, open all 13 subject handouts, or upload your lecture files to generate an instant reviewer &amp; quiz!</p>
-              <button class="hear-last-btn" type="button" style="margin-top:0.45rem;background:none;border:0;padding:0;color:#6B5785;font-weight:800;font-size:0.78rem;text-decoration:underline;cursor:pointer;">🫧 Hmp-hmp!</button>
-            </div>
-          </div>
-
-          <div>
-            <div style="font-size:0.78rem;font-weight:800;color:#6B5785;margin-bottom:0.45rem;">Quick prompts for <span id="chipTermName">Second Term</span>:</div>
-            <div id="quickChips" style="display:flex;flex-wrap:wrap;gap:0.45rem;"></div>
-          </div>
-
-          <form id="chatForm" style="display:flex;gap:0.5rem;align-items:center;">
-            <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble (e.g. 'molar mass of H2SO4', 'pH of 0.1 M acetic acid')..." autocomplete="off" />
-            <button type="submit" class="btn-berry" style="flex-shrink:0;">Ask</button>
-          </form>
+        <div class="section-block">
+          <h2 class="section-title">Key concepts &amp; formulas</h2>
+          <div id="revConceptsList" class="stack-8"></div>
         </div>
 
-        <!-- ==================== TAB 2: UPLOAD RESOURCES -> REVIEWER & QUIZ STUDIO ==================== -->
-        <div id="panel-upload" class="console-panel hidden">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
-            <div style="min-width:0;flex:1;">
-              <button class="mob-back-btn dash-jump-btn" data-jump="home" type="button">← Home</button>
-              <h2 style="margin:0;font-size:1.15rem;">Upload Resource → Reviewer &amp; Quiz</h2>
-              <p style="margin:0.2rem 0 0;font-size:0.8rem;font-weight:700;color:#6B5785;">Drop a PDF, DOCX, TXT, or MD handout—or paste lecture notes—to generate study packets &amp; quizzes.</p>
-            </div>
-          </div>
-
-          <!-- Upload & Note Form -->
-          <div class="soft-card" style="display:flex;flex-direction:column;gap:0.75rem;">
-            <div class="grid-2">
-              <div style="min-width:0;">
-                <label for="uploadSubjectSelect" style="display:block;font-size:0.75rem;font-weight:800;color:#6B5785;margin-bottom:0.25rem;">Subject</label>
-                <select id="uploadSubjectSelect" class="bet-select"></select>
-              </div>
-              <div style="min-width:0;">
-                <label for="uploadTitleInput" style="display:block;font-size:0.75rem;font-weight:800;color:#6B5785;margin-bottom:0.25rem;">Resource Title</label>
-                <input id="uploadTitleInput" class="bet-input" type="text" maxlength="160" placeholder="e.g. Week 4 Buffer & Titration Slides" />
-              </div>
-            </div>
-
-            <!-- Custom subject inputs (shown when "+ Add Custom Subject" selected) -->
-            <div id="customSubjectRow" class="grid-2 hidden">
-              <div style="min-width:0;">
-                <label for="customSubjCode" style="display:block;font-size:0.75rem;font-weight:800;color:#D6337D;margin-bottom:0.25rem;">Custom Subject Code</label>
-                <input id="customSubjCode" class="bet-input font-chem" type="text" maxlength="40" placeholder="e.g. CHET201-T" />
-              </div>
-              <div style="min-width:0;">
-                <label for="customSubjTitle" style="display:block;font-size:0.75rem;font-weight:800;color:#D6337D;margin-bottom:0.25rem;">Custom Subject Title</label>
-                <input id="customSubjTitle" class="bet-input" type="text" maxlength="140" placeholder="e.g. Chemical Process Principles" />
-              </div>
-            </div>
-
-            <!-- Drag-and-drop File Upload Zone -->
-            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload PDF, DOCX, TXT, or Markdown file">
-              <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json" class="hidden" />
-              <div style="font-family:var(--font-display);font-weight:700;font-size:0.93rem;color:#2A1740;">📎 Drop a PDF, DOCX, TXT, or MD file — or tap to browse</div>
-              <div id="uploadFileStatus" style="font-size:0.76rem;font-weight:700;color:#6B5785;margin-top:0.25rem;">Max 6 MB · Extracts text cleanly into the notes box below</div>
-            </div>
-
-            <div>
-              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem;margin-bottom:0.25rem;">
-                <label for="uploadContentInput" style="font-size:0.75rem;font-weight:800;color:#6B5785;">Study Material / Extracted Notes</label>
-                <button id="loadSampleNotesBtn" type="button" style="background:none;border:0;padding:0;color:#D6337D;font-weight:800;font-size:0.74rem;cursor:pointer;text-decoration:underline;">Try sample Chem notes</button>
-              </div>
-              <textarea id="uploadContentInput" class="bet-textarea" rows="5" maxlength="38000" placeholder="Paste lecture notes, definitions (Term: definition), formulas (A = εbc), or upload a file above..."></textarea>
-            </div>
-
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
-              <span id="uploadSaveHint" style="font-size:0.75rem;font-weight:700;color:#6B5785;">Sign in with Google on save to sync reviewers across devices.</span>
-              <button id="generateReviewerBtn" class="btn-berry" type="button">✦ Save &amp; Generate Reviewer + Quiz</button>
-            </div>
-          </div>
-
-          <!-- Active Generated Reviewer Preview -->
-          <div id="activeReviewerBox" class="hidden soft-card" style="border-color:#D6337D;background:#FFFDFE;display:flex;flex-direction:column;gap:0.85rem;">
-            <div style="display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:0.5rem;">
-              <div>
-                <span id="revSubjTag" class="tag-badge"></span>
-                <h3 id="revTitle" style="margin:0.3rem 0 0;font-size:1.05rem;"></h3>
-              </div>
-              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-                <button id="revDownloadBtn" class="btn-chip" style="padding:0.38rem 0.72rem;font-size:0.76rem;" type="button">⬇ .md File</button>
-                <button id="launchCustomQuizBtn" class="btn-berry" style="padding:0.38rem 0.85rem;font-size:0.78rem;" type="button">Launch Quiz →</button>
-                <button id="closeReviewerBtn" class="btn-chip" style="padding:0.35rem 0.6rem;font-size:0.76rem;" type="button">✕</button>
-              </div>
-            </div>
-
-            <div class="lilac-box" style="font-size:0.85rem;">
-              <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#D6337D;margin-bottom:0.25rem;">Study Summary</div>
-              <div id="revSummary"></div>
-            </div>
-
-            <!-- Interactive Flashcard from Generated Reviewer -->
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.35rem;">
-                <span style="font-size:0.74rem;font-weight:800;text-transform:uppercase;color:#D6337D;">Generated Flip Flashcards (tap to flip)</span>
-                <span id="revFcCounter" style="font-size:0.74rem;font-weight:800;color:#6B5785;">1 / 1</span>
-              </div>
-              <button id="revFlashcardBtn" type="button" style="width:100%;text-align:left;background:#FFFFFF;border:2px solid #DCC8F7;border-radius:18px;padding:0.9rem 1rem;box-shadow:0 4px 0 #E1CEFA;cursor:pointer;">
-                <div id="revFcSide" style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:#D6337D;margin-bottom:0.25rem;">Question</div>
-                <div id="revFcText" style="font-size:0.9rem;font-weight:700;color:#2A1740;"></div>
-              </button>
-              <div style="display:flex;justify-content:space-between;margin-top:0.5rem;gap:0.4rem;">
-                <button id="revFcPrev" class="btn-chip" style="padding:0.32rem 0.75rem;font-size:0.76rem;" type="button">← Prev</button>
-                <button id="revFcNext" class="btn-chip" style="padding:0.32rem 0.75rem;font-size:0.76rem;" type="button">Next →</button>
-              </div>
-            </div>
-
-            <!-- Key Concepts List -->
-            <div>
-              <div style="font-size:0.74rem;font-weight:800;text-transform:uppercase;color:#6B5785;margin-bottom:0.35rem;">Extracted Key Concepts &amp; Formulas</div>
-              <div id="revConceptsList" class="scroll-list" style="max-height:190px;"></div>
-            </div>
-          </div>
-
-          <!-- Saved Reviewers & Resources Library -->
-          <div>
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.45rem;">
-              <h3 style="margin:0;font-size:0.95rem;">My Saved Reviewers &amp; Uploaded Resources</h3>
-              <span id="libraryCount" style="font-size:0.75rem;font-weight:800;color:#6B5785;">Sign in to view</span>
-            </div>
-            <div id="savedLibraryList" class="scroll-list" style="max-height:240px;">
-              <div class="soft-card" style="font-size:0.83rem;font-weight:700;color:#6B5785;text-align:center;">
-                Upload or paste any subject handout above—your generated reviewers and quizzes will appear here once saved!
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ==================== TAB 3: SUBJECTS, HANDOUTS & FLASHCARDS ==================== -->
-        <div id="panel-subjects" class="console-panel hidden">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
-            <div style="min-width:0;flex:1;">
-              <h2 id="subjectsHeading" style="margin:0;font-size:1.12rem;">Second Term Subjects (SY 2627)</h2>
-              <p style="margin:0.15rem 0 0;font-size:0.78rem;font-weight:700;color:#6B5785;">Worked examples, downloadable review files, 6 flashcards, and textbook links.</p>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
-              <span id="termUnitsBadge" class="tag-badge" style="font-size:0.76rem;">16 Units (+3 NSTP)</span>
-              <button class="btn-blush dash-jump-btn" data-jump="upload" style="padding:0.28rem 0.68rem;font-size:0.74rem;" type="button">📤 Upload Notes</button>
-            </div>
-          </div>
-
-          <!-- Flight of Spring Term Mastery Bar -->
-          <div class="soft-card" style="padding:0.7rem 0.9rem;display:flex;flex-direction:column;gap:0.35rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;font-weight:800;color:#2A1740;">
-              <span>🌈 Term Flashcard Mastery</span>
-              <span id="masteryLabel" class="font-chem" style="color:#D6337D;">0 / 36 mastered (0%)</span>
-            </div>
-            <div class="mastery-track"><div id="masteryFill" class="mastery-fill"></div></div>
-          </div>
-
-          <div id="subjectCardsGrid" class="grid-2"></div>
-
-          <!-- Rich Subject Study Drawer with 4 Sub-Tabs -->
-          <div id="subjectDetailBox" class="hidden soft-card" style="border-color:#D6337D;background:#FFFDFE;display:flex;flex-direction:column;gap:0.75rem;">
-            <div style="display:flex;align-items:start;justify-content:space-between;gap:0.5rem;">
-              <div>
-                <span id="detailCode" class="tag-badge"></span>
-                <h3 id="detailTitle" style="margin:0.25rem 0 0;font-size:1rem;"></h3>
-                <div id="detailMeta" style="font-size:0.78rem;font-weight:700;color:#6B5785;"></div>
-              </div>
-              <button id="closeDetailBtn" class="btn-chip" style="padding:0.3rem 0.6rem;font-size:0.76rem;" type="button">✕</button>
-            </div>
-
-            <!-- 4 Clean Sub-Tabs -->
-            <div class="sub-tabs" role="tablist">
-              <button class="sub-tab is-active" data-subtab="notes" type="button">Notes &amp; Examples</button>
-              <button class="sub-tab" data-subtab="files" type="button">📄 Review Files</button>
-              <button class="sub-tab" data-subtab="cards" type="button">🃏 Flashcards (6)</button>
-              <button class="sub-tab" data-subtab="links" type="button">🔗 Links</button>
-            </div>
-
-            <!-- Sub-tab 1: Notes & Worked Step-by-Step Problems -->
-            <div id="subpanel-notes" style="display:flex;flex-direction:column;gap:0.7rem;">
-              <ul id="detailNotes" style="margin:0;padding-left:1.2rem;font-size:0.85rem;font-weight:600;line-height:1.5;color:#2A1740;"></ul>
-              <div>
-                <div style="font-size:0.73rem;font-weight:800;text-transform:uppercase;color:#D6337D;margin-bottom:0.35rem;">Worked Step-by-Step Sample Problems</div>
-                <div id="detailWorkedList" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
-              </div>
-            </div>
-
-            <!-- Sub-tab 2: Built-In Downloadable Review Handout Files -->
-            <div id="subpanel-files" class="hidden" style="display:flex;flex-direction:column;gap:0.65rem;">
-              <div id="detailHandoutsList" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
-              <div id="handoutPreviewWrap" class="hidden" style="display:flex;flex-direction:column;gap:0.4rem;">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong id="handoutPreviewTitle" style="font-size:0.82rem;color:#D6337D;"></strong>
-                  <button id="closeHandoutPreview" class="btn-chip" style="padding:0.18rem 0.55rem;font-size:0.72rem;" type="button">Close</button>
-                </div>
-                <div id="handoutPreviewText" class="handout-preview"></div>
-              </div>
-            </div>
-
-            <!-- Sub-tab 3: 6 Flip Flashcards with Mastery Check + Keyboard Hints -->
-            <div id="subpanel-cards" class="hidden" style="display:flex;flex-direction:column;gap:0.5rem;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:0.73rem;font-weight:800;text-transform:uppercase;color:#D6337D;">Tap card or press Space to flip</span>
-                <span id="fcCounter" style="font-size:0.73rem;font-weight:800;color:#6B5785;">1 / 6</span>
-              </div>
-              <button id="flashcardBtn" type="button" style="width:100%;text-align:left;background:#FFFFFF;border:2px solid #DCC8F7;border-radius:16px;padding:0.9rem 1rem;box-shadow:0 4px 0 #E1CEFA;cursor:pointer;">
-                <div id="fcSideBadge" style="font-size:0.7rem;font-weight:800;text-transform:uppercase;color:#D6337D;margin-bottom:0.2rem;">Question</div>
-                <div id="fcText" style="font-size:0.88rem;font-weight:700;color:#2A1740;"></div>
-              </button>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.35rem;flex-wrap:wrap;margin-top:0.2rem;">
-                <button id="fcPrevBtn" class="btn-chip" style="padding:0.32rem 0.7rem;font-size:0.76rem;" type="button">← Prev</button>
-                <button id="fcMasterBtn" class="btn-chip" style="padding:0.32rem 0.75rem;font-size:0.76rem;" type="button">☆ Mark Mastered</button>
-                <button id="fcNextBtn" class="btn-chip" style="padding:0.32rem 0.7rem;font-size:0.76rem;" type="button">Next →</button>
-              </div>
-            </div>
-
-            <!-- Sub-tab 4: Direct Verified Resources + Upload Shortcut -->
-            <div id="subpanel-links" class="hidden" style="display:flex;flex-direction:column;gap:0.55rem;">
-              <div id="detailLinksList" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
-              <button id="fcUploadForSubj" class="btn-berry" style="align-self:flex-start;" type="button">+ Upload My Own Handout for This Subject</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ==================== TAB 4: 11 WORKING BET CALCULATORS ==================== -->
-        <div id="panel-calculators" class="console-panel hidden">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
-            <div style="min-width:0;flex:1;">
-              <h2 style="margin:0;font-size:1.12rem;">BET Engineering Calculators</h2>
-              <p style="margin:0.15rem 0 0;font-size:0.78rem;font-weight:700;color:#6B5785;">11 instant solvers for Chem, Calculus, Physics, Organic Chem, FMSE &amp; CAD.</p>
-            </div>
-            <button class="btn-blush dash-jump-btn" data-jump="formulas" style="padding:0.3rem 0.72rem;font-size:0.74rem;flex-shrink:0;" type="button">∑ Formula Bank</button>
-          </div>
-
-          <div id="calcPicker" style="display:flex;flex-wrap:wrap;gap:0.4rem;">
-            <button class="calc-tab btn-berry" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="molar" type="button">Molar Mass &amp; %</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="ph" type="button">pH &amp; Buffer</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="dilution" type="button">Dilution / Titration</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="stats" type="button">Lab Error &amp; SD</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="beer" type="button">Beer-Lambert UV-Vis</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="chrom" type="button">Chromatography / Nernst</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="projectile" type="button">Projectile Motion</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="calculus" type="button">Calc Derivative / ∫</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="ihd" type="button">OrgChem IHD</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="fmse" type="button">FMSE Stress</button>
-            <button class="calc-tab btn-chip" style="padding:0.38rem 0.8rem;font-size:0.76rem;" data-calc="units" type="button">Units / CAD / HR</button>
-          </div>
-
-          <!-- 0. Molar Mass & Elemental % Composition (NEW!) -->
-          <div id="calc-molar" class="calc-pane soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">ACHE1A / OCHE131 · Molar Mass &amp; Elemental % Composition</strong>
-            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-              <input id="molarFormulaInput" type="text" value="CH3COOH" placeholder="e.g. H2SO4, Ca(OH)2, CuSO4*5H2O" class="bet-input font-chem" style="flex:1 1 150px;min-width:0;" />
-              <button id="runMolarBtn" class="btn-berry" type="button">Compute Molar Mass</button>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
-              <button class="molar-preset btn-chip" style="padding:0.2rem 0.6rem;font-size:0.72rem;" data-formula="CH3COOH" type="button">CH₃COOH</button>
-              <button class="molar-preset btn-chip" style="padding:0.2rem 0.6rem;font-size:0.72rem;" data-formula="H2SO4" type="button">H₂SO₄</button>
-              <button class="molar-preset btn-chip" style="padding:0.2rem 0.6rem;font-size:0.72rem;" data-formula="NaOH" type="button">NaOH</button>
-              <button class="molar-preset btn-chip" style="padding:0.2rem 0.6rem;font-size:0.72rem;" data-formula="Ca(OH)2" type="button">Ca(OH)₂</button>
-              <button class="molar-preset btn-chip" style="padding:0.2rem 0.6rem;font-size:0.72rem;" data-formula="KMnO4" type="button">KMnO₄</button>
-              <button class="molar-preset btn-chip" style="padding:0.2rem 0.6rem;font-size:0.72rem;" data-formula="CuSO4*5H2O" type="button">CuSO₄·5H₂O</button>
-            </div>
-            <div id="outMolar" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">Molar Mass of CH3COOH = 60.052 g/mol</div>
-            <div id="outMolarBreakdown" style="display:flex;flex-wrap:wrap;gap:0.35rem;"></div>
-          </div>
-
-          <!-- 1. pH & Buffer -->
-          <div id="calc-ph" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.4rem;">
-              <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">ACHE1A · Weak Acid pH &amp; Buffer Solver</strong>
-              <select id="phMode" class="bet-select" style="width:auto;padding:0.35rem 0.7rem;font-size:0.78rem;">
-                <option value="weak">Weak Acid (Exact Quadratic)</option>
-                <option value="buffer">Buffer (Henderson-Hasselbalch)</option>
-              </select>
-            </div>
-            <div id="phWeakInputs" class="grid-2">
-              <div><label style="display:block;font-size:0.74rem;font-weight:800;color:#6B5785;margin-bottom:0.2rem;">Acid Molarity C₀ (mol/L)</label><input id="phC0" type="number" step="0.01" value="0.10" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.74rem;font-weight:800;color:#6B5785;margin-bottom:0.2rem;">Kₐ (acetic = 1.8e-5)</label><input id="phKa" type="text" value="1.8e-5" class="bet-input font-chem" /></div>
-            </div>
-            <div id="phBufferInputs" class="grid-3 hidden">
-              <div><label style="display:block;font-size:0.74rem;font-weight:800;color:#6B5785;margin-bottom:0.2rem;">pKₐ</label><input id="bufPka" type="number" step="0.01" value="4.74" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.74rem;font-weight:800;color:#6B5785;margin-bottom:0.2rem;">[A⁻] Base (M)</label><input id="bufBase" type="number" step="0.01" value="0.15" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.74rem;font-weight:800;color:#6B5785;margin-bottom:0.2rem;">[HA] Acid (M)</label><input id="bufAcid" type="number" step="0.01" value="0.10" class="bet-input font-chem" /></div>
-            </div>
-            <div><button id="runPhBtn" class="btn-berry" type="button">Compute pH</button></div>
-            <div id="outPh" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">pH = 2.87 · pOH = 11.13 · [H⁺] = 1.33e-3 M (1.33% ionized)</div>
-          </div>
-
-          <!-- 2. Dilution -->
-          <div id="calc-dilution" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">ACHE1AL · Dilution &amp; Titration (C₁V₁ = C₂V₂)</strong>
-            <div style="font-size:0.76rem;font-weight:700;color:#6B5785;">Leave ONE box blank to solve for it!</div>
-            <div class="grid-4">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">C₁ (M)</label><input id="dilC1" type="number" step="any" value="1.0" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">V₁ (mL)</label><input id="dilV1" type="number" step="any" placeholder="solve" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">C₂ (M)</label><input id="dilC2" type="number" step="any" value="0.25" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">V₂ (mL)</label><input id="dilV2" type="number" step="any" value="250" class="bet-input font-chem" /></div>
-            </div>
-            <div><button id="runDilBtn" class="btn-berry" type="button">Solve Unknown</button></div>
-            <div id="outDil" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">V₁ = 62.50 mL (add 187.50 mL solvent)</div>
-          </div>
-
-          <!-- 3. Lab Stats -->
-          <div id="calc-stats" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">ACHE1AL / PHYSTECHL · Lab Trials Statistics &amp; %Error</strong>
-            <div><label style="display:block;font-size:0.74rem;font-weight:800;color:#6B5785;margin-bottom:0.2rem;">Trial Measurements (comma-separated)</label><input id="statTrials" type="text" value="24.85, 24.92, 24.88, 25.01" class="bet-input font-chem" /></div>
-            <div class="grid-2" style="align-items:end;">
-              <div><label style="display:block;font-size:0.74rem;font-weight:800;color:#6B5785;margin-bottom:0.2rem;">Accepted / True Value (optional)</label><input id="statTrue" type="number" step="any" value="25.00" class="bet-input font-chem" /></div>
-              <button id="runStatBtn" class="btn-berry" type="button">Analyze Trials</button>
-            </div>
-            <div id="outStat" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">n = 4 · Mean = 24.9150 · SD = 0.0695 · %RSD = 0.28% · %Error = -0.34%</div>
-          </div>
-
-          <!-- 4. Beer-Lambert -->
-          <div id="calc-beer" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">ACHE2A · Beer-Lambert UV-Vis Spectrophotometry (A = ε·b·c)</strong>
-            <div class="grid-3">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">ε (L/mol·cm)</label><input id="beerEps" type="number" step="any" value="12500" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Path b (cm)</label><input id="beerB" type="number" step="any" value="1.0" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Absorbance A</label><input id="beerA" type="number" step="any" value="0.482" class="bet-input font-chem" /></div>
-            </div>
-            <div><button id="runBeerBtn" class="btn-berry" type="button">Calculate c &amp; %T</button></div>
-            <div id="outBeer" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">c = 3.856e-5 mol/L (38.56 µM) · %T = 32.96%</div>
-          </div>
-
-          <!-- 4b. Chromatography & Nernst (NEW!) -->
-          <div id="calc-chrom" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">ACHE2A · HPLC/GC Chromatography (k', N) &amp; Nernst Potential</strong>
-            <div class="grid-3">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Dead Time tₘ (min)</label><input id="chrTm" type="number" step="any" value="1.2" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Retention tᵣ (min)</label><input id="chrTr" type="number" step="any" value="6.0" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Peak Width W (min)</label><input id="chrW" type="number" step="any" value="0.40" class="bet-input font-chem" /></div>
-            </div>
-            <div><button id="runChromBtn" class="btn-berry" type="button">Solve Column Efficiency</button></div>
-            <div id="outChrom" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">k' = 4.00 (ideal 1–10) · Theoretical Plates N = 3,600</div>
-          </div>
-
-          <!-- 5. Projectile -->
-          <div id="calc-projectile" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">PHYSTECH · 2D Projectile Motion (g = 9.81 m/s²)</strong>
-            <div class="grid-3">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Speed v₀ (m/s)</label><input id="projV" type="number" step="any" value="20" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Angle θ (deg)</label><input id="projDeg" type="number" step="any" value="30" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Height y₀ (m)</label><input id="projY0" type="number" step="any" value="0" class="bet-input font-chem" /></div>
-            </div>
-            <div><button id="runProjBtn" class="btn-berry" type="button">Launch Calculation</button></div>
-            <div id="outProj" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">Range R = 35.31 m · Max Height H = 5.10 m · Flight Time T = 2.04 s</div>
-          </div>
-
-          <!-- 6. Calculus -->
-          <div id="calc-calculus" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">MATH1 &amp; MATH2 · Polynomial Derivative &amp; Definite Integral</strong>
-            <div style="font-size:0.76rem;font-weight:700;color:#6B5785;">f(x) = a·x³ + b·x² + c·x + d</div>
-            <div class="grid-4">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">a (x³)</label><input id="polyA" type="number" step="any" value="2" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">b (x²)</label><input id="polyB" type="number" step="any" value="-3" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">c (x)</label><input id="polyC" type="number" step="any" value="4" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">d</label><input id="polyD" type="number" step="any" value="-1" class="bet-input font-chem" /></div>
-            </div>
-            <div class="grid-3" style="align-items:end;">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Eval x₀</label><input id="polyX" type="number" step="any" value="2" class="bet-input font-chem" /></div>
-              <div style="min-width:0;"><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Integral [x₁, x₂]</label><div style="display:flex;gap:0.35rem;min-width:0;"><input id="polyX1" type="number" step="any" value="0" class="bet-input font-chem" style="min-width:0;flex:1;" /><input id="polyX2" type="number" step="any" value="2" class="bet-input font-chem" style="min-width:0;flex:1;" /></div></div>
-              <button id="runCalcBtn" class="btn-berry" type="button">Solve Calc</button>
-            </div>
-            <div id="outCalc" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.82rem;font-weight:700;color:#2A1740;">f'(2) = 16.00 · f''(2) = 18.00 · ∫[0→2] f(x)dx = 6.0000</div>
-          </div>
-
-          <!-- 7. IHD -->
-          <div id="calc-ihd" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">OCHE131 · Index of Hydrogen Deficiency (IHD)</strong>
-            <div class="grid-4">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Carbon (C)</label><input id="ihdC" type="number" value="6" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Hydrogen (H)</label><input id="ihdH" type="number" value="6" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Nitrogen (N)</label><input id="ihdN" type="number" value="0" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Halogen (X)</label><input id="ihdX" type="number" value="0" class="bet-input font-chem" /></div>
-            </div>
-            <div><button id="runIhdBtn" class="btn-berry" type="button">Compute IHD</button></div>
-            <div id="outIhd" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">IHD = 4 → Strongly suggests a benzene ring (1 ring + 3 π bonds)!</div>
-          </div>
-
-          <!-- 8. FMSE -->
-          <div id="calc-fmse" class="calc-pane hidden soft-card" style="display:flex;flex-direction:column;gap:0.7rem;">
-            <strong class="font-display" style="color:#2A1740;font-size:0.92rem;">FMSE · Stress, Strain &amp; Young's Modulus</strong>
-            <div class="grid-4">
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Force F (kN)</label><input id="fmseF" type="number" step="any" value="45" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">Area A (mm²)</label><input id="fmseA" type="number" step="any" value="150" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">L₀ (mm)</label><input id="fmseL0" type="number" step="any" value="200" class="bet-input font-chem" /></div>
-              <div><label style="display:block;font-size:0.72rem;font-weight:800;color:#6B5785;">ΔL (mm)</label><input id="fmseDL" type="number" step="any" value="0.30" class="bet-input font-chem" /></div>
-            </div>
-            <div><button id="runFmseBtn" class="btn-berry" type="button">Compute Mechanical Props</button></div>
-            <div id="outFmse" class="font-chem" style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:14px;padding:0.7rem;font-size:0.84rem;font-weight:700;color:#2A1740;">σ = 300.0 MPa · ε = 0.00150 (0.15%) · E = 200.0 GPa</div>
-          </div>
-
-          <!-- 9. Units / CAD / HR -->
-          <div id="calc-units" class="calc-pane hidden soft-card">
-            <div class="grid-2">
-              <div style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:16px;padding:0.8rem;display:flex;flex-direction:column;gap:0.5rem;">
-                <strong style="font-size:0.82rem;color:#D6337D;">PATHFIT2 · Karvonen Heart Rate</strong>
-                <div class="grid-2">
-                  <div><label style="font-size:0.7rem;font-weight:800;color:#6B5785;">Age</label><input id="hrAge" type="number" value="19" class="bet-input font-chem" /></div>
-                  <div><label style="font-size:0.7rem;font-weight:800;color:#6B5785;">Rest HR</label><input id="hrRest" type="number" value="68" class="bet-input font-chem" /></div>
-                </div>
-                <button id="runHrBtn" class="btn-berry" style="padding:0.35rem 0.75rem;font-size:0.76rem;" type="button">Get Zones</button>
-                <div id="outHr" class="font-chem" style="font-size:0.78rem;font-weight:700;color:#2A1740;">Max: 201 bpm · Aerobic: 148–174 bpm</div>
-              </div>
-              <div style="background:#FFFFFF;border:2px solid #E1CEFA;border-radius:16px;padding:0.8rem;display:flex;flex-direction:column;gap:0.5rem;">
-                <strong style="font-size:0.82rem;color:#D6337D;">CAD1L / Physics · Quick Converter</strong>
-                <input id="convVal" type="number" step="any" value="100" class="bet-input font-chem" />
-                <select id="convType" class="bet-select" style="font-size:0.78rem;">
-                  <option value="c2k">°C → Kelvin (K)</option>
-                  <option value="atm2kpa">atm → kPa</option>
-                  <option value="mm2in">mm → inches</option>
-                  <option value="cad150">CAD 1:50 (m → mm paper)</option>
-                </select>
-                <button id="runConvBtn" class="btn-berry" style="padding:0.35rem 0.75rem;font-size:0.76rem;" type="button">Convert</button>
-                <div id="outConv" class="font-chem" style="font-size:0.78rem;font-weight:700;color:#2A1740;">100 °C = 373.15 K</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ==================== TAB 5: FORMULA & AUTOCAD BANK ==================== -->
-        <div id="panel-formulas" class="console-panel hidden">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
-            <div style="min-width:0;flex:1 1 180px;">
-              <button class="mob-back-btn dash-jump-btn" data-jump="home" type="button">← Home</button>
-              <h2 style="margin:0;font-size:1.12rem;">Formula &amp; AutoCAD Command Bank</h2>
-            </div>
-            <input id="formulaSearch" class="bet-input" style="flex:1 1 200px;max-width:100%;padding:0.45rem 0.8rem;font-size:0.84rem;" type="text" placeholder="Search pH, chain rule, FCC, CAD..." />
-          </div>
-          <div id="formulaList" class="scroll-list"></div>
-        </div>
-
-        <!-- ==================== TAB 6: INTERACTIVE QUIZZES ==================== -->
-        <div id="panel-quizzes" class="console-panel hidden">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
-            <div style="min-width:0;flex:1 1 200px;">
-              <h2 style="margin:0;font-size:1.12rem;">Bibble's BET Practice Quiz</h2>
-              <p style="margin:0.15rem 0 0;font-size:0.78rem;font-weight:700;color:#6B5785;">Test built-in TUP decks, any subject handout, or your uploaded quizzes!</p>
-            </div>
-            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;max-width:100%;">
-              <button id="retryMissedBtn" class="btn-chip hidden" style="padding:0.35rem 0.7rem;font-size:0.75rem;color:#D6337D;" type="button">↻ Drill Missed (0)</button>
-              <select id="quizFilter" class="bet-select" style="width:auto;max-width:100%;padding:0.4rem 0.8rem;font-size:0.8rem;"></select>
-            </div>
-          </div>
-
-          <div class="soft-card" style="display:flex;flex-direction:column;gap:0.75rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;font-size:0.76rem;font-weight:800;color:#6B5785;">
-              <span id="quizTag" class="tag-badge">ACHE1A-T</span>
-              <span id="quizScoreText">Score: 0 / 0</span>
-            </div>
-            <div id="quizQuestion" class="font-display" style="font-size:1rem;font-weight:700;color:#2A1740;line-height:1.4;"></div>
-            <div id="quizOptions" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
-            <div id="quizFeedback" class="hidden" style="border-radius:14px;padding:0.7rem 0.85rem;font-size:0.83rem;font-weight:700;"></div>
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;">
-              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-                <button id="saveScoreBtn" class="btn-blush" type="button">Save Score</button>
-                <button id="quizRevealBtn" class="btn-chip" style="padding:0.4rem 0.8rem;font-size:0.78rem;" type="button">💡 Show Answer &amp; Explain</button>
-              </div>
-              <button id="nextQuizBtn" class="btn-berry" type="button">Next Question →</button>
-            </div>
-          </div>
-
-          <!-- Recent Saved Quiz Scores -->
-          <div>
-            <div style="font-size:0.78rem;font-weight:800;color:#6B5785;margin-bottom:0.35rem;">Recent Saved Scores</div>
-            <div id="attemptsList" class="scroll-list" style="max-height:150px;">
-              <div style="font-size:0.8rem;font-weight:700;color:#6B5785;">Sign in and click "Save Score" after answering questions to track your progress!</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ==================== TAB 7: VERIFIED RESOURCES ==================== -->
-        <div id="panel-resources" class="console-panel hidden">
-          <div>
-            <button class="mob-back-btn dash-jump-btn" data-jump="home" type="button">← Home</button>
-          </div>
-          <div class="soft-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;border-color:#D6337D;background:#FFF7FB;">
-            <div style="display:flex;align-items:center;gap:0.65rem;min-width:0;flex:1 1 180px;">
-              <img src="/icons/icon-192.png" alt="Bibble App Icon" style="width:46px;height:46px;border-radius:12px;border:2px solid #E1CEFA;flex-shrink:0;" />
-              <div style="min-width:0;">
-                <div class="font-display" style="font-weight:800;font-size:0.95rem;color:#2A1740;">Download Bibble's BET App</div>
-                <div style="font-size:0.75rem;font-weight:700;color:#6B5785;">Install on iPhone, Android, or Desktop · Works offline!</div>
-              </div>
-            </div>
-            <button id="resourcesInstallBtn" class="btn-berry" style="padding:0.42rem 0.95rem;font-size:0.78rem;" type="button">⬇ Install App</button>
-          </div>
-          <div>
-            <h2 style="margin:0;font-size:1.12rem;">Verified Free BET Study Resources</h2>
-            <p style="margin:0.15rem 0 0;font-size:0.78rem;font-weight:700;color:#6B5785;">Open textbooks, official CHED guides, and Autodesk docs for your TUP curriculum.</p>
-          </div>
-          <div id="resourceList" class="scroll-list"></div>
+        <div class="sticky-action-bar">
+          <button id="launchCustomQuizBtn" class="btn-primary" type="button">
+            <span data-ico="zap"></span>
+            <span>Start quiz</span>
+          </button>
         </div>
       </section>
+
+      <!-- ==================== 2e. INTERACTIVE RESOURCES SUB-SCREEN ==================== -->
+      <section id="screen-resources" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn" data-back="subjects" type="button">
+            <span data-ico="arrowLeft"></span>
+            <span>Subjects</span>
+          </button>
+          <span id="resCountChip" class="chip-soft">89 resources</span>
+        </div>
+
+        <header class="page-head">
+          <div class="overline">INTERACTIVE STUDY LIBRARY</div>
+          <h1 class="page-title">Resources &amp; Labs</h1>
+          <p class="page-sub">Open textbooks, videos, PhET simulations, practice sets &amp; cheat sheets.</p>
+        </header>
+
+        <div class="search-field">
+          <span data-ico="search"></span>
+          <input id="resourceSearch" class="search-input" type="text" placeholder="Search textbooks, PhET, AutoCAD..." aria-label="Search resources" />
+        </div>
+
+        <!-- Subject Filter Chips -->
+        <div id="resSubjChips" class="chip-scroller" aria-label="Filter resources by subject"></div>
+
+        <!-- Type Filter Chips -->
+        <div id="resTypeChips" class="chip-scroller" aria-label="Filter resources by type"></div>
+
+        <!-- Resource Cards List -->
+        <div id="resourceList" class="stack-12"></div>
+      </section>
+
+      <!-- ==================== 2f. SIMULATION IN-APP VIEWER SUB-SCREEN ==================== -->
+      <section id="screen-sim" class="screen hidden">
+        <div class="sub-header">
+          <button id="simBackBtn" class="back-btn" type="button">
+            <span data-ico="arrowLeft"></span>
+            <span>Resources</span>
+          </button>
+          <a id="simOpenExternal" class="outline-chip-btn btn-sm" href="#" target="_blank" rel="noopener noreferrer">
+            <span data-ico="externalLink"></span>
+            <span>Open tab</span>
+          </a>
+        </div>
+        <div class="page-head">
+          <div class="overline">INTERACTIVE SIMULATION</div>
+          <h1 id="simTitle" class="page-title">PhET Simulation</h1>
+        </div>
+        <div class="surface-card sim-frame-wrap">
+          <iframe id="simIframe" class="sim-iframe" title="Interactive chemistry and physics simulation" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </div>
+      </section>
+
+      <!-- ==================== 3. PRACTICE (QUIZZES) SCREEN ==================== -->
+      <section id="screen-practice" class="screen hidden">
+        <header class="page-head">
+          <div class="overline">ACTIVE RECALL</div>
+          <h1 class="page-title">Practice</h1>
+        </header>
+
+        <!-- Horizontal Scroll Deck Picker Chips -->
+        <div id="quizDeckChips" class="chip-scroller" aria-label="Choose quiz deck"></div>
+
+        <!-- Question Card -->
+        <div id="quizMainCard" class="stack-12">
+          <div class="section-row">
+            <span id="quizCounter" class="overline">QUESTION 1 OF 10</span>
+            <span id="quizSubjLabel" class="chip-soft">ACHE1A-T</span>
+          </div>
+          <div id="quizProgressBar" class="seg-progress"></div>
+
+          <h2 id="quizQuestion" class="quiz-question-title"></h2>
+
+          <div id="quizOptions" class="stack-12"></div>
+
+          <!-- Bibble Feedback Card (shown after Check) -->
+          <div id="quizFeedbackCard" class="tip-box hidden">
+            <span id="quizFbIcon" class="tip-ico"></span>
+            <div>
+              <div id="quizFbTitle" class="tip-title">Bibble says</div>
+              <div id="quizFbText" class="body-text"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sticky-action-bar">
+          <button id="quizPrimaryBtn" class="btn-primary" type="button">Check</button>
+        </div>
+      </section>
+
+      <!-- ==================== 4. TOOLS (CALCULATORS + FORMULAS) SCREEN ==================== -->
+      <section id="screen-tools" class="screen hidden">
+        <header class="page-head">
+          <div class="overline">BIBBLE'S TOOLBOX</div>
+          <h1 class="page-title">BET Engineering &amp; Lab Calculators</h1>
+        </header>
+
+        <!-- Unified Search -->
+        <div class="search-field">
+          <span data-ico="search"></span>
+          <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators or formulas..." aria-label="Search calculators and formulas" />
+        </div>
+
+        <!-- Segment: Calculators | Formula Bank -->
+        <div class="seg-control" role="tablist" aria-label="Toolbox views">
+          <button class="seg-btn is-active" data-toolseg="calcs" type="button">Calculators (11)</button>
+          <button class="seg-btn" data-toolseg="formulas" type="button">Formula Bank</button>
+        </div>
+
+        <!-- Calculators Segment -->
+        <div id="tools-seg-calcs" class="stack-16">
+          <!-- Quick Tool Berry Card: Unit Converter -->
+          <button class="berry-hero-card berry-compact berry-clickable" data-open-calc="units" type="button">
+            <div class="berry-hero-copy">
+              <div class="hero-kicker">QUICK TOOL</div>
+              <h2 class="hero-card-title">Unit &amp; CAD Converter</h2>
+              <p class="hero-card-sub">Convert °C ↔ K, atm ↔ kPa, mm ↔ in, CAD 1:50 &amp; heart rate zones.</p>
+              <span class="btn-yellow inline-cta"><span>Open converter</span><span data-ico="arrowRight"></span></span>
+            </div>
+            <span class="hero-ico-badge" data-ico="sliders"></span>
+          </button>
+
+          <!-- Essentials List -->
+          <div class="section-block">
+            <h2 class="section-title">Essentials</h2>
+            <div id="essentialsCalcList" class="stack-8"></div>
+          </div>
+
+          <!-- More Calculators 2-Column Grid -->
+          <div class="section-block">
+            <h2 class="section-title">More calculators</h2>
+            <div id="moreCalcGrid" class="grid-2-fixed"></div>
+          </div>
+        </div>
+
+        <!-- Formula Bank Segment -->
+        <div id="tools-seg-formulas" class="stack-12 hidden">
+          <div id="formulaTermChips" class="chip-scroller"></div>
+          <div id="formulaList" class="stack-12"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 4b. CALCULATOR DETAIL SUB-SCREEN ==================== -->
+      <section id="screen-calc-detail" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn" data-back="tools" type="button">
+            <span data-ico="arrowLeft"></span>
+            <span>Calculators</span>
+          </button>
+          <span id="calcFormulaChip" class="chip-soft font-mono"></span>
+        </div>
+
+        <header class="page-head">
+          <div id="calcSubjOverline" class="overline">ACHE1A-T</div>
+          <h1 id="calcScreenTitle" class="page-title">Molar Mass &amp; %</h1>
+        </header>
+
+        <!-- Dynamic Calculator Form Area -->
+        <div id="calcFormContainer" class="surface-card stack-12"></div>
+
+        <!-- Berry Result Card (Fredoka 40 big value + unit + substituted equation) -->
+        <div id="calcResultCard" class="berry-result-card">
+          <div class="hero-kicker">COMPUTED RESULT</div>
+          <div class="result-big-row">
+            <span id="calcBigNum" class="result-big-num font-mono">60.052</span>
+            <span id="calcBigUnit" class="result-big-unit">g/mol</span>
+          </div>
+          <div id="calcSubstEq" class="result-sub-eq font-mono">Molar Mass of CH3COOH = 60.052 g/mol</div>
+          <div id="calcBreakdownRow" class="breakdown-row"></div>
+        </div>
+
+        <!-- Bibble's Tip Box -->
+        <div class="tip-box">
+          <span class="tip-ico" data-ico="sparkles"></span>
+          <div>
+            <div class="tip-title">Bibble's tip</div>
+            <div id="calcTipText" class="body-text">Check your units before substituting values!</div>
+          </div>
+        </div>
+
+        <div class="sticky-action-bar">
+          <button id="calcCopyResultBtn" class="btn-primary" type="button">
+            <span data-ico="copy"></span>
+            <span id="calcCopyLabel">Copy result</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 5. PROGRESS SCREEN (NEW) ==================== -->
+      <section id="screen-progress" class="screen hidden">
+        <header class="page-head">
+          <div class="overline">YOUR STUDY STATS</div>
+          <h1 class="page-title">Progress</h1>
+          <p id="progressSub" class="page-sub">Synced locally · Sign in to back up scores across devices</p>
+        </header>
+
+        <!-- Totals 3-Column Strip -->
+        <div class="stats-3">
+          <div class="surface-card stat-box">
+            <div id="statMastered" class="stat-num">0</div>
+            <div class="caption">Cards mastered</div>
+          </div>
+          <div class="surface-card stat-box">
+            <div id="statQuizzes" class="stat-num">0</div>
+            <div class="caption">Quizzes taken</div>
+          </div>
+          <div class="surface-card stat-box">
+            <div id="statAvgScore" class="stat-num">—</div>
+            <div class="caption">Avg score</div>
+          </div>
+        </div>
+
+        <!-- Missed Questions Drill CTA -->
+        <div class="surface-card row-between">
+          <div class="row-gap-12 min-w-0">
+            <span class="icon-tile tint-blush" data-ico="refresh"></span>
+            <div class="min-w-0">
+              <div class="card-title">Missed questions drill</div>
+              <div id="progMissedDesc" class="caption">Answer practice questions to build your drill queue.</div>
+            </div>
+          </div>
+          <button id="progDrillBtn" class="btn-secondary btn-sm" type="button">Drill</button>
+        </div>
+
+        <!-- 4-Week Streak Calendar -->
+        <div class="surface-card stack-12">
+          <div class="section-row">
+            <h2 class="section-title">Last 4 weeks</h2>
+            <span id="progStreakBadge" class="streak-chip"><span data-ico="flame"></span><span id="progStreakNum">0 days</span></span>
+          </div>
+          <div id="streakCalendarGrid" class="streak-cal-grid"></div>
+        </div>
+
+        <!-- Mastery per Subject Horizontal Bars -->
+        <div class="surface-card stack-12">
+          <div class="section-row">
+            <h2 class="section-title">Mastery per subject</h2>
+            <span id="progTermBadge" class="caption">Second Term</span>
+          </div>
+          <div id="subjectMasteryBars" class="stack-12"></div>
+        </div>
+
+        <!-- Quiz Score History Line Chart -->
+        <div class="surface-card stack-12">
+          <h2 class="section-title">Quiz score history</h2>
+          <div id="scoreChartWrap" class="chart-wrap"></div>
+        </div>
+
+        <!-- Badges Earned -->
+        <div class="section-block">
+          <h2 class="section-title">Badges earned</h2>
+          <div id="badgesGrid" class="grid-2-fixed"></div>
+        </div>
+
+        <!-- Settings / Install App Card -->
+        <div class="surface-card row-between">
+          <div class="row-gap-12 min-w-0">
+            <span class="icon-tile tint-lilac" data-ico="smartphone"></span>
+            <div class="min-w-0">
+              <div class="card-title">Install Bibble App</div>
+              <div class="caption">Add to iPhone, Android, or Desktop</div>
+            </div>
+          </div>
+          <button id="settingsInstallBtn" class="btn-secondary btn-sm" type="button">Install</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- TALK TO BIBBLE (Full-Height Bottom Sheet on Mobile, Docked Right Panel on Desktop >=1024px) -->
+    <aside id="talkSheet" class="talk-sheet" aria-label="Talk to Bibble">
+      <div class="talk-sheet-header">
+        <div class="row-gap-10 min-w-0">
+          <span class="brand-tile"><img id="chatBibbleAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" /></span>
+          <div class="min-w-0">
+            <div class="card-title">Talk to Bibble</div>
+            <div id="chatStatusText" class="caption">Your ChemE study buddy</div>
+          </div>
+        </div>
+        <div class="row-gap-6">
+          <button id="chatSoundBtn" class="icon-sq-btn" type="button" aria-label="Toggle sound effects"></button>
+          <button id="closeTalkBtn" class="icon-sq-btn mob-only" type="button" aria-label="Close chat"></button>
+        </div>
+      </div>
+
+      <div id="chatLog" class="chat-log"></div>
+
+      <div id="quickChips" class="chip-scroller chat-chips" aria-label="Quick study prompts"></div>
+
+      <form id="chatForm" class="chat-input-bar">
+        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble (e.g. 'molar mass of H2SO4')..." autocomplete="off" aria-label="Ask Bibble a question" />
+        <button id="chatSendBtn" class="chat-send-btn" type="submit" aria-label="Send message"></button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- FLOATING 56px 3D BIBBLE BUTTON (Mobile/Tablet <1024px) -->
+  <button id="fabBibbleBtn" class="fab-bibble" type="button" aria-label="Open Talk to Bibble">
+    <img id="fabBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="Talk to Bibble" />
+  </button>
+
+  <!-- TALK SHEET BACKDROP (Mobile) -->
+  <div id="talkBackdrop" class="sheet-backdrop hidden"></div>
+
+  <!-- FOCUS TIMER BOTTOM SHEET -->
+  <div id="timerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="timerModalTitle">
+    <div class="bottom-sheet-card">
+      <div class="section-row">
+        <div>
+          <div id="pomoLabel" class="overline">FOCUS TIMER</div>
+          <h2 id="timerModalTitle" class="section-title">Study sprint</h2>
+        </div>
+        <button id="closeTimerModal" class="icon-sq-btn" type="button" aria-label="Close timer"></button>
+      </div>
+      <div id="pomoClock" class="timer-big font-mono">25:00</div>
+      <div class="timer-actions">
+        <button id="pomoStartBtn" class="btn-primary" type="button">Start</button>
+        <div class="grid-2-inputs">
+          <button id="pomoBreakBtn" class="btn-secondary" type="button">5m Break</button>
+          <button id="pomoResetBtn" class="outline-chip-btn" type="button">Reset</button>
+        </div>
+      </div>
     </div>
-  </main>
+  </div>
 
   <!-- INSTALL / DOWNLOAD APP MODAL -->
-  <div id="installModal" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
-    <div class="install-modal-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;">
-        <div style="display:flex;align-items:center;gap:0.7rem;min-width:0;">
-          <img src="/icons/icon-192.png" alt="Bibble BET App Icon" style="width:54px;height:54px;border-radius:14px;border:2px solid #E1CEFA;box-shadow:0 4px 10px rgba(42,23,64,0.12);flex-shrink:0;" />
-          <div style="min-width:0;">
-            <h3 id="installModalTitle" style="margin:0;font-size:1.05rem;">Install Bibble's BET App</h3>
-            <div style="font-size:0.76rem;font-weight:700;color:#6B5785;">Home screen icon · Fullscreen · Works offline</div>
+  <div id="installModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="bottom-sheet-card">
+      <div class="section-row">
+        <div class="row-gap-12 min-w-0">
+          <img src="/icons/icon-192.png" alt="Bibble BET App Icon" class="install-thumb" />
+          <div class="min-w-0">
+            <h2 id="installModalTitle" class="section-title">Install Bibble's BET App</h2>
+            <div class="caption">Home screen icon · Fullscreen · Works offline</div>
           </div>
         </div>
-        <button id="closeInstallModal" class="btn-chip" style="padding:0.3rem 0.65rem;flex-shrink:0;" type="button" aria-label="Close">✕</button>
+        <button id="closeInstallModal" class="icon-sq-btn" type="button" aria-label="Close install dialog"></button>
       </div>
 
-      <!-- 1-Tap Native Install (shown automatically on Android Chrome & Desktop Chrome/Edge) -->
-      <div id="nativeInstallWrap" class="hidden" style="display:flex;flex-direction:column;gap:0.45rem;">
-        <button id="nativeInstallBtn" class="btn-berry" style="width:100%;padding:0.72rem 1rem;font-size:0.92rem;" type="button">⬇ Download &amp; Install App Now</button>
+      <div id="nativeInstallWrap" class="hidden">
+        <button id="nativeInstallBtn" class="btn-primary" type="button">Download &amp; Install App</button>
       </div>
 
-      <!-- In-App Browser Helper (shown automatically inside Messenger / TikTok / IG / FB) -->
-      <div id="inAppBrowserTip" class="alert-banner hidden" style="display:flex;flex-direction:column;gap:0.45rem;">
-        <div><strong>Opened inside Messenger / TikTok?</strong> In-app browsers block app installs—open this link in <strong>Safari</strong> (iPhone) or <strong>Chrome</strong> (Android) first:</div>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-          <button id="copyAppLinkBtn" class="btn-berry" style="padding:0.38rem 0.85rem;font-size:0.78rem;" type="button">📋 Copy App Link</button>
-          <span class="font-chem" style="font-size:0.73rem;color:#2A1740;">bibble-cheme-hub.cloud.run</span>
-        </div>
+      <div id="inAppBrowserTip" class="alert-banner hidden stack-8">
+        <div><strong>Opened inside Messenger or TikTok?</strong> Open <strong>bibble-cheme-hub.cloud.run</strong> in Safari (iPhone) or Chrome (Android) to install.</div>
+        <button id="copyAppLinkBtn" class="btn-secondary btn-sm" type="button">Copy app link</button>
       </div>
 
-      <div class="worked-box" style="display:flex;flex-direction:column;gap:0.3rem;">
-        <strong style="color:#2A1740;">🍎 iPhone &amp; iPad (Safari)</strong>
-        <ol style="margin:0;padding-left:1.15rem;line-height:1.5;font-weight:600;color:#3E2A57;">
-          <li>Open <strong>bibble-cheme-hub.cloud.run</strong> in <strong>Safari</strong>.</li>
-          <li>Tap the <strong>Share</strong> icon (<span style="font-weight:800;">↑</span>) at the bottom of Safari.</li>
-          <li>Scroll down and tap <strong>"Add to Home Screen"</strong> → <strong>Add</strong>!</li>
+      <div class="surface-card stack-8">
+        <div class="card-title">iPhone &amp; iPad (Safari)</div>
+        <ol class="clean-ol">
+          <li>Open <strong>bibble-cheme-hub.cloud.run</strong> in Safari.</li>
+          <li>Tap the <strong>Share</strong> icon at the bottom.</li>
+          <li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
         </ol>
       </div>
 
-      <div class="worked-box" style="display:flex;flex-direction:column;gap:0.3rem;">
-        <strong style="color:#2A1740;">🤖 Android (Chrome) &amp; 💻 Desktop</strong>
-        <ol style="margin:0;padding-left:1.15rem;line-height:1.5;font-weight:600;color:#3E2A57;">
-          <li>Open <strong>bibble-cheme-hub.cloud.run</strong> in <strong>Chrome</strong> or <strong>Edge</strong>.</li>
-          <li>Tap the <strong>⬇ Download &amp; Install</strong> button above — or tap the browser menu (<strong>⋮</strong>) → <strong>"Install app"</strong> / <strong>"Add to Home screen"</strong>!</li>
+      <div class="surface-card stack-8">
+        <div class="card-title">Android (Chrome) &amp; Desktop</div>
+        <ol class="clean-ol">
+          <li>Open <strong>bibble-cheme-hub.cloud.run</strong> in Chrome or Edge.</li>
+          <li>Tap <strong>Install App</strong> above, or menu → <strong>Add to Home screen</strong>.</li>
         </ol>
       </div>
     </div>
   </div>
 
-  <!-- NATIVE iOS 5-TAB BOTTOM BAR (Clean, Airy, Zero Truncation — Home unlocks all 7 modules!) -->
-  <nav id="iosTabBar" class="ios-tab-bar" aria-label="Mobile app navigation">
-    <button class="ios-tab is-active" data-tab="home" type="button">
-      <span class="ios-tab-ico">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-      </span>
-      <span class="ios-tab-lbl">Home</span>
-    </button>
-    <button class="ios-tab" data-tab="subjects" type="button">
-      <span class="ios-tab-ico">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-      </span>
-      <span class="ios-tab-lbl">Subjects</span>
-    </button>
-    <button class="ios-tab" data-tab="calculators" type="button">
-      <span class="ios-tab-ico">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/></svg>
-      </span>
-      <span class="ios-tab-lbl">Tools</span>
-    </button>
-    <button class="ios-tab" data-tab="quizzes" type="button">
-      <span class="ios-tab-ico">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      </span>
-      <span class="ios-tab-lbl">Quiz</span>
-    </button>
-    <button class="ios-tab" data-tab="talk" type="button">
-      <span class="ios-tab-ico">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-      </span>
-      <span class="ios-tab-lbl">Talk</span>
-    </button>
-  </nav>
+  <!-- TOAST NOTIFICATION -->
+  <div id="appToast" class="app-toast hidden" role="status" aria-live="polite"></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

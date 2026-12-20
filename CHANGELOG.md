@@ -12,6 +12,35 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [2.0.0] - 2026-12-20
+
+### Added
+- **Native Mobile-First App Shell & Design System (`390×844` → Desktop `≥1024px`):**
+  - Real Google Fonts **Fredoka** (display headings) + **Nunito** (body text) with monospace reserved for chemical formulas and calculator readouts.
+  - Crisp **Lucide outline SVG icon set** (`src/lib/icons.js`, `1.75px` stroke inside 40px tinted rounded-square tiles) replacing all UI emojis while keeping the exact 18 Fairytopia palette tokens + `#F7D060` pale-yellow hero CTA.
+  - **5-Tab Primary Navigation** (`Home`, `Subjects`, `Practice`, `Tools`, `Progress`) rendered as a fixed bottom tab bar on mobile and a `220px` left sidebar on desktop, alongside a centered `720px` reading column and a `350px` docked right **Talk to Bibble** panel on desktop (`≥1024px`).
+  - **Floating 56px 3D Bibble FAB** on mobile opening the **Talk to Bibble** bottom sheet, plus a top-bar **Focus Timer** pill opening the study-sprint bottom sheet.
+  - Hash routing across all screens and sub-screens (`#home`, `#quest`, `#subjects`, `#subject/<CODE>`, `#upload`, `#reviewer`, `#resources`, `#sim`, `#practice`, `#tools`, `#calc/<ID>`, `#formulas`, `#progress`).
+- **First Term TUP BET Curriculum (`src/data/first-term-data.js`):**
+  - Added all 6 First Term subjects (`CHET-T` / `CHETL-T`, `FEM-T`, `OTB-T`, `PATHFIT1-T`, `GEC1-T`, `NSTP1-T`) with study packs, `.md` handouts, flashcards, formulas, and quizzes (now **19 total subjects across 3 terms**, 31 formulas, 52 built-in quizzes), displaying `—` cleanly wherever TUP catalog units/prerequisites are unconfirmed.
+- **89 Verified Interactive Study Resources (`src/data/all-resources-data.js`) & In-App Simulation Viewer:**
+  - Verified all external links via `scripts/check-links.mjs` (`81/81` unique URLs returning HTTP 200), filterable by subject and type, with Lab resources grouped under their parent lecture subject, `~X min` duration pills, Save / Mark Done / Report Broken controls, and an in-app simulation viewer (`#sim`) for PhET, MolView, and Desmos.
+- **Daily Quest (`#quest`):** Guided 5-minute 4-step study lesson per term (Bibble's Rule berry card, Worked Example with flow diagram, Bibble's Tip, and 3 practice questions with celebration).
+- **Study Feed on Home:** Dismissible/actionable mixed study cards driven by the active term and user progress.
+- **Progress Tab (`#progress`):** Totals summary, 28-day 4-week study streak calendar, per-subject mastery progress bars, SVG quiz score history chart, Missed Questions drill launcher, 6 earned/locked badges, and PWA Install App row (`src/lib/progressStore.js`).
+
+### Changed
+- Updated official TUP BET curriculum titles and prerequisites (`PATHFIT2-T`, `PATHFIT3-T`, `FMSE-T`, `OCHE131-LEC-T`) to match TUP course sheets.
+- Refactored all 11 ChemE/BET calculators into `src/lib/calculators.js` with dedicated sub-screen views (`#calc/<ID>`), presets, and berry gradient result cards.
+- Bumped Service Worker cache (`public/sw.js`) to `bibble-bet-app-v2`.
+
+### Fixed
+- Positioned the Practice tab's `Check` / `Next question` sticky action bar cleanly above the mobile bottom tab bar (`y: 716..768`) and lifted the Bibble FAB so nothing is occluded on `390×844` phones.
+- Aligned desktop sticky `.context-bar`, sidebar, and docked right **Talk to Bibble** panel (`114px` top offset, `calc(100dvh - 114px)`) so the chat input and send button fit completely inside `1280×800` screens.
+- Prevented `Flashcards` tab truncation, `Drill` button wrapping, mobile top-bar brand truncation, and duplicate term filter chips in Formula Bank; verified `0` horizontal overflow at `360×800`, `390×844`, and `1280×800`.
+
+---
+
 ## [1.6.0] - 2026-12-20
 
 ### Added

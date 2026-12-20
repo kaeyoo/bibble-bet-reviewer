@@ -1,16 +1,33 @@
 import './styles.css';
 import {
   SPRITES,
-  MOODS,
   CURRICULUM,
   FORMULAS,
   BUILTIN_QUIZZES,
-  VERIFIED_RESOURCES,
+  ALL_RESOURCES,
+  DAILY_QUESTS,
+  cleanValue,
 } from './data/curriculum.js';
 import { SUBJECT_PACKS } from './data/subjectHandouts.js';
 import { generateStudyPacket } from './lib/reviewerGenerator.js';
 import { computeMolarMass } from './lib/molarMass.js';
 import { playBibbleEffect } from './lib/bibbleVoice.js';
+import { CALCULATOR_CATALOG } from './lib/calculators.js';
+import {
+  iconSvg,
+  subjectIcon,
+  subjectTint,
+  resourceTypeIcon,
+} from './lib/icons.js';
+import {
+  loadProgress,
+  saveProgress,
+  recordActivityToday,
+  computeDayStreak,
+  getLast28Days,
+  computeBadges,
+  getTodayKey,
+} from './lib/progressStore.js';
 import {
   ensureSignedIn,
   signInWithGooglePopup,
@@ -20,44 +37,83 @@ import {
   createUserDoc,
   removeUserDoc,
   getStandaloneUrl,
-  isEmbeddedWebview,
 } from './firebase.js';
 
 // =========================================================================
-// 1. APP STATE
+// 1. STATE & HELPERS
 // =========================================================================
+const progress = loadProgress();
 let currentUser = null;
-let currentTerm = 'second';
-let voiceOn = true;
-let streak = 0;
+let currentTerm = ['first', 'second', 'third'].includes(progress.term) ? progress.term : 'second';
+let soundOn = progress.soundOn !== false;
 
-let savedResources = [];
+let currentScreen = 'home';
+let previousScreen = 'home';
+let activeSubject = null;
+let fcIndex = 0;
+let fcFlipped = false;
+
+let activeCalcId = 'molar';
+let activeCalcMode = null;
+let lastCalcCopyText = '';
+
+let activeGeneratedReviewer = null;
+let revFcIndex = 0;
+let revFcFlipped = false;
+let uploadedFileName = '';
+
 let savedReviewers = [];
 let savedAttempts = [];
 let unsubResources = null;
 let unsubReviewers = null;
 let unsubAttempts = null;
 
-let activeGeneratedReviewer = null;
-let revFcIndex = 0;
-let revFcFlipped = false;
-
-let activeSubject = null;
-let fcIndex = 0;
-let fcFlipped = false;
-const masteredCards = new Set();
-
+// Practice quiz state
+let activeDeckKey = 'all';
 let quizPool = [];
 let quizIdx = 0;
-let quizCorrect = 0;
-let quizTotal = 0;
-let quizAnswered = false;
-let currentQuizItem = null;
+let quizSelected = null;
+let quizChecked = false;
+let quizSessionCorrect = 0;
+let quizSessionTotal = 0;
 let missedQuizItems = [];
-let currentQuizLabel = 'Second Term';
-let currentQuizSubjectCode = 'BET-MIX';
 
-let uploadedFileName = '';
+// Daily Quest state
+let activeQuest = null;
+let questStep = 1;
+let questQuizItems = [];
+let questAnswers = {};
+
+// Resources filter state
+let resSubjFilter = 'all';
+let resTypeFilter = 'all';
+let resSearchQuery = '';
+let simReturnScreen = 'resources';
+
+// Formula filter state
+let formulaTermFilter = 'current';
+let toolsSearchQuery = '';
+
+const masteredSet = new Set(progress.masteredCards || []);
+
+function persistMastered() {
+  progress.masteredCards = [...masteredSet];
+  saveProgress(progress);
+}
+
+function playFx(type = 'hmp') {
+  playBibbleEffect(type, soundOn);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('appToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
 
 function downloadTextFile(fileName, content) {
   const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
@@ -71,93 +127,238 @@ function downloadTextFile(fileName, content) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// =========================================================================
-// 2. FAIRYTOPIA BIBBLE "HMP-HMP!" SOUND EFFECTS + SPARKLES + MOOD
-// =========================================================================
-const bibbleStageBtn = document.getElementById('bibbleStageBtn');
-const bibbleImg = document.getElementById('bibbleImg');
-const consoleMiniImg = document.getElementById('consoleMiniImg');
-const bibbleSpeech = document.getElementById('bibbleSpeech');
-const bibbleMoodPill = document.getElementById('bibbleMoodPill');
-const streakBadge = document.getElementById('streakBadge');
-
-let bounceTimer = null;
-
-function playBibbleSound(type = 'hmp') {
-  const durMs = playBibbleEffect(type, voiceOn);
-  if (durMs > 0) {
-    bibbleStageBtn.classList.add('is-talking');
-    clearTimeout(bounceTimer);
-    bounceTimer = setTimeout(() => {
-      bibbleStageBtn.classList.remove('is-talking');
-    }, Math.max(260, durMs));
+function getDomainName(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'Resource';
   }
 }
 
-function spawnSparkles(x, y, glyphs = ['✦', '🫧', '✧', '♡']) {
-  if (!x && !y) return;
-  const colors = ['#D6337D', '#7AC6D8', '#9B5DE5', '#F59E0B'];
-  for (let i = 0; i < 5; i++) {
-    const el = document.createElement('span');
-    el.className = 'pop-particle';
-    el.textContent = glyphs[i % glyphs.length];
-    el.style.color = colors[i % colors.length];
-    el.style.left = `${x + (Math.random() - 0.5) * 32}px`;
-    el.style.top = `${y - 10}px`;
-    el.style.setProperty('--dx', `${(Math.random() - 0.5) * 86}px`);
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 900);
+function isEmbeddableSim(res) {
+  const u = (res.url || '').toLowerCase();
+  return (
+    res.type === 'Simulation' &&
+    (u.includes('phet.colorado.edu') || u.includes('molview.org') || u.includes('desmos.com'))
+  );
+}
+
+function getAllAttempts() {
+  const map = new Map();
+  [...(savedAttempts || []), ...(progress.localAttempts || [])].forEach((a) => {
+    const key = `${a.createdAt}_${a.subjectCode}_${a.score}_${a.total}`;
+    if (!map.has(key)) map.set(key, a);
+  });
+  return [...map.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+function getSubjectPack(code) {
+  return SUBJECT_PACKS[code] || { extraCards: [], workedProblems: [], handouts: [], links: [] };
+}
+
+function getSubjectCards(subj) {
+  if (!subj) return [];
+  const pack = getSubjectPack(subj.code);
+  return [...(subj.cards || []), ...(pack.extraCards || [])];
+}
+
+function getSubjectByCode(code) {
+  for (const termKey of ['first', 'second', 'third']) {
+    const found = CURRICULUM[termKey].subjects.find(
+      (s) => s.code === code || s.labCode === code
+    );
+    if (found) return { termKey, subject: found };
   }
+  return null;
 }
 
-function setMood(moodKey, speechText, evt = null) {
-  const m = MOODS[moodKey] || MOODS.welcome;
-  const src = SPRITES[moodKey] || SPRITES.welcome;
-  bibbleImg.src = src;
-  consoleMiniImg.src = src;
-  bibbleMoodPill.textContent = `${m.pill} · tap Bibble`;
-  if (speechText) bibbleSpeech.textContent = speechText;
-  bibbleStageBtn.classList.remove('is-squished');
-  void bibbleStageBtn.offsetWidth;
-  bibbleStageBtn.classList.add('is-squished');
-  playBibbleSound(moodKey || m.sound || 'hmp');
-  if (evt && evt.clientX) spawnSparkles(evt.clientX, evt.clientY);
+// =========================================================================
+// 2. STATIC LUCIDE ICON HYDRATION & SOUND TOGGLE
+// =========================================================================
+function hydrateStaticIcons() {
+  document.querySelectorAll('[data-ico]').forEach((el) => {
+    const name = el.dataset.ico;
+    const size = el.classList.contains('icon-tile') ? 22 : el.classList.contains('hero-ico-badge') ? 30 : 19;
+    el.innerHTML = iconSvg(name, size);
+  });
+  document.getElementById('topTimerIcon').innerHTML = iconSvg('clock', 19);
+  document.getElementById('authBtnIcon').innerHTML = iconSvg('user', 16);
+  document.getElementById('homeInstallDismiss').innerHTML = iconSvg('x', 18);
+  document.getElementById('closeTalkBtn').innerHTML = iconSvg('x', 20);
+  document.getElementById('closeTimerModal').innerHTML = iconSvg('x', 20);
+  document.getElementById('closeInstallModal').innerHTML = iconSvg('x', 20);
+  document.getElementById('chatSendBtn').innerHTML = iconSvg('send', 19);
+  syncSoundButtons();
 }
 
-const pokeQuotes = [
-  ['welcome', 'Hmp-hmp! Upload a handout or pick a BET tool—we got this!'],
-  ['thinking', 'Hmm-hmp! Lab goggles on! Always check your units before calculating!'],
-  ['celebrate', 'Hmp-hmp-whee!! Berry-bowl boost—your study streak is glowing!'],
-  ['side_eye', 'Hmmmph! Bombastic side-eye... did you forget to convert °C to Kelvin again?'],
-  ['panic', 'Hmp-hmp—waaah!! Don’t poke my belly right before Calculus finals!!'],
-  ['sleepy', 'Hmm... nighty-nighty... hydrate and take a 5-minute break!'],
+function syncSoundButtons() {
+  const ico = iconSvg(soundOn ? 'volume2' : 'volumeX', 20);
+  const topBtn = document.getElementById('soundToggleBtn');
+  const chatBtn = document.getElementById('chatSoundBtn');
+  [topBtn, chatBtn].forEach((b) => {
+    if (!b) return;
+    b.innerHTML = ico;
+    b.setAttribute('aria-pressed', String(soundOn));
+  });
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  progress.soundOn = soundOn;
+  saveProgress(progress);
+  syncSoundButtons();
+  if (soundOn) playFx('hmp');
+  showToast(soundOn ? 'Bibble sound effects on' : 'Sound effects muted');
+}
+document.getElementById('soundToggleBtn').addEventListener('click', toggleSound);
+document.getElementById('chatSoundBtn').addEventListener('click', toggleSound);
+
+// =========================================================================
+// 3. NAVIGATION & HASH ROUTING
+// =========================================================================
+const ALL_SCREENS = [
+  'home',
+  'quest',
+  'subjects',
+  'subject-detail',
+  'upload',
+  'reviewer',
+  'resources',
+  'sim',
+  'practice',
+  'tools',
+  'calc-detail',
+  'progress',
 ];
-let pokeIdx = 0;
-bibbleStageBtn.addEventListener('click', (e) => {
-  pokeIdx = (pokeIdx + 1) % pokeQuotes.length;
-  const [m, q] = pokeQuotes[pokeIdx];
-  setMood(m, q, e);
+
+const SUB_SCREENS_WITH_STICKY = new Set([
+  'quest',
+  'subject-detail',
+  'upload',
+  'reviewer',
+  'calc-detail',
+]);
+
+function ownerTabFor(screen) {
+  if (screen === 'home' || screen === 'quest') return 'home';
+  if (['subjects', 'subject-detail', 'upload', 'reviewer', 'resources', 'sim'].includes(screen)) return 'subjects';
+  if (screen === 'practice') return 'practice';
+  if (['tools', 'calc-detail'].includes(screen)) return 'tools';
+  if (screen === 'progress') return 'progress';
+  return 'home';
+}
+
+function navigateTo(screen, { hash = null, pushHash = true } = {}) {
+  if (screen === 'formulas') {
+    screen = 'tools';
+    setToolsSegment('formulas');
+    hash = '#formulas';
+  }
+  if (!ALL_SCREENS.includes(screen)) screen = 'home';
+
+  previousScreen = currentScreen;
+  currentScreen = screen;
+
+  ALL_SCREENS.forEach((s) => {
+    document.getElementById(`screen-${s}`)?.classList.toggle('hidden', s !== screen);
+  });
+
+  const owner = ownerTabFor(screen);
+  document.querySelectorAll('#primaryNav .tab-btn').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.tab === owner);
+  });
+
+  document.body.classList.toggle('is-subscreen', SUB_SCREENS_WITH_STICKY.has(screen));
+  document.body.classList.toggle('is-practice', screen === 'practice');
+
+  if (pushHash) {
+    const nextHash = hash || `#${screen}`;
+    if (window.location.hash !== nextHash) {
+      history.pushState(null, '', nextHash);
+    }
+  }
+
+  window.scrollTo({ top: 0, behavior: 'auto' });
+
+  if (screen === 'home') renderHome();
+  else if (screen === 'subjects') renderSubjectsScreen();
+  else if (screen === 'resources') renderResourcesScreen();
+  else if (screen === 'practice') renderPracticeScreen();
+  else if (screen === 'tools') renderToolsScreen();
+  else if (screen === 'progress') renderProgressScreen();
+}
+
+function applyHashRoute() {
+  const raw = (window.location.hash || '#home').slice(1);
+  if (!raw || raw === 'home') return navigateTo('home', { pushHash: false });
+  if (raw === 'formulas') return navigateTo('formulas', { pushHash: false });
+  if (raw.startsWith('subject/')) {
+    const code = decodeURIComponent(raw.slice(8));
+    const found = getSubjectByCode(code);
+    if (found) {
+      if (found.termKey !== currentTerm) applyTerm(found.termKey, false);
+      openSubjectDetail(found.subject, false);
+      return;
+    }
+  }
+  if (raw.startsWith('calc/')) {
+    const id = decodeURIComponent(raw.slice(5));
+    if (CALCULATOR_CATALOG.some((c) => c.id === id)) {
+      openCalculator(id, false);
+      return;
+    }
+  }
+  if (raw === 'quest') {
+    openDailyQuest(false);
+    return;
+  }
+  if (ALL_SCREENS.includes(raw)) {
+    navigateTo(raw, { pushHash: false });
+  } else {
+    navigateTo('home', { pushHash: false });
+  }
+}
+
+window.addEventListener('hashchange', applyHashRoute);
+
+document.querySelectorAll('#primaryNav .tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    playFx('tap');
+    const t = btn.dataset.tab;
+    if (t === 'tools') setToolsSegment('calcs');
+    navigateTo(t);
+  });
 });
 
-function toggleSoundFx() {
-  voiceOn = !voiceOn;
-  const deskBtn = document.getElementById('voiceToggle');
-  const mobBtn = document.getElementById('mobFxToggle');
-  if (deskBtn) {
-    deskBtn.textContent = voiceOn ? '🫧 Sound FX: on' : '🔇 Sound FX: off';
-    deskBtn.setAttribute('aria-pressed', String(voiceOn));
+document.getElementById('brandBtn').addEventListener('click', () => {
+  playFx('tap');
+  navigateTo('home');
+});
+
+document.addEventListener('click', (e) => {
+  const navTarget = e.target.closest('[data-nav]');
+  if (navTarget) {
+    playFx('tap');
+    const dest = navTarget.dataset.nav;
+    if (dest === 'tools') setToolsSegment('calcs');
+    navigateTo(dest);
+    return;
   }
-  if (mobBtn) {
-    mobBtn.textContent = voiceOn ? '🫧' : '🔇';
-    mobBtn.setAttribute('aria-pressed', String(voiceOn));
+  const backTarget = e.target.closest('[data-back]');
+  if (backTarget) {
+    playFx('tap');
+    navigateTo(backTarget.dataset.back);
+    return;
   }
-  if (voiceOn) playBibbleSound('hmp');
-}
-document.getElementById('voiceToggle').addEventListener('click', toggleSoundFx);
-document.getElementById('mobFxToggle')?.addEventListener('click', toggleSoundFx);
+  const calcTarget = e.target.closest('[data-open-calc]');
+  if (calcTarget) {
+    playFx('tap');
+    openCalculator(calcTarget.dataset.openCalc);
+  }
+});
 
 // =========================================================================
-// 3. AUTH & SCOPED FIRESTORE SYNC
+// 4. AUTH & SCOPED FIRESTORE SYNC
 // =========================================================================
 const authBtn = document.getElementById('authBtn');
 const userChip = document.getElementById('userChip');
@@ -178,192 +379,790 @@ function showAuthBanner(message, showOpenBrowser = false) {
     a.href = getStandaloneUrl().toString();
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
-    a.textContent = ' Open in Browser to Sign In →';
-    a.style.color = '#D6337D';
-    a.style.textDecoration = 'underline';
-    a.style.marginLeft = '6px';
+    a.textContent = ' Open in browser to sign in';
+    a.style.cssText = 'color:#D6337D;margin-left:6px;text-decoration:underline;';
     authAlertInner.appendChild(a);
   }
 }
 
-function hideAuthBanner() {
+function clearAuthBanner() {
   authAlert.classList.add('hidden');
+  authAlertInner.textContent = '';
 }
 
-async function handleSignInAction() {
-  hideAuthBanner();
-  if (isEmbeddedWebview()) {
-    showAuthBanner('Pop-up sign-in may be blocked inside an embedded preview.', true);
-  }
+authBtn.addEventListener('click', async () => {
+  clearAuthBanner();
   try {
-    const user = await signInWithGooglePopup();
-    if (user) {
-      hideAuthBanner();
-      setMood('celebrate', `Yip-a-loo, ${user.displayName?.split(' ')[0] || 'Engineer'}! Your uploaded reviewers & quizzes are now synced!`);
-    }
-    return user;
+    await signInWithGooglePopup();
+    playFx('celebrate');
+    showToast('Signed in! Study progress synced.');
   } catch (err) {
-    if (err?.authCode) {
-      showAuthBanner(
-        `Sign-in popup could not complete (${err.authCode}).`,
-        true
-      );
+    const code = err?.authCode || err?.code || '';
+    if (code.includes('popup-closed')) showAuthBanner('Sign-in was closed before finishing. Try again anytime.');
+    else if (code.includes('popup-blocked') || code.includes('unauthorized-domain')) {
+      showAuthBanner('Browser blocked sign-in popup.', true);
     } else {
       showAuthBanner('Could not complete Google Sign-In. Please try again.', true);
     }
-    setMood('side_eye', 'Sign-in popup was blocked or closed—tap the link to sign in!');
-    return null;
   }
-}
-
-authBtn.addEventListener('click', handleSignInAction);
-document.getElementById('signOutBtn').addEventListener('click', async () => {
-  await signOutUser();
-  setMood('welcome', 'Signed out cleanly! You can still use all built-in tools and sign back in anytime.');
 });
 
-function detachFirestoreListeners() {
+document.getElementById('signOutBtn').addEventListener('click', async () => {
+  await signOutUser();
+  playFx('tap');
+  showToast('Signed out. Local study tools remain ready.');
+});
+
+subscribeAuth((user) => {
+  currentUser = user;
   if (unsubResources) { unsubResources(); unsubResources = null; }
   if (unsubReviewers) { unsubReviewers(); unsubReviewers = null; }
   if (unsubAttempts) { unsubAttempts(); unsubAttempts = null; }
-}
-
-subscribeAuth((user) => {
-  detachFirestoreListeners();
-  currentUser = user;
 
   if (user) {
+    clearAuthBanner();
     authBtn.classList.add('hidden');
     userChip.classList.remove('hidden');
-    userName.textContent = user.displayName?.split(' ')[0] || 'Student';
-    if (user.photoURL) {
-      userPhoto.src = user.photoURL;
-      userPhoto.classList.remove('hidden');
-    } else {
-      userPhoto.classList.add('hidden');
-    }
-    document.getElementById('uploadSaveHint').textContent = `Signed in as ${user.email || user.displayName} · auto-saved to your account`;
+    userName.textContent = user.displayName || user.email?.split('@')[0] || 'Student';
+    userPhoto.src = user.photoURL || SPRITES.welcome;
+    document.getElementById('uploadSaveHint').textContent = 'Signed in · Reviewers sync to your account.';
+    document.getElementById('progressSub').textContent = `Synced to ${user.email || 'your Google account'}`;
 
-    unsubResources = subscribeUserCollection(
-      'resources',
-      user.uid,
-      (rows) => {
-        savedResources = rows;
-        renderSavedLibrary();
-      },
-      () => showAuthBanner('Could not load saved resources. Try reloading or signing in again.')
-    );
-
+    unsubResources = subscribeUserCollection('resources', user.uid, () => {}, () => {});
     unsubReviewers = subscribeUserCollection(
       'reviewers',
       user.uid,
-      (rows) => {
-        savedReviewers = rows;
+      (docs) => {
+        savedReviewers = docs;
         renderSavedLibrary();
-        populateQuizFilter();
+        if (currentScreen === 'home') renderStudyFeed();
+        if (currentScreen === 'practice') renderPracticeDeckChips();
       },
-      () => showAuthBanner('Could not load saved reviewers.')
+      () => {}
     );
-
     unsubAttempts = subscribeUserCollection(
       'quizAttempts',
       user.uid,
-      (rows) => {
-        savedAttempts = rows;
-        renderAttemptsList();
+      (docs) => {
+        savedAttempts = docs;
+        if (currentScreen === 'progress') renderProgressScreen();
       },
       () => {}
     );
   } else {
-    authBtn.classList.remove('hidden');
-    userChip.classList.add('hidden');
-    savedResources = [];
     savedReviewers = [];
     savedAttempts = [];
-    document.getElementById('uploadSaveHint').textContent =
-      'Sign in with Google on save to keep your reviewers and quizzes synced.';
+    authBtn.classList.remove('hidden');
+    userChip.classList.add('hidden');
+    document.getElementById('uploadSaveHint').textContent = 'Sign in with Google on save to sync reviewers across devices.';
+    document.getElementById('progressSub').textContent = 'Saved locally · Sign in to sync scores across devices';
     renderSavedLibrary();
-    renderAttemptsList();
-    populateQuizFilter();
   }
 });
 
 // =========================================================================
-// 4. TAB NAVIGATION & TERM SWITCHING
+// 5. TERM SWITCHING (First, Second, Third — Persisted)
 // =========================================================================
-const navButtons = document.querySelectorAll('#mainNav .nav-pill');
-const iosTabButtons = document.querySelectorAll('#iosTabBar .ios-tab');
-const tabPanels = ['home', 'talk', 'upload', 'subjects', 'calculators', 'formulas', 'quizzes', 'resources'];
+const termSelect = document.getElementById('termSelect');
+termSelect.value = currentTerm;
 
-function switchTab(tabName) {
-  document.body.dataset.activeTab = tabName;
-  navButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tabName));
-  const iosActive =
-    tabName === 'upload'
-      ? 'subjects'
-      : tabName === 'formulas'
-        ? 'calculators'
-        : tabName === 'resources'
-          ? 'home'
-          : tabName;
-  iosTabButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.tab === iosActive));
-  tabPanels.forEach((p) => document.getElementById(`panel-${p}`).classList.toggle('hidden', p !== tabName));
-  playBibbleSound('tap');
-  if (tabName === 'upload') {
-    setMood('thinking', 'Hmp-hmp! Drop a PDF, DOCX, or TXT handout—or paste notes—for instant flashcards & a quiz!');
-  } else if (tabName === 'calculators') {
-    setMood('thinking', 'Hmp-hmp! Lab goggles on—all 11 BET calculators are ready!');
-  } else if (tabName === 'formulas') {
-    setMood('thinking', 'Formula & AutoCAD command bank ready—tap Copy on any card!');
-  }
-  if (window.innerWidth <= 920) {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+function applyTerm(termKey, notify = true) {
+  if (!CURRICULUM[termKey]) return;
+  currentTerm = termKey;
+  progress.term = termKey;
+  saveProgress(progress);
+  termSelect.value = termKey;
+  resSubjFilter = 'all';
+  activeDeckKey = 'all';
+
+  populateUploadSubjects();
+  renderQuickChips();
+  if (currentScreen === 'home') renderHome();
+  else if (currentScreen === 'subjects') renderSubjectsScreen();
+  else if (currentScreen === 'resources') renderResourcesScreen();
+  else if (currentScreen === 'practice') renderPracticeScreen();
+  else if (currentScreen === 'tools') renderToolsScreen();
+  else if (currentScreen === 'progress') renderProgressScreen();
+
+  if (notify) {
+    playFx('hmp');
+    showToast(`Switched to ${CURRICULUM[termKey].name}`);
   }
 }
 
-navButtons.forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-iosTabButtons.forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-document.querySelectorAll('.dash-jump-btn').forEach((btn) =>
-  btn.addEventListener('click', () => switchTab(btn.dataset.jump))
-);
-document.getElementById('brandBtn').addEventListener('click', () => switchTab('home'));
+termSelect.addEventListener('change', (e) => applyTerm(e.target.value, true));
 
-function renderDashboard() {
+// =========================================================================
+// 6. HOME SCREEN, DAILY QUEST & STUDY FEED
+// =========================================================================
+function getTodayQuest() {
+  const list = DAILY_QUESTS[currentTerm] || DAILY_QUESTS.second;
+  const dayOfYear = Math.floor(Date.now() / 86400000);
+  return list[dayOfYear % list.length];
+}
+
+function renderQuestRing(pct) {
+  const r = 18;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - pct / 100);
+  return `
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="#F3E8FF" stroke-width="4.5" />
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="${pct >= 100 ? '#16A37A' : '#D6337D'}" stroke-width="4.5"
+        stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+        stroke-linecap="round" transform="rotate(-90 22 22)" />
+      <text x="22" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="#2A1740">${pct}%</text>
+    </svg>
+  `;
+}
+
+function renderHome() {
   const data = CURRICULUM[currentTerm];
-  const sub = document.getElementById('dashSubtitle');
-  if (sub) sub.textContent = `${data.name} · ${data.subjects.length} BET subjects ready to review.`;
+  document.getElementById('homeSubtitle').textContent = `${data.name} · ${data.subjects.length} subjects ready`;
 
-  const list = document.getElementById('dashSubjectList');
-  if (!list) return;
-  list.innerHTML = '';
-  data.subjects.forEach((s) => {
-    const pack = getSubjectPack(s.code);
-    const cards = getSubjectCards(s);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'dash-subj-row';
-    btn.innerHTML = `
-      <div style="min-width:0;flex:1;">
-        <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.16rem;">
-          <span class="tag-badge">${s.code}</span>
-          <span style="font-size:0.7rem;font-weight:800;color:#6B5785;">${pack.handouts.length} files · ${cards.length} cards</span>
-        </div>
-        <div class="font-display" style="font-weight:700;font-size:0.88rem;color:#2A1740;line-height:1.25;">${s.title}</div>
-      </div>
-      <span class="dash-subj-chev" aria-hidden="true">›</span>
-    `;
-    btn.addEventListener('click', () => {
-      switchTab('subjects');
-      openSubjectDetail(s);
+  // Daily quest preview
+  const quest = getTodayQuest();
+  const today = getTodayKey();
+  const doneToday = Boolean(progress.completedQuests?.[today]);
+  const stepSaved = doneToday ? 4 : progress.questProgress?.[today] || 0;
+  const pct = doneToday ? 100 : Math.round((stepSaved / 4) * 100);
+
+  document.getElementById('homeQuestTitle').textContent = quest.topic;
+  document.getElementById('homeQuestMeta').textContent = doneToday
+    ? `${quest.subj} · Completed today!`
+    : stepSaved > 0
+      ? `${quest.subj} · Step ${stepSaved} of 4 · Tap to continue`
+      : `${quest.subj} · Guided 4-step lesson · Tap to start`;
+  document.getElementById('homeQuestRing').innerHTML = renderQuestRing(pct);
+
+  // Term summary strip
+  document.getElementById('termSummaryHeading').textContent = `${data.name} · ${data.subjects.length} subjects`;
+  document.getElementById('termSummaryNames').textContent = data.subjects.map((s) => s.short).join(' · ');
+  const streak = computeDayStreak(progress);
+  document.getElementById('homeStreakText').textContent = `${streak} day streak`;
+
+  // Dismissible install card
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  document.getElementById('homeInstallCard').classList.toggle('hidden', isStandalone || Boolean(progress.installDismissed));
+
+  renderStudyFeed();
+}
+
+function renderStudyFeed() {
+  const wrap = document.getElementById('studyFeedList');
+  wrap.innerHTML = '';
+  const dismissed = new Set(progress.dismissedFeed || []);
+  const today = getTodayKey();
+  const quest = getTodayQuest();
+  const items = [];
+
+  if (!progress.completedQuests?.[today]) {
+    items.push({
+      id: `feed-quest-${today}`,
+      tag: 'DAILY QUEST',
+      icon: 'sparkles',
+      tint: 'tint-blush',
+      title: `Today's 5-min quest: ${quest.topic}`,
+      body: `Master ${quest.ruleTitle} with a worked example and 3 quick questions.`,
+      cta: 'Start quest',
+      onAction: () => openDailyQuest(),
     });
-    list.appendChild(btn);
+  }
+
+  if (missedQuizItems.length > 0) {
+    items.push({
+      id: 'feed-missed',
+      tag: 'MISSED DRILL',
+      icon: 'refresh',
+      tint: 'tint-blush',
+      title: `Retry ${missedQuizItems.length} missed question${missedQuizItems.length === 1 ? '' : 's'}`,
+      body: 'Turn recent mistakes into easy exam points.',
+      cta: 'Drill now',
+      onAction: () => {
+        activeDeckKey = 'missed';
+        navigateTo('practice');
+      },
+    });
+  }
+
+  if (savedReviewers.length > 0) {
+    const rev = savedReviewers[0];
+    items.push({
+      id: `feed-rev-${rev.id}`,
+      tag: 'YOUR UPLOAD',
+      icon: 'fileText',
+      tint: 'tint-lilac',
+      title: rev.title,
+      body: `${rev.subjectCode} · ${rev.flashcards?.length || 0} flashcards & ${rev.quizQuestions?.length || 0} quiz Qs ready.`,
+      cta: 'Open reviewer',
+      onAction: () => openGeneratedReviewer(rev),
+    });
+  }
+
+  const termRes = ALL_RESOURCES.filter((r) => r.term === currentTerm);
+  if (termRes.length > 0) {
+    const dayIdx = Math.floor(Date.now() / 86400000) % termRes.length;
+    const r = termRes[dayIdx];
+    items.push({
+      id: `feed-res-${today}-${currentTerm}`,
+      tag: 'RESOURCE OF THE DAY',
+      icon: resourceTypeIcon(r.type),
+      tint: 'tint-mint',
+      title: r.title,
+      body: `${r.subj} · ${r.type}${r.mins ? ` · ~${r.mins} min` : ''}`,
+      cta: isEmbeddableSim(r) ? 'Try it' : 'Open resource',
+      onAction: () => {
+        if (isEmbeddableSim(r)) openSimulation(r, 'home');
+        else window.open(r.url, '_blank', 'noopener,noreferrer');
+      },
+    });
+  }
+
+  const termFormulas = FORMULAS.filter((f) => f.term === currentTerm);
+  if (termFormulas.length > 0) {
+    const f = termFormulas[Math.floor(Date.now() / 86400000) % termFormulas.length];
+    items.push({
+      id: `feed-formula-${today}-${currentTerm}`,
+      tag: 'FORMULA FLASH',
+      icon: 'sigma',
+      tint: 'tint-doodle',
+      title: `Do you remember ${f.name}?`,
+      body: 'Tap to reveal the exact equation.',
+      revealExpr: f.expr,
+      revealTip: f.tip,
+    });
+  }
+
+  const streak = computeDayStreak(progress);
+  items.push({
+    id: `feed-streak-${today}`,
+    tag: 'STUDY STREAK',
+    icon: 'flame',
+    tint: 'tint-blush',
+    title: streak > 0 ? `Keep your ${streak}-day streak alive` : 'Start your study streak today',
+    body: 'Flip a flashcard, answer a quiz question, or run a calculator to log today.',
+    cta: 'View progress',
+    onAction: () => navigateTo('progress'),
+  });
+
+  const visible = items.filter((it) => !dismissed.has(it.id));
+  if (visible.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'surface-card center-card';
+    empty.innerHTML = `<img src="${SPRITES.celebrate}" alt="Bibble" class="mascot-md" /><div class="card-title">All caught up!</div><div class="caption">Jump into Subjects, Practice, or Tools anytime.</div>`;
+    wrap.appendChild(empty);
+    return;
+  }
+
+  visible.forEach((it) => {
+    const card = document.createElement('div');
+    card.className = 'surface-card feed-card';
+    card.innerHTML = `
+      <div class="feed-card-top">
+        <div class="row-gap-12 min-w-0">
+          <span class="icon-tile ${it.tint}">${iconSvg(it.icon, 20)}</span>
+          <div class="min-w-0">
+            <div class="overline">${it.tag}</div>
+            <div class="card-title">${it.title}</div>
+          </div>
+        </div>
+        <button class="icon-ghost-btn feed-dismiss" type="button" aria-label="Dismiss card">${iconSvg('x', 16)}</button>
+      </div>
+      <p class="caption">${it.body}</p>
+    `;
+
+    if (it.revealExpr) {
+      const revealBox = document.createElement('div');
+      revealBox.className = 'formula-pill font-mono hidden';
+      revealBox.textContent = it.revealExpr;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-secondary btn-sm';
+      btn.textContent = 'Tap to reveal formula';
+      btn.addEventListener('click', () => {
+        playFx('celebrate');
+        revealBox.classList.remove('hidden');
+        btn.textContent = it.revealTip || 'Formula revealed';
+        btn.disabled = true;
+      });
+      card.append(revealBox, btn);
+    } else if (it.cta) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-secondary btn-sm';
+      btn.style.alignSelf = 'flex-start';
+      btn.textContent = it.cta;
+      btn.addEventListener('click', () => {
+        playFx('tap');
+        it.onAction();
+      });
+      card.appendChild(btn);
+    }
+
+    card.querySelector('.feed-dismiss').addEventListener('click', () => {
+      progress.dismissedFeed = [...(progress.dismissedFeed || []), it.id];
+      saveProgress(progress);
+      card.remove();
+      playFx('tap');
+    });
+
+    wrap.appendChild(card);
   });
 }
 
+// Poke Bibble on Home hero
+const homePokeMoods = [
+  ['welcome', 'Your study buddy is ready!'],
+  ['thinking', 'Lab goggles on — check those units!'],
+  ['celebrate', 'Berry-bowl boost for your streak!'],
+  ['side_eye', 'Did you convert °C to Kelvin yet?'],
+];
+let homePokeIdx = 0;
+document.getElementById('homeBibbleSpriteBtn').addEventListener('click', (e) => {
+  homePokeIdx = (homePokeIdx + 1) % homePokeMoods.length;
+  const [m, txt] = homePokeMoods[homePokeIdx];
+  document.getElementById('homeBibbleImg').src = SPRITES[m];
+  document.getElementById('homeHeroSub').textContent = txt;
+  e.currentTarget.classList.remove('is-squished');
+  void e.currentTarget.offsetWidth;
+  e.currentTarget.classList.add('is-squished');
+  playFx(m);
+});
+
+document.getElementById('homeTalkBtn').addEventListener('click', () => openTalkSheet());
+document.getElementById('homeQuestCard').addEventListener('click', () => openDailyQuest());
+document.getElementById('homeInstallDismiss').addEventListener('click', () => {
+  progress.installDismissed = true;
+  saveProgress(progress);
+  document.getElementById('homeInstallCard').classList.add('hidden');
+  playFx('tap');
+});
+
+// Daily Quest 4-Step Interactive Flow
+function openDailyQuest(pushHash = true) {
+  activeQuest = getTodayQuest();
+  const today = getTodayKey();
+  questStep = progress.completedQuests?.[today] ? 1 : Math.max(1, Math.min(4, progress.questProgress?.[today] || 1));
+  questAnswers = {};
+  const subjPool = BUILTIN_QUIZZES.filter((q) => q.subj === activeQuest.subj || q.term === currentTerm);
+  questQuizItems = subjPool.slice(0, 3);
+  renderQuestStep();
+  navigateTo('quest', { hash: '#quest', pushHash });
+}
+
+function renderQuestStep() {
+  if (!activeQuest) return;
+  const today = getTodayKey();
+  progress.questProgress[today] = Math.max(progress.questProgress[today] || 0, questStep);
+  saveProgress(progress);
+
+  document.getElementById('questStepBadge').textContent = `Step ${questStep} of 4`;
+  document.getElementById('questSubjOverline').textContent = `DAILY QUEST · ${activeQuest.subj}`;
+  document.getElementById('questTopicTitle').textContent = activeQuest.topic;
+
+  const bar = document.getElementById('questProgressBar');
+  bar.innerHTML = [1, 2, 3, 4]
+    .map((n) => `<span class="seg-bar-item ${n < questStep ? 'is-done' : n === questStep ? 'is-current' : ''}"></span>`)
+    .join('');
+
+  [1, 2, 3, 4].forEach((n) => {
+    document.getElementById(`questStep${n}`).classList.toggle('hidden', n !== questStep);
+  });
+
+  if (questStep === 1) {
+    document.getElementById('questRuleTitle').textContent = activeQuest.ruleTitle;
+    document.getElementById('questRuleEq').textContent = activeQuest.equation;
+    document.getElementById('questRuleExplain').textContent = activeQuest.ruleExplain;
+    document.getElementById('questNextBtn').textContent = 'Continue to worked example';
+  } else if (questStep === 2) {
+    document.getElementById('questExTitle').textContent = activeQuest.exampleTitle;
+    document.getElementById('questExIntro').textContent = activeQuest.exampleIntro;
+    document.getElementById('questFlowDiagram').innerHTML = activeQuest.flow
+      .map((node, idx) =>
+        `${idx > 0 ? `<span class="flow-arrow">${iconSvg('arrowRight', 18)}</span>` : ''}<span class="flow-node">${node}</span>`
+      )
+      .join('');
+    document.getElementById('questExResult').textContent = activeQuest.exampleResult;
+    document.getElementById('questNextBtn').textContent = "See Bibble's tip";
+  } else if (questStep === 3) {
+    document.getElementById('questTipText').textContent = activeQuest.tip;
+    document.getElementById('questNextBtn').textContent = 'Start 3 practice questions';
+  } else {
+    renderQuestQuiz();
+  }
+}
+
+function renderQuestQuiz() {
+  const box = document.getElementById('questQuizBox');
+  const doneBox = document.getElementById('questDoneBox');
+  const allAnswered = Object.keys(questAnswers).length === questQuizItems.length;
+
+  if (allAnswered && progress.completedQuests?.[getTodayKey()] === activeQuest.id) {
+    box.classList.add('hidden');
+    doneBox.classList.remove('hidden');
+    const correct = questQuizItems.filter((q, idx) => questAnswers[idx] === q.ans).length;
+    document.getElementById('questDoneSummary').textContent = `You scored ${correct} / ${questQuizItems.length} on ${activeQuest.topic}.`;
+    document.getElementById('questNextBtn').textContent = 'Back to Home';
+    return;
+  }
+
+  box.classList.remove('hidden');
+  doneBox.classList.add('hidden');
+  box.innerHTML = '';
+
+  questQuizItems.forEach((item, qIdx) => {
+    const card = document.createElement('div');
+    card.className = 'surface-card stack-12';
+    const picked = questAnswers[qIdx];
+    const hasPicked = picked !== undefined;
+    card.innerHTML = `<div class="overline">QUESTION ${qIdx + 1} OF ${questQuizItems.length}</div><div class="card-title">${item.q}</div>`;
+    const optsWrap = document.createElement('div');
+    optsWrap.className = 'stack-8';
+    item.opts.forEach((opt, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      let cls = 'answer-row';
+      let statusIco = '';
+      if (hasPicked) {
+        if (i === item.ans) { cls += ' is-pass'; statusIco = iconSvg('checkCircle', 18); }
+        else if (i === picked) { cls += ' is-error'; statusIco = iconSvg('xCircle', 18); }
+      }
+      btn.className = cls;
+      btn.innerHTML = `<span class="answer-badge">${String.fromCharCode(65 + i)}</span><span class="flex-1">${opt}</span>${statusIco ? `<span class="answer-status-ico">${statusIco}</span>` : ''}`;
+      btn.addEventListener('click', () => {
+        if (questAnswers[qIdx] !== undefined) return;
+        questAnswers[qIdx] = i;
+        playFx(i === item.ans ? 'celebrate' : 'side_eye');
+        renderQuestQuiz();
+      });
+      optsWrap.appendChild(btn);
+    });
+    card.appendChild(optsWrap);
+    if (hasPicked) {
+      const exp = document.createElement('div');
+      exp.className = `tip-box ${picked === item.ans ? '' : 'is-error'}`;
+      exp.innerHTML = `<span class="tip-ico">${iconSvg(picked === item.ans ? 'checkCircle' : 'sparkles', 18)}</span><div class="body-text">${item.exp}</div>`;
+      card.appendChild(exp);
+    }
+    box.appendChild(card);
+  });
+
+  document.getElementById('questNextBtn').textContent = allAnswered ? 'Finish Daily Quest' : 'Answer all 3 questions above';
+}
+
+document.getElementById('questNextBtn').addEventListener('click', () => {
+  if (questStep < 4) {
+    questStep++;
+    playFx('hmp');
+    renderQuestStep();
+    return;
+  }
+  const today = getTodayKey();
+  if (progress.completedQuests?.[today] === activeQuest.id) {
+    navigateTo('home');
+    return;
+  }
+  if (Object.keys(questAnswers).length < questQuizItems.length) {
+    playFx('side_eye');
+    showToast('Answer all 3 quick questions first!');
+    return;
+  }
+  progress.completedQuests[today] = activeQuest.id;
+  recordActivityToday(progress);
+  saveProgress(progress);
+  playFx('celebrate');
+  renderQuestQuiz();
+});
+
+// =========================================================================
+// 7. SUBJECTS, SUBJECT DETAIL, FLASHCARDS & UPLOAD STUDIO
+// =========================================================================
+function renderSubjectsScreen() {
+  const data = CURRICULUM[currentTerm];
+  document.getElementById('subjectsTitle').textContent = data.heading;
+  document.getElementById('subjectsMeta').textContent =
+    data.unitsBadge === '—' ? `${data.subjects.length} subjects` : data.unitsBadge;
+  document.getElementById('termUnitsChip').textContent =
+    data.unitsBadge === '—' ? 'Units: —' : data.unitsBadge;
+
+  let totalCards = 0;
+  let totalDone = 0;
+  const grid = document.getElementById('subjectGrid');
+  grid.innerHTML = '';
+
+  data.subjects.forEach((s) => {
+    const cards = getSubjectCards(s);
+    const done = cards.filter((_, idx) => masteredSet.has(`${s.code}#${idx}`)).length;
+    totalCards += cards.length;
+    totalDone += done;
+    const pct = cards.length ? Math.round((done / cards.length) * 100) : 0;
+
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'subject-tile';
+    tile.innerHTML = `
+      <span class="icon-tile ${subjectTint(s.code)}">${iconSvg(subjectIcon(s.code), 20)}</span>
+      <span class="card-title">${s.short}</span>
+      <span class="caption">${s.code} · ${cleanValue(s.units)}</span>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    `;
+    tile.addEventListener('click', () => {
+      playFx('tap');
+      openSubjectDetail(s);
+    });
+    grid.appendChild(tile);
+  });
+
+  const termPct = totalCards ? Math.round((totalDone / totalCards) * 100) : 0;
+  document.getElementById('masteryLabel').textContent = `${totalDone} / ${totalCards} mastered (${termPct}%)`;
+  document.getElementById('masteryFill').style.width = `${termPct}%`;
+}
+
+function setSubjectSubTab(name) {
+  document.querySelectorAll('#screen-subject-detail .seg-btn').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.subtab === name);
+  });
+  ['notes', 'files', 'cards', 'links'].forEach((p) => {
+    document.getElementById(`subpanel-${p}`).classList.toggle('hidden', p !== name);
+  });
+}
+
+document.querySelectorAll('#screen-subject-detail .seg-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    playFx('tap');
+    setSubjectSubTab(b.dataset.subtab);
+  });
+});
+
+function openSubjectDetail(subj, pushHash = true) {
+  activeSubject = subj;
+  fcIndex = 0;
+  fcFlipped = false;
+  const pack = getSubjectPack(subj.code);
+
+  document.getElementById('detailCodeChip').textContent = subj.labCode
+    ? `${subj.code} / ${subj.labCode}`
+    : subj.code;
+  document.getElementById('detailMetaOverline').textContent = `${cleanValue(subj.units)} · Prereq: ${cleanValue(subj.prereq)}`;
+  document.getElementById('detailTitle').textContent = cleanValue(subj.title);
+
+  // Notes
+  const ul = document.getElementById('detailNotesList');
+  ul.innerHTML = '';
+  (subj.notes || []).forEach((n) => {
+    const li = document.createElement('li');
+    li.textContent = n;
+    ul.appendChild(li);
+  });
+
+  // Worked problems
+  const workedWrap = document.getElementById('detailWorkedList');
+  workedWrap.innerHTML = '';
+  if (!pack.workedProblems?.length) {
+    workedWrap.innerHTML = '<div class="caption">No worked problems yet for this subject.</div>';
+  } else {
+    pack.workedProblems.forEach((wp) => {
+      const box = document.createElement('div');
+      box.className = 'surface-card stack-8';
+      box.innerHTML = `<div class="card-title">${wp.title}</div><div class="caption">${wp.problem}</div>`;
+      const ol = document.createElement('ol');
+      ol.className = 'clean-ol';
+      (wp.steps || []).forEach((st) => {
+        const li = document.createElement('li');
+        li.textContent = st;
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+      workedWrap.appendChild(box);
+    });
+  }
+
+  // Review Files
+  const filesWrap = document.getElementById('detailHandoutsList');
+  filesWrap.innerHTML = '';
+  document.getElementById('handoutPreviewWrap').classList.add('hidden');
+  (pack.handouts || []).forEach((h) => {
+    const card = document.createElement('div');
+    card.className = 'surface-card stack-12';
+    card.innerHTML = `
+      <div class="row-gap-12">
+        <span class="icon-tile tint-lilac">${iconSvg('fileText', 20)}</span>
+        <div class="min-w-0 flex-1">
+          <div class="card-title">${h.title}</div>
+          <div class="caption">${h.fileName}</div>
+        </div>
+      </div>
+    `;
+    const actions = document.createElement('div');
+    actions.className = 'row-gap-8';
+
+    const readBtn = document.createElement('button');
+    readBtn.type = 'button';
+    readBtn.className = 'outline-chip-btn btn-sm';
+    readBtn.innerHTML = `${iconSvg('bookOpen', 15)}<span>Read</span>`;
+    readBtn.addEventListener('click', () => {
+      document.getElementById('handoutPreviewTitle').textContent = h.title;
+      document.getElementById('handoutPreviewText').textContent = h.content;
+      document.getElementById('handoutPreviewWrap').classList.remove('hidden');
+      playFx('hmp');
+    });
+
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'outline-chip-btn btn-sm';
+    dlBtn.innerHTML = `${iconSvg('download', 15)}<span>Download .md</span>`;
+    dlBtn.addEventListener('click', () => {
+      const md = `# ${h.title}\nSubject: ${subj.code} — ${subj.title}\n\n${h.content.split('\n').map((l) => `- ${l}`).join('\n')}\n`;
+      downloadTextFile(h.fileName, md);
+      playFx('celebrate');
+      showToast(`Downloaded ${h.fileName}`);
+    });
+
+    const quizBtn = document.createElement('button');
+    quizBtn.type = 'button';
+    quizBtn.className = 'btn-secondary btn-sm';
+    quizBtn.innerHTML = `${iconSvg('zap', 15)}<span>Quiz me</span>`;
+    quizBtn.addEventListener('click', () => {
+      const pkt = generateStudyPacket({ title: h.title, subjectCode: subj.code, content: h.content });
+      startCustomQuiz({
+        id: `handout_${h.fileName}`,
+        title: h.title,
+        subjectCode: subj.code,
+        quizQuestions: pkt.quizQuestions,
+      });
+    });
+
+    actions.append(readBtn, dlBtn, quizBtn);
+    card.appendChild(actions);
+    filesWrap.appendChild(card);
+  });
+
+  // Links (Lecture + Lab group from 89 ALL_RESOURCES!)
+  renderSubjectLinks(subj);
+
+  renderFlashcard();
+  setSubjectSubTab('notes');
+  navigateTo('subject-detail', { hash: `#subject/${encodeURIComponent(subj.code)}`, pushHash });
+}
+
+function renderSubjectLinks(subj) {
+  const wrap = document.getElementById('detailLinksList');
+  wrap.innerHTML = '';
+
+  const lecItems = ALL_RESOURCES.filter((r) => r.subj === subj.code);
+  const labItems = subj.labCode ? ALL_RESOURCES.filter((r) => r.subj === subj.labCode) : [];
+
+  const appendGroup = (heading, items) => {
+    if (!items.length) return;
+    const lbl = document.createElement('div');
+    lbl.className = 'overline';
+    lbl.textContent = heading;
+    wrap.appendChild(lbl);
+    items.forEach((r) => wrap.appendChild(buildResourceCard(r, 'subject-detail')));
+  };
+
+  appendGroup(`Lecture resources (${lecItems.length})`, lecItems);
+  if (labItems.length) appendGroup(`Lab · ${subj.labCode} (${labItems.length})`, labItems);
+
+  if (!lecItems.length && !labItems.length) {
+    wrap.innerHTML = '<div class="caption">No resources listed for this subject yet.</div>';
+  }
+}
+
+document.getElementById('closeHandoutPreview').addEventListener('click', () => {
+  document.getElementById('handoutPreviewWrap').classList.add('hidden');
+});
+
+function renderFlashcard() {
+  if (!activeSubject) return;
+  const cards = getSubjectCards(activeSubject);
+  if (!cards.length) return;
+  const card = cards[fcIndex % cards.length];
+  const key = `${activeSubject.code}#${fcIndex % cards.length}`;
+  const isMastered = masteredSet.has(key);
+
+  document.getElementById('fcCounter').textContent = `${(fcIndex % cards.length) + 1} / ${cards.length}`;
+  document.getElementById('fcSideBadge').textContent = fcFlipped ? 'ANSWER' : 'QUESTION';
+  document.getElementById('fcText').textContent = fcFlipped ? card.a : card.q;
+  document.getElementById('fcMasterLabel').textContent = isMastered ? 'Mastered' : 'Mark mastered';
+}
+
+const flashcardBtn = document.getElementById('flashcardBtn');
+flashcardBtn.addEventListener('click', () => {
+  if (!activeSubject) return;
+  fcFlipped = !fcFlipped;
+  renderFlashcard();
+  playFx(fcFlipped ? 'celebrate' : 'tap');
+  recordActivityToday(progress);
+});
+
+// Swipe gesture for flashcards
+let swipeStartX = 0;
+flashcardBtn.addEventListener('touchstart', (e) => {
+  swipeStartX = e.changedTouches[0]?.clientX || 0;
+}, { passive: true });
+flashcardBtn.addEventListener('touchend', (e) => {
+  const dx = (e.changedTouches[0]?.clientX || 0) - swipeStartX;
+  if (Math.abs(dx) > 48 && activeSubject) {
+    const len = getSubjectCards(activeSubject).length;
+    fcIndex = dx < 0 ? (fcIndex + 1) % len : (fcIndex - 1 + len) % len;
+    fcFlipped = false;
+    renderFlashcard();
+    playFx('tap');
+  }
+}, { passive: true });
+
+document.getElementById('fcPrevBtn').addEventListener('click', () => {
+  if (!activeSubject) return;
+  const len = getSubjectCards(activeSubject).length;
+  fcIndex = (fcIndex - 1 + len) % len;
+  fcFlipped = false;
+  renderFlashcard();
+  playFx('tap');
+});
+document.getElementById('fcNextBtn').addEventListener('click', () => {
+  if (!activeSubject) return;
+  const len = getSubjectCards(activeSubject).length;
+  fcIndex = (fcIndex + 1) % len;
+  fcFlipped = false;
+  renderFlashcard();
+  playFx('tap');
+});
+document.getElementById('fcMasterBtn').addEventListener('click', () => {
+  if (!activeSubject) return;
+  const len = getSubjectCards(activeSubject).length;
+  const key = `${activeSubject.code}#${fcIndex % len}`;
+  if (masteredSet.has(key)) {
+    masteredSet.delete(key);
+    playFx('tap');
+  } else {
+    masteredSet.add(key);
+    recordActivityToday(progress);
+    playFx('celebrate');
+    showToast('Card marked mastered!');
+  }
+  persistMastered();
+  renderFlashcard();
+});
+
+document.getElementById('subjectUploadBtn').addEventListener('click', () => {
+  if (activeSubject) {
+    const sel = document.getElementById('uploadSubjectSelect');
+    const val = JSON.stringify({ term: currentTerm, code: activeSubject.code, title: activeSubject.title });
+    if ([...sel.options].some((o) => o.value === val)) sel.value = val;
+  }
+  navigateTo('upload');
+});
+
+// Upload & Study Studio
+const uploadSubjectSelect = document.getElementById('uploadSubjectSelect');
+const customSubjectRow = document.getElementById('customSubjectRow');
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+
 function populateUploadSubjects() {
-  const sel = document.getElementById('uploadSubjectSelect');
-  sel.innerHTML = '';
-  ['second', 'third'].forEach((tKey) => {
+  uploadSubjectSelect.innerHTML = '';
+  ['first', 'second', 'third'].forEach((tKey) => {
     const grp = document.createElement('optgroup');
     grp.label = CURRICULUM[tKey].name;
     CURRICULUM[tKey].subjects.forEach((s) => {
@@ -373,124 +1172,151 @@ function populateUploadSubjects() {
       if (tKey === currentTerm && grp.children.length === 0) opt.selected = true;
       grp.appendChild(opt);
     });
-    sel.appendChild(grp);
+    uploadSubjectSelect.appendChild(grp);
   });
   const customOpt = document.createElement('option');
   customOpt.value = '__custom__';
   customOpt.textContent = '+ Add Custom Subject...';
-  sel.appendChild(customOpt);
-  document.getElementById('customSubjectRow').classList.add('hidden');
+  uploadSubjectSelect.appendChild(customOpt);
+  customSubjectRow.classList.add('hidden');
 }
-
-function applyTerm(termKey) {
-  currentTerm = termKey;
-  const data = CURRICULUM[termKey];
-  document.getElementById('chipTermName').textContent = data.name;
-  document.getElementById('subjectsHeading').textContent = data.heading;
-  document.getElementById('termUnitsBadge').textContent = data.unitsBadge;
-  renderDashboard();
-  renderQuickChips();
-  renderSubjectCards();
-  populateUploadSubjects();
-  populateQuizFilter();
-  loadNextQuiz(true);
-  renderResources();
-  setMood('welcome', data.announcement);
-}
-
-document.getElementById('termSelect').addEventListener('change', (e) => applyTerm(e.target.value));
-
-// =========================================================================
-// 5. UPLOAD SUBJECT RESOURCE -> REVIEWER & QUIZ STUDIO
-// =========================================================================
-const uploadSubjectSelect = document.getElementById('uploadSubjectSelect');
-const customSubjectRow = document.getElementById('customSubjectRow');
-const dropzone = document.getElementById('dropzone');
-const fileInput = document.getElementById('fileInput');
-const uploadFileStatus = document.getElementById('uploadFileStatus');
-const uploadTitleInput = document.getElementById('uploadTitleInput');
-const uploadContentInput = document.getElementById('uploadContentInput');
 
 uploadSubjectSelect.addEventListener('change', () => {
   customSubjectRow.classList.toggle('hidden', uploadSubjectSelect.value !== '__custom__');
 });
 
-async function handleFileExtraction(file) {
+async function handleUploadedFile(file) {
   if (!file) return;
-  if (file.size > 6 * 1024 * 1024) {
-    uploadFileStatus.textContent = 'File too large (max 6 MB).';
-    setMood('panic', 'Whoa! Keep uploaded files under 6 MB so I can chew through them fast!');
-    return;
-  }
-  uploadFileStatus.textContent = `Extracting text from ${file.name}...`;
-  setMood('thinking', `Reading ${file.name} with my lab goggles on...`);
-
+  const statusEl = document.getElementById('uploadFileStatus');
+  statusEl.textContent = `Extracting text from ${file.name}...`;
   try {
     const fd = new FormData();
     fd.append('file', file);
-    const resp = await fetch('/api/extract-resource', { method: 'POST', body: fd });
-    const data = await resp.json();
-    if (!resp.ok || !data.ok) {
-      throw new Error(data.error || 'Extraction failed');
-    }
+    const res = await fetch('/api/extract-resource', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not extract file.');
     uploadedFileName = data.fileName;
-    uploadContentInput.value = data.text;
-    if (!uploadTitleInput.value.trim()) {
-      uploadTitleInput.value = data.fileName.replace(/\.[^.]+$/, '').slice(0, 120);
+    document.getElementById('uploadContentInput').value = data.text;
+    if (!document.getElementById('uploadTitleInput').value.trim()) {
+      document.getElementById('uploadTitleInput').value = file.name.replace(/\.[^.]+$/, '');
     }
-    uploadFileStatus.textContent = `✓ Extracted ${data.charCount.toLocaleString()} characters from ${data.fileName}`;
-    setMood('celebrate', `Yip-a-loo!! Extracted ${data.charCount.toLocaleString()} chars from ${data.fileName}. Hit Generate to build your reviewer & quiz!`);
+    statusEl.textContent = `Extracted ${data.charCount.toLocaleString()} characters from ${data.fileName}`;
+    playFx('celebrate');
   } catch (err) {
-    uploadFileStatus.textContent = err.message || 'Could not extract file text.';
-    setMood('panic', err.message || 'Could not read that file—try pasting your notes directly!');
+    statusEl.textContent = err.message;
+    playFx('panic');
   }
 }
 
 dropzone.addEventListener('click', () => fileInput.click());
 dropzone.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    fileInput.click();
-  }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
 });
-fileInput.addEventListener('change', () => {
-  if (fileInput.files?.[0]) handleFileExtraction(fileInput.files[0]);
-});
-dropzone.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  dropzone.classList.add('is-dragover');
-});
+fileInput.addEventListener('change', (e) => handleUploadedFile(e.target.files?.[0]));
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('is-dragover'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
 dropzone.addEventListener('drop', (e) => {
   e.preventDefault();
   dropzone.classList.remove('is-dragover');
-  if (e.dataTransfer?.files?.[0]) handleFileExtraction(e.dataTransfer.files[0]);
+  handleUploadedFile(e.dataTransfer?.files?.[0]);
 });
 
 document.getElementById('loadSampleNotesBtn').addEventListener('click', () => {
-  uploadTitleInput.value = 'Acid-Base Buffers & Gravimetric Analysis Notes';
-  uploadContentInput.value = [
-    'Buffer Solution: An aqueous mixture of a weak acid and its conjugate base (or weak base and conjugate acid) that resists changes in pH upon adding small amounts of strong acid or base.',
-    'Henderson-Hasselbalch Equation: pH = pKa + log10([A-]/[HA]), used to estimate the pH of a buffer solution when concentrations are known.',
-    'Buffer Capacity: Maximum resistance to pH change occurs when [A-] equals [HA], meaning pH equals pKa.',
-    'Equivalence Point: The theoretical point in a titration where the moles of titrant added are stoichiometrically equal to the moles of analyte.',
-    'Endpoint: The observable physical change (such as indicator color shift) that signals the completion of a titration.',
-    'Titration Error: The difference between the observed endpoint volume and the true equivalence point volume.',
-    'Gravimetric Factor: The ratio of the formula weight of the analyte to the formula weight of the weighed precipitate multiplied by stoichiometric ratio.',
-    'Peptization: The undesirable process in which a coagulated colloid returns to its dispersed state during washing with pure water.',
-    'Digestion: Heating a freshly formed precipitate in its mother liquor to promote larger, purer crystal growth via Ostwald ripening.',
-    'Beer-Lambert Law: A = ε b c, relating absorbance linearly to molar absorptivity, cuvette path length, and analyte concentration.',
+  document.getElementById('uploadTitleInput').value = 'Analytical Chem — Acid-Base Titrations & Buffers';
+  document.getElementById('uploadContentInput').value = [
+    'Buffer Solution: A mixture of a weak acid and its conjugate base that resists changes in pH when small amounts of acid or base are added.',
+    'Henderson-Hasselbalch Equation: pH = pKa + log10([A-]/[HA]), used to calculate the pH of acidic buffer solutions.',
+    'Equivalence Point: The theoretical stoichiometric point in a titration where moles of titrant equal moles of analyte.',
+    'Endpoint: The physical point where a chemical indicator changes color near the equivalence point.',
+    'Primary Standard: A highly pure, stable, non-hygroscopic compound like KHP used to determine the exact molarity of a titrant.',
+    'Dilution Formula: C1V1 = C2V2 relates initial stock molarity and volume to final diluted concentration.',
   ].join('\n');
-  uploadedFileName = '';
-  uploadFileStatus.textContent = 'Sample notes loaded! Click "Save & Generate Reviewer + Quiz" below.';
-  setMood('welcome', 'Sample Analytical Chem notes loaded—hit Generate to see your reviewer, flashcards & quiz!');
+  playFx('hmp');
 });
 
-function renderActiveReviewer(rev) {
+document.getElementById('generateReviewerBtn').addEventListener('click', async () => {
+  const title = document.getElementById('uploadTitleInput').value.trim();
+  const content = document.getElementById('uploadContentInput').value.trim();
+  if (content.length < 25) {
+    playFx('side_eye');
+    showToast('Upload a file or paste at least 25 characters of notes first.');
+    return;
+  }
+
+  let subjCode = 'BET-CUSTOM';
+  let subjTitle = 'Custom Subject';
+  let termVal = currentTerm;
+  if (uploadSubjectSelect.value === '__custom__') {
+    subjCode = document.getElementById('customSubjCode').value.trim().toUpperCase() || 'CUSTOM-T';
+    subjTitle = document.getElementById('customSubjTitle').value.trim() || 'Custom BET Subject';
+  } else {
+    try {
+      const parsed = JSON.parse(uploadSubjectSelect.value);
+      subjCode = parsed.code;
+      subjTitle = parsed.title;
+      termVal = parsed.term;
+    } catch {}
+  }
+
+  const finalTitle = title || `${subjCode} Study Reviewer`;
+  const packet = generateStudyPacket({ title: finalTitle, subjectCode: subjCode, content });
+
+  const revObj = {
+    id: `local_${Date.now()}`,
+    term: termVal,
+    subjectCode: subjCode,
+    subjectTitle: subjTitle,
+    title: finalTitle,
+    summary: packet.summary,
+    keyConcepts: packet.keyConcepts,
+    flashcards: packet.flashcards,
+    quizQuestions: packet.quizQuestions,
+    createdAt: Date.now(),
+  };
+
+  if (currentUser) {
+    try {
+      const resId = await createUserDoc('resources', {
+        ownerId: currentUser.uid,
+        term: termVal,
+        subjectCode: subjCode.slice(0, 40),
+        subjectTitle: subjTitle.slice(0, 140),
+        title: finalTitle.slice(0, 160),
+        sourceType: uploadedFileName ? 'file' : 'notes',
+        fileName: uploadedFileName || 'pasted-notes.txt',
+        content: content.slice(0, 38000),
+        createdAt: Date.now(),
+      });
+      await createUserDoc('reviewers', {
+        ownerId: currentUser.uid,
+        resourceId: resId,
+        term: termVal,
+        subjectCode: subjCode.slice(0, 40),
+        subjectTitle: subjTitle.slice(0, 140),
+        title: finalTitle.slice(0, 160),
+        summary: packet.summary,
+        keyConcepts: packet.keyConcepts,
+        flashcards: packet.flashcards,
+        quizQuestions: packet.quizQuestions,
+        createdAt: Date.now(),
+      });
+    } catch {
+      showToast('Generated locally (cloud sync unavailable).');
+    }
+  } else {
+    savedReviewers = [revObj, ...savedReviewers];
+    renderSavedLibrary();
+  }
+
+  recordActivityToday(progress);
+  playFx('celebrate');
+  openGeneratedReviewer(revObj);
+});
+
+function openGeneratedReviewer(rev) {
   activeGeneratedReviewer = rev;
   revFcIndex = 0;
   revFcFlipped = false;
-
   document.getElementById('revSubjTag').textContent = rev.subjectCode;
   document.getElementById('revTitle').textContent = rev.title;
   document.getElementById('revSummary').textContent = rev.summary;
@@ -498,44 +1324,43 @@ function renderActiveReviewer(rev) {
   const list = document.getElementById('revConceptsList');
   list.innerHTML = '';
   (rev.keyConcepts || []).forEach((c) => {
-    const row = document.createElement('div');
-    row.style.cssText = 'background:#FAF5FF;border:1.5px solid #E1CEFA;border-radius:14px;padding:0.6rem 0.8rem;font-size:0.82rem;';
-    const strong = document.createElement('strong');
-    strong.style.color = '#2A1740';
-    strong.textContent = c.term + ': ';
-    const txt = document.createElement('span');
-    txt.textContent = c.definition;
-    row.appendChild(strong);
-    row.appendChild(txt);
-    list.appendChild(row);
+    const d = document.createElement('div');
+    d.className = 'surface-card stack-8';
+    d.innerHTML = `<div class="card-title">${c.term}</div><div class="caption">${c.definition}</div>`;
+    list.appendChild(d);
   });
 
   renderRevFlashcard();
-  document.getElementById('activeReviewerBox').classList.remove('hidden');
+  navigateTo('reviewer', { hash: '#reviewer' });
 }
 
 function renderRevFlashcard() {
   const cards = activeGeneratedReviewer?.flashcards || [];
   if (!cards.length) return;
-  const card = cards[revFcIndex % cards.length];
-  document.getElementById('revFcCounter').textContent = `${revFcIndex + 1} / ${cards.length}`;
-  document.getElementById('revFcSide').textContent = revFcFlipped ? '✦ Answer (tap to flip back)' : 'Question (tap to reveal)';
-  document.getElementById('revFcSide').style.color = revFcFlipped ? '#117A55' : '#D6337D';
-  document.getElementById('revFcText').textContent = revFcFlipped ? card.a : card.q;
+  const c = cards[revFcIndex % cards.length];
+  document.getElementById('revFcCounter').textContent = `${(revFcIndex % cards.length) + 1} / ${cards.length}`;
+  document.getElementById('revFcSide').textContent = revFcFlipped ? 'ANSWER' : 'QUESTION';
+  document.getElementById('revFcText').textContent = revFcFlipped ? c.a : c.q;
 }
 
-document.getElementById('revFlashcardBtn').addEventListener('click', (e) => {
+document.getElementById('revFlashcardBtn').addEventListener('click', () => {
   revFcFlipped = !revFcFlipped;
   renderRevFlashcard();
-  playBibbleSound(revFcFlipped ? 'celebrate' : 'tap');
-  if (revFcFlipped) {
-    spawnSparkles(e.clientX, e.clientY);
-    const cards = activeGeneratedReviewer?.flashcards || [];
-    const card = cards[revFcIndex % Math.max(1, cards.length)];
-    if (card) {
-      setMood('celebrate', `Hmp-hmp! Answer: ${card.a}`);
-    }
-  }
+  playFx(revFcFlipped ? 'celebrate' : 'tap');
+});
+document.getElementById('revFcPrev').addEventListener('click', () => {
+  const len = activeGeneratedReviewer?.flashcards?.length || 1;
+  revFcIndex = (revFcIndex - 1 + len) % len;
+  revFcFlipped = false;
+  renderRevFlashcard();
+  playFx('tap');
+});
+document.getElementById('revFcNext').addEventListener('click', () => {
+  const len = activeGeneratedReviewer?.flashcards?.length || 1;
+  revFcIndex = (revFcIndex + 1) % len;
+  revFcFlipped = false;
+  renderRevFlashcard();
+  playFx('tap');
 });
 document.getElementById('revDownloadBtn').addEventListener('click', () => {
   if (!activeGeneratedReviewer) return;
@@ -543,327 +1368,972 @@ document.getElementById('revDownloadBtn').addEventListener('click', () => {
   const md = [
     `# ${r.title} (${r.subjectCode})`,
     '',
-    '## Study Summary',
+    '## Summary',
     r.summary,
     '',
-    '## Key Concepts & Formulas',
+    '## Key Concepts',
     ...(r.keyConcepts || []).map((c) => `- **${c.term}:** ${c.definition}`),
     '',
     '## Flashcards',
     ...(r.flashcards || []).map((f, i) => `${i + 1}. **Q:** ${f.q}\n   **A:** ${f.a}`),
-    '',
   ].join('\n');
-  const safeName = `${r.subjectCode}_${r.title}`.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 60) + '_Reviewer.md';
-  downloadTextFile(safeName, md);
-  setMood('celebrate', `Downloaded ${safeName} so you can review or print offline!`);
+  downloadTextFile(`${r.subjectCode}_${r.title.replace(/[^a-z0-9]+/gi, '_')}.md`, md);
+  playFx('celebrate');
+  showToast('Downloaded Markdown reviewer!');
 });
-document.getElementById('revFcPrev').addEventListener('click', () => {
-  const len = activeGeneratedReviewer?.flashcards?.length || 1;
-  revFcIndex = (revFcIndex - 1 + len) % len;
-  revFcFlipped = false;
-  renderRevFlashcard();
-  playBibbleSound('tap');
-});
-document.getElementById('revFcNext').addEventListener('click', () => {
-  const len = activeGeneratedReviewer?.flashcards?.length || 1;
-  revFcIndex = (revFcIndex + 1) % len;
-  revFcFlipped = false;
-  renderRevFlashcard();
-  playBibbleSound('tap');
-});
-document.getElementById('closeReviewerBtn').addEventListener('click', () => {
-  document.getElementById('activeReviewerBox').classList.add('hidden');
-});
-
 document.getElementById('launchCustomQuizBtn').addEventListener('click', () => {
-  if (!activeGeneratedReviewer?.quizQuestions?.length) return;
-  startCustomQuiz(activeGeneratedReviewer);
-});
-
-function startCustomQuiz(reviewer) {
-  quizPool = reviewer.quizQuestions.map((q) => ({
-    ...q,
-    subj: reviewer.subjectCode,
-    term: reviewer.term,
-  }));
-  quizIdx = 0;
-  quizCorrect = 0;
-  quizTotal = 0;
-  currentQuizLabel = reviewer.title;
-  currentQuizSubjectCode = reviewer.subjectCode;
-  document.getElementById('quizScoreText').textContent = 'Score: 0 / 0';
-  const sel = document.getElementById('quizFilter');
-  const val = `rev:${reviewer.id}`;
-  if ([...sel.options].some((o) => o.value === val)) {
-    sel.value = val;
-  }
-  switchTab('quizzes');
-  loadNextQuiz(false);
-  setMood('celebrate', `Custom quiz ready from "${reviewer.title}" (${quizPool.length} questions)! Let's go!`);
-}
-
-document.getElementById('generateReviewerBtn').addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
-  let term = currentTerm;
-  let subjectCode = 'CUSTOM-T';
-  let subjectTitle = 'Custom Subject';
-
-  if (uploadSubjectSelect.value === '__custom__') {
-    term = 'custom';
-    subjectCode = document.getElementById('customSubjCode').value.trim().slice(0, 40);
-    subjectTitle = document.getElementById('customSubjTitle').value.trim().slice(0, 140);
-    if (!subjectCode || !subjectTitle) {
-      setMood('side_eye', 'Please fill in both your Custom Subject Code and Title first!', e);
-      return;
-    }
-  } else {
-    const parsed = JSON.parse(uploadSubjectSelect.value);
-    term = parsed.term;
-    subjectCode = parsed.code;
-    subjectTitle = parsed.title;
-  }
-
-  const title = uploadTitleInput.value.trim().slice(0, 160);
-  const content = uploadContentInput.value.trim().slice(0, 38000);
-
-  if (!title) {
-    setMood('side_eye', 'Give your resource a quick title so you can find it later!', e);
-    return;
-  }
-  if (content.length < 30) {
-    setMood('panic', 'I need at least a couple sentences of notes (30+ characters) to build a real reviewer & quiz!', e);
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = 'Signing in & generating...';
-
-  try {
-    // Deferred Google Sign-In on save (never falls back to localStorage / guest IDs)
-    const user = await ensureSignedIn();
-    if (!user) {
-      showAuthBanner('Sign in with Google to save your uploaded resource and generated reviewer.', true);
-      btn.disabled = false;
-      btn.textContent = '✦ Save & Generate Reviewer + Quiz';
-      return;
-    }
-
-    const packet = generateStudyPacket({ title, subjectCode, content });
-    const now = Date.now();
-
-    const resourceId = await createUserDoc('resources', {
-      ownerId: user.uid,
-      term,
-      subjectCode,
-      subjectTitle,
-      title,
-      fileName: uploadedFileName.slice(0, 160),
-      content,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    const reviewerDoc = {
-      ownerId: user.uid,
-      resourceId,
-      term,
-      subjectCode,
-      title,
-      summary: packet.summary,
-      keyConcepts: packet.keyConcepts,
-      flashcards: packet.flashcards,
-      quizQuestions: packet.quizQuestions,
-      createdAt: now,
-    };
-
-    const reviewerId = await createUserDoc('reviewers', reviewerDoc);
-    renderActiveReviewer({ id: reviewerId, ...reviewerDoc });
-    setMood(
-      'celebrate',
-      `Yip-a-loo!! Built ${packet.flashcards.length} flashcards & ${packet.quizQuestions.length} quiz questions from "${title}"!`,
-      e
-    );
-  } catch (err) {
-    if (err?.authCode) {
-      showAuthBanner(`Sign-in popup could not complete (${err.authCode}).`, true);
-    } else {
-      showAuthBanner('Could not save your reviewer right now. Please try again.');
-    }
-    setMood('panic', 'Oops! Could not save—check your sign-in status and try again.');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '✦ Save & Generate Reviewer + Quiz';
-  }
+  if (activeGeneratedReviewer) startCustomQuiz(activeGeneratedReviewer);
 });
 
 function renderSavedLibrary() {
   const wrap = document.getElementById('savedLibraryList');
-  const countEl = document.getElementById('libraryCount');
-
-  if (!currentUser) {
-    countEl.textContent = 'Sign in to view';
-    wrap.innerHTML =
-      '<div class="soft-card" style="font-size:0.83rem;font-weight:700;color:#6B5785;text-align:center;">Sign in with Google or save your first uploaded handout above to build your personal BET reviewer library!</div>';
+  const cnt = document.getElementById('libraryCount');
+  if (!savedReviewers.length) {
+    cnt.textContent = currentUser ? '0 saved' : 'Sign in to sync';
+    wrap.innerHTML = `
+      <div class="surface-card center-card">
+        <img src="${SPRITES.welcome}" alt="Bibble waiting for notes" class="mascot-md" />
+        <div class="card-title">No saved reviewers yet</div>
+        <div class="caption">Drop a PDF, DOCX or paste lecture notes above to generate your first deck.</div>
+      </div>
+    `;
     return;
   }
-
-  countEl.textContent = `${savedReviewers.length} reviewer${savedReviewers.length === 1 ? '' : 's'} · ${savedResources.length} resource${savedResources.length === 1 ? '' : 's'}`;
-
-  if (savedReviewers.length === 0) {
-    wrap.innerHTML =
-      '<div class="soft-card" style="font-size:0.83rem;font-weight:700;color:#6B5785;text-align:center;">No saved reviewers yet! Upload a PDF/DOCX or click "Try sample Analytical Chem notes" above.</div>';
-    return;
-  }
-
+  cnt.textContent = `${savedReviewers.length} saved`;
   wrap.innerHTML = '';
   savedReviewers.forEach((rev) => {
     const card = document.createElement('div');
-    card.className = 'soft-card';
-    card.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.6rem;';
-
-    const left = document.createElement('div');
-    left.style.minWidth = '180px';
-    left.style.flex = '1';
-    const badge = document.createElement('span');
-    badge.className = 'tag-badge';
-    badge.textContent = rev.subjectCode;
-    const h = document.createElement('div');
-    h.className = 'font-display';
-    h.style.cssText = 'font-weight:700;font-size:0.93rem;color:#2A1740;margin-top:0.25rem;';
-    h.textContent = rev.title;
-    const meta = document.createElement('div');
-    meta.style.cssText = 'font-size:0.75rem;font-weight:700;color:#6B5785;';
-    meta.textContent = `${rev.flashcards?.length || 0} flashcards · ${rev.quizQuestions?.length || 0} quiz Qs`;
-    left.append(badge, h, meta);
-
-    const actions = document.createElement('div');
-    actions.style.cssText = 'display:flex;gap:0.35rem;flex-wrap:wrap;';
+    card.className = 'surface-card row-between';
+    card.innerHTML = `
+      <div class="min-w-0 flex-1">
+        <div class="overline">${rev.subjectCode}</div>
+        <div class="card-title">${rev.title}</div>
+        <div class="caption">${rev.flashcards?.length || 0} flashcards · ${rev.quizQuestions?.length || 0} quiz Qs</div>
+      </div>
+    `;
+    const acts = document.createElement('div');
+    acts.className = 'row-gap-6';
 
     const openBtn = document.createElement('button');
-    openBtn.className = 'btn-chip';
-    openBtn.style.cssText = 'padding:0.35rem 0.7rem;font-size:0.76rem;';
     openBtn.type = 'button';
-    openBtn.textContent = 'Study';
-    openBtn.addEventListener('click', () => {
-      renderActiveReviewer(rev);
-      setMood('thinking', `Opened "${rev.title}"! Flip the flashcards or launch the quiz.`);
-    });
-
-    const quizBtn = document.createElement('button');
-    quizBtn.className = 'btn-berry';
-    quizBtn.style.cssText = 'padding:0.35rem 0.75rem;font-size:0.76rem;';
-    quizBtn.type = 'button';
-    quizBtn.textContent = 'Quiz';
-    quizBtn.addEventListener('click', () => startCustomQuiz(rev));
+    openBtn.className = 'btn-secondary btn-sm';
+    openBtn.textContent = 'Open';
+    openBtn.addEventListener('click', () => openGeneratedReviewer(rev));
 
     const delBtn = document.createElement('button');
-    delBtn.className = 'btn-chip';
-    delBtn.style.cssText = 'padding:0.35rem 0.6rem;font-size:0.76rem;color:#A11E5A;';
     delBtn.type = 'button';
-    delBtn.title = 'Delete reviewer';
-    delBtn.textContent = '🗑';
+    delBtn.className = 'icon-sq-btn';
+    delBtn.setAttribute('aria-label', 'Delete reviewer');
+    delBtn.innerHTML = iconSvg('trash', 18);
     delBtn.addEventListener('click', async () => {
-      await removeUserDoc('reviewers', rev.id);
-      if (rev.resourceId) {
-        await removeUserDoc('resources', rev.resourceId).catch(() => {});
+      if (currentUser && !String(rev.id).startsWith('local_')) {
+        await removeUserDoc('reviewers', rev.id).catch(() => {});
+        if (rev.resourceId) await removeUserDoc('resources', rev.resourceId).catch(() => {});
+      } else {
+        savedReviewers = savedReviewers.filter((x) => x.id !== rev.id);
+        renderSavedLibrary();
       }
-      if (activeGeneratedReviewer?.id === rev.id) {
-        document.getElementById('activeReviewerBox').classList.add('hidden');
-      }
-      setMood('welcome', `Removed "${rev.title}" from your library.`);
+      playFx('tap');
+      showToast('Removed reviewer');
     });
 
-    actions.append(openBtn, quizBtn, delBtn);
-    card.append(left, actions);
+    acts.append(openBtn, delBtn);
+    card.appendChild(acts);
     wrap.appendChild(card);
   });
 }
 
 // =========================================================================
-// 6. TALK TO BIBBLE (SMART TUTOR + SEARCHES UPLOADED REVIEWERS!)
+// 8. INTERACTIVE RESOURCES (ALL 89 LINKS + IN-APP SIMULATION VIEWER)
 // =========================================================================
-const chatLog = document.getElementById('chatLog');
+function buildResourceCard(r, returnTo = 'resources') {
+  const isSaved = progress.savedResources.includes(r.url);
+  const isDone = progress.doneResources.includes(r.url);
+  const isSim = isEmbeddableSim(r);
+  const card = document.createElement('div');
+  card.className = `surface-card resource-card ${isDone ? 'is-done' : ''}`;
+  card.innerHTML = `
+    <div class="row-gap-12">
+      <span class="icon-tile ${isSim ? 'tint-mint' : 'tint-lilac'}">${iconSvg(resourceTypeIcon(r.type), 20)}</span>
+      <div class="min-w-0 flex-1">
+        <div class="overline">${r.subj} · ${r.type}${r.mins ? ` · ~${r.mins} min` : ''}</div>
+        <div class="card-title">${r.title}</div>
+        <div class="caption">${getDomainName(r.url)}</div>
+      </div>
+    </div>
+    <p class="caption">${r.desc}</p>
+  `;
 
-function appendChat(sender, text, moodKey = null) {
-  const div = document.createElement('div');
-  if (sender === 'user') {
-    div.style.cssText =
-      'margin-left:auto;max-width:85%;background:#D6337D;color:#FFFFFF;border-radius:18px 18px 4px 18px;padding:0.65rem 0.95rem;font-size:0.88rem;font-weight:700;';
-    div.textContent = text;
+  const acts = document.createElement('div');
+  acts.className = 'resource-actions';
+
+  if (isSim) {
+    const tryBtn = document.createElement('button');
+    tryBtn.type = 'button';
+    tryBtn.className = 'btn-secondary btn-sm';
+    tryBtn.innerHTML = `${iconSvg('play', 15)}<span>Try it</span>`;
+    tryBtn.addEventListener('click', () => openSimulation(r, returnTo));
+    acts.appendChild(tryBtn);
   } else {
-    div.className = 'lilac-box';
-    const p = document.createElement('p');
-    p.style.margin = '0';
-    p.textContent = text;
-    div.appendChild(p);
+    const openLink = document.createElement('a');
+    openLink.className = 'btn-secondary btn-sm';
+    openLink.href = r.url;
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.innerHTML = `${iconSvg('externalLink', 15)}<span>Open</span>`;
+    acts.appendChild(openLink);
+  }
+
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'outline-chip-btn btn-sm';
+  saveBtn.innerHTML = `${iconSvg('bookmark', 15)}<span>${isSaved ? 'Saved' : 'Save'}</span>`;
+  saveBtn.addEventListener('click', () => {
+    const idx = progress.savedResources.indexOf(r.url);
+    if (idx >= 0) progress.savedResources.splice(idx, 1);
+    else {
+      progress.savedResources.push(r.url);
+      recordActivityToday(progress);
+    }
+    saveProgress(progress);
+    playFx('tap');
+    if (currentScreen === 'resources') renderResourcesList();
+    else if (activeSubject) renderSubjectLinks(activeSubject);
+  });
+
+  const doneBtn = document.createElement('button');
+  doneBtn.type = 'button';
+  doneBtn.className = 'outline-chip-btn btn-sm';
+  doneBtn.innerHTML = `${iconSvg('check', 15)}<span>${isDone ? 'Done' : 'Mark done'}</span>`;
+  doneBtn.addEventListener('click', () => {
+    const idx = progress.doneResources.indexOf(r.url);
+    if (idx >= 0) progress.doneResources.splice(idx, 1);
+    else {
+      progress.doneResources.push(r.url);
+      recordActivityToday(progress);
+      playFx('celebrate');
+    }
+    saveProgress(progress);
+    if (currentScreen === 'resources') renderResourcesList();
+    else if (activeSubject) renderSubjectLinks(activeSubject);
+  });
+
+  const reportBtn = document.createElement('button');
+  reportBtn.type = 'button';
+  reportBtn.className = 'icon-ghost-btn';
+  reportBtn.title = 'Report broken link';
+  reportBtn.setAttribute('aria-label', 'Report broken link');
+  reportBtn.innerHTML = iconSvg('flag', 16);
+  reportBtn.addEventListener('click', () => {
+    if (!progress.reportedLinks.some((x) => x.url === r.url)) {
+      progress.reportedLinks.push({ url: r.url, title: r.title, at: Date.now() });
+      saveProgress(progress);
+    }
+    playFx('side_eye');
+    showToast('Saved broken link report for review.');
+  });
+
+  acts.append(saveBtn, doneBtn, reportBtn);
+  card.appendChild(acts);
+  return card;
+}
+
+function openSimulation(res, returnScreen = 'resources') {
+  simReturnScreen = returnScreen;
+  document.getElementById('simTitle').textContent = res.title;
+  document.getElementById('simOpenExternal').href = res.url;
+  document.getElementById('simIframe').src = res.url;
+  playFx('hmp');
+  navigateTo('sim', { hash: '#sim' });
+}
+document.getElementById('simBackBtn').addEventListener('click', () => {
+  document.getElementById('simIframe').src = 'about:blank';
+  navigateTo(simReturnScreen || 'resources');
+});
+
+function renderResourcesScreen() {
+  const termSubjs = CURRICULUM[currentTerm].subjects;
+  const subjWrap = document.getElementById('resSubjChips');
+  subjWrap.innerHTML = '';
+
+  const subjChips = [
+    { key: 'all', label: `All ${CURRICULUM[currentTerm].name}` },
+    { key: 'saved', label: `Saved (${progress.savedResources.length})` },
+    ...termSubjs.map((s) => ({ key: s.code, label: s.short, labCode: s.labCode })),
+    { key: 'all-terms', label: 'All 3 Terms (89)' },
+  ];
+
+  subjChips.forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `filter-chip ${resSubjFilter === c.key ? 'is-active' : ''}`;
+    b.textContent = c.label;
+    b.addEventListener('click', () => {
+      resSubjFilter = c.key;
+      playFx('tap');
+      renderResourcesScreen();
+    });
+    subjWrap.appendChild(b);
+  });
+
+  const types = ['all', 'Textbook', 'Video', 'Simulation', 'Practice set', 'Cheat sheet', 'Lab guide', 'Official guide', 'Notes'];
+  const typeWrap = document.getElementById('resTypeChips');
+  typeWrap.innerHTML = '';
+  types.forEach((t) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `filter-chip ${resTypeFilter === t ? 'is-active' : ''}`;
+    b.textContent = t === 'all' ? 'All types' : t;
+    b.addEventListener('click', () => {
+      resTypeFilter = t;
+      playFx('tap');
+      renderResourcesScreen();
+    });
+    typeWrap.appendChild(b);
+  });
+
+  renderResourcesList();
+}
+
+function renderResourcesList() {
+  const q = resSearchQuery.trim().toLowerCase();
+  const termSubjs = CURRICULUM[currentTerm].subjects;
+  const selectedSubjObj = termSubjs.find((s) => s.code === resSubjFilter);
+
+  const filtered = ALL_RESOURCES.filter((r) => {
+    if (resSubjFilter === 'saved' && !progress.savedResources.includes(r.url)) return false;
+    else if (resSubjFilter === 'all' && r.term !== currentTerm) return false;
+    else if (selectedSubjObj) {
+      if (r.subj !== selectedSubjObj.code && r.subj !== selectedSubjObj.labCode) return false;
+    }
+    if (resTypeFilter !== 'all' && r.type !== resTypeFilter) return false;
+    if (q && !`${r.title} ${r.desc} ${r.subj} ${r.type}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById('resCountChip').textContent = `${filtered.length} resources`;
+  const wrap = document.getElementById('resourceList');
+  wrap.innerHTML = '';
+
+  if (!filtered.length) {
+    wrap.innerHTML = `<div class="surface-card center-card"><img src="${SPRITES.thinking}" alt="Bibble" class="mascot-md" /><div class="card-title">No matching resources</div><div class="caption">Try clearing your search or switching filters.</div></div>`;
+    return;
+  }
+
+  // Group Lab resources cleanly when viewing a specific subject with a lab code
+  if (selectedSubjObj?.labCode) {
+    const lec = filtered.filter((r) => r.subj === selectedSubjObj.code);
+    const lab = filtered.filter((r) => r.subj === selectedSubjObj.labCode);
+    if (lec.length) {
+      const h = document.createElement('div');
+      h.className = 'overline';
+      h.textContent = `Lecture · ${selectedSubjObj.code}`;
+      wrap.appendChild(h);
+      lec.forEach((r) => wrap.appendChild(buildResourceCard(r, 'resources')));
+    }
+    if (lab.length) {
+      const h = document.createElement('div');
+      h.className = 'overline';
+      h.textContent = `Lab · ${selectedSubjObj.labCode}`;
+      wrap.appendChild(h);
+      lab.forEach((r) => wrap.appendChild(buildResourceCard(r, 'resources')));
+    }
+    return;
+  }
+
+  filtered.forEach((r) => wrap.appendChild(buildResourceCard(r, 'resources')));
+}
+
+document.getElementById('resourceSearch').addEventListener('input', (e) => {
+  resSearchQuery = e.target.value;
+  renderResourcesList();
+});
+
+// =========================================================================
+// 9. PRACTICE (QUIZZES — DECK CHIPS, CHECK -> NEXT, AUTO-SAVE)
+// =========================================================================
+function startCustomQuiz(rev) {
+  if (!rev?.quizQuestions?.length) return;
+  quizPool = rev.quizQuestions.map((q) => ({ ...q, subj: rev.subjectCode }));
+  activeDeckKey = `custom:${rev.title}`;
+  quizIdx = 0;
+  quizSelected = null;
+  quizChecked = false;
+  quizSessionCorrect = 0;
+  quizSessionTotal = 0;
+  navigateTo('practice');
+}
+
+function buildQuizDeckPool() {
+  if (activeDeckKey.startsWith('custom:')) return;
+  if (activeDeckKey === 'missed') {
+    quizPool = [...missedQuizItems];
+  } else if (activeDeckKey.startsWith('rev:')) {
+    const rev = savedReviewers.find((r) => r.id === activeDeckKey.slice(4));
+    quizPool = rev?.quizQuestions?.map((q) => ({ ...q, subj: rev.subjectCode })) || [];
+  } else if (activeDeckKey === 'all') {
+    quizPool = BUILTIN_QUIZZES.filter((q) => q.term === currentTerm);
+  } else {
+    quizPool = BUILTIN_QUIZZES.filter((q) => q.subj === activeDeckKey);
+  }
+  quizIdx = 0;
+  quizSelected = null;
+  quizChecked = false;
+  quizSessionCorrect = 0;
+  quizSessionTotal = 0;
+}
+
+function renderPracticeDeckChips() {
+  const wrap = document.getElementById('quizDeckChips');
+  wrap.innerHTML = '';
+  const termSubjs = [...new Set(BUILTIN_QUIZZES.filter((q) => q.term === currentTerm).map((q) => q.subj))];
+  const chips = [
+    { key: 'all', label: `All ${CURRICULUM[currentTerm].name}` },
+    ...termSubjs.map((s) => ({ key: s, label: s })),
+    ...savedReviewers
+      .filter((r) => r.quizQuestions?.length)
+      .map((r) => ({ key: `rev:${r.id}`, label: `Upload: ${r.title.slice(0, 22)}` })),
+  ];
+  if (missedQuizItems.length > 0) {
+    chips.push({ key: 'missed', label: `Missed (${missedQuizItems.length})` });
+  }
+
+  chips.forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `filter-chip ${activeDeckKey === c.key ? 'is-active' : ''}`;
+    b.textContent = c.label;
+    b.addEventListener('click', () => {
+      activeDeckKey = c.key;
+      buildQuizDeckPool();
+      playFx('tap');
+      renderPracticeScreen();
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function renderPracticeScreen() {
+  renderPracticeDeckChips();
+  if (!quizPool.length) buildQuizDeckPool();
+  renderCurrentQuestion();
+}
+
+function renderCurrentQuestion() {
+  const item = quizPool[quizIdx % Math.max(1, quizPool.length)];
+  const primaryBtn = document.getElementById('quizPrimaryBtn');
+  if (!item) {
+    document.getElementById('quizQuestion').textContent = 'No questions in this deck yet!';
+    document.getElementById('quizOptions').innerHTML = '';
+    primaryBtn.textContent = 'Back to all questions';
+    return;
+  }
+
+  const total = quizPool.length;
+  const cur = (quizIdx % total) + 1;
+  document.getElementById('quizCounter').textContent = `QUESTION ${cur} OF ${total}`;
+  document.getElementById('quizSubjLabel').textContent = item.subj;
+
+  const bar = document.getElementById('quizProgressBar');
+  const bars = Math.min(total, 12);
+  const doneBars = Math.round(((cur - (quizChecked ? 0 : 1)) / total) * bars);
+  bar.innerHTML = Array.from({ length: bars }, (_, idx) =>
+    `<span class="seg-bar-item ${idx < doneBars ? 'is-done' : idx === doneBars ? 'is-current' : ''}"></span>`
+  ).join('');
+
+  document.getElementById('quizQuestion').textContent = item.q;
+  const optsWrap = document.getElementById('quizOptions');
+  optsWrap.innerHTML = '';
+
+  item.opts.forEach((optText, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.style.cssText =
-      'margin-top:0.4rem;background:none;border:0;padding:0;color:#6B5785;font-weight:800;font-size:0.76rem;text-decoration:underline;cursor:pointer;';
-    btn.textContent = '🫧 Hmp-hmp!';
-    btn.addEventListener('click', (e) => {
-      setMood(moodKey || 'welcome', text, e);
+    let cls = 'answer-row';
+    let statusIco = '';
+    if (quizChecked) {
+      if (i === item.ans) { cls += ' is-pass'; statusIco = iconSvg('checkCircle', 20); }
+      else if (i === quizSelected) { cls += ' is-error'; statusIco = iconSvg('xCircle', 20); }
+    } else if (i === quizSelected) {
+      cls += ' is-selected';
+    }
+    btn.className = cls;
+    btn.innerHTML = `
+      <span class="answer-badge">${String.fromCharCode(65 + i)}</span>
+      <span class="flex-1">${optText}</span>
+      ${statusIco ? `<span class="answer-status-ico">${statusIco}</span>` : ''}
+    `;
+    btn.addEventListener('click', () => {
+      if (quizChecked) return;
+      quizSelected = i;
+      playFx('tap');
+      renderCurrentQuestion();
     });
-    div.appendChild(btn);
+    optsWrap.appendChild(btn);
+  });
+
+  const fbCard = document.getElementById('quizFeedbackCard');
+  if (quizChecked) {
+    const isRight = quizSelected === item.ans;
+    fbCard.classList.remove('hidden');
+    fbCard.classList.toggle('is-error', !isRight);
+    document.getElementById('quizFbIcon').innerHTML = iconSvg(isRight ? 'checkCircle' : 'xCircle', 20);
+    document.getElementById('quizFbTitle').textContent = isRight ? 'Bibble says: You got it!' : 'Bibble says: Almost!';
+    document.getElementById('quizFbText').textContent = item.exp;
+    primaryBtn.textContent = cur >= total ? 'Start another round' : 'Next question';
+    primaryBtn.disabled = false;
+  } else {
+    fbCard.classList.add('hidden');
+    primaryBtn.textContent = 'Check';
+    primaryBtn.disabled = quizSelected === null;
   }
-  chatLog.appendChild(div);
+}
+
+async function autoSaveQuizScore(subjCode) {
+  if (quizSessionTotal <= 0) return;
+  const attempt = {
+    subjectCode: String(subjCode || currentTerm.toUpperCase()).slice(0, 40),
+    sourceTitle: activeDeckKey === 'all' ? CURRICULUM[currentTerm].name : activeDeckKey.replace(/^(custom:|rev:)/, ''),
+    score: quizSessionCorrect,
+    total: quizSessionTotal,
+    createdAt: Date.now(),
+  };
+  progress.localAttempts = [attempt, ...(progress.localAttempts || [])].slice(0, 40);
+  saveProgress(progress);
+
+  if (currentUser) {
+    createUserDoc('quizAttempts', { ownerId: currentUser.uid, ...attempt }).catch(() => {});
+  }
+}
+
+document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
+  if (!quizPool.length) {
+    activeDeckKey = 'all';
+    buildQuizDeckPool();
+    renderPracticeScreen();
+    return;
+  }
+  const item = quizPool[quizIdx % quizPool.length];
+  if (!quizChecked) {
+    if (quizSelected === null) return;
+    quizChecked = true;
+    quizSessionTotal++;
+    const isRight = quizSelected === item.ans;
+    if (isRight) {
+      quizSessionCorrect++;
+      missedQuizItems = missedQuizItems.filter((m) => m.q !== item.q);
+      playFx('celebrate');
+    } else {
+      if (!missedQuizItems.some((m) => m.q === item.q)) missedQuizItems.push(item);
+      playFx('side_eye');
+    }
+    recordActivityToday(progress);
+    // Auto-save every 3 questions or at deck end
+    if (quizSessionTotal % 3 === 0 || (quizIdx + 1) >= quizPool.length) {
+      autoSaveQuizScore(item.subj);
+    }
+    renderPracticeDeckChips();
+    renderCurrentQuestion();
+  } else {
+    quizIdx = (quizIdx + 1) % quizPool.length;
+    quizSelected = null;
+    quizChecked = false;
+    playFx('hmp');
+    renderCurrentQuestion();
+  }
+});
+
+// =========================================================================
+// 10. TOOLS (11 CALCULATORS + FORMULA BANK + CALCULATOR SUB-SCREEN)
+// =========================================================================
+function setToolsSegment(seg) {
+  document.querySelectorAll('#screen-tools .seg-btn').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.toolseg === seg);
+  });
+  document.getElementById('tools-seg-calcs').classList.toggle('hidden', seg !== 'calcs');
+  document.getElementById('tools-seg-formulas').classList.toggle('hidden', seg !== 'formulas');
+  if (seg === 'formulas') renderFormulaBank();
+}
+
+document.querySelectorAll('#screen-tools .seg-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    playFx('tap');
+    setToolsSegment(b.dataset.toolseg);
+  });
+});
+
+document.getElementById('toolsSearch').addEventListener('input', (e) => {
+  toolsSearchQuery = e.target.value;
+  renderToolsScreen();
+  renderFormulaBank();
+});
+
+function renderToolsScreen() {
+  const q = toolsSearchQuery.trim().toLowerCase();
+  const matching = CALCULATOR_CATALOG.filter(
+    (c) => !q || `${c.name} ${c.shortDesc} ${c.subj} ${c.formula}`.toLowerCase().includes(q)
+  );
+
+  const essWrap = document.getElementById('essentialsCalcList');
+  const moreWrap = document.getElementById('moreCalcGrid');
+  essWrap.innerHTML = '';
+  moreWrap.innerHTML = '';
+
+  const essentials = matching.filter((c) => c.essential);
+  const more = matching.filter((c) => !c.essential);
+
+  essentials.forEach((c) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'list-row-card';
+    row.innerHTML = `
+      <div class="row-gap-12 min-w-0 flex-1">
+        <span class="icon-tile ${c.tint}">${iconSvg(c.icon, 20)}</span>
+        <div class="min-w-0">
+          <div class="card-title">${c.name}</div>
+          <div class="caption">${c.shortDesc}</div>
+        </div>
+      </div>
+      <span class="chev-muted">${iconSvg('chevronRight', 20)}</span>
+    `;
+    row.addEventListener('click', () => {
+      playFx('tap');
+      openCalculator(c.id);
+    });
+    essWrap.appendChild(row);
+  });
+
+  more.forEach((c) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'module-tile';
+    tile.innerHTML = `
+      <span class="icon-tile ${c.tint}">${iconSvg(c.icon, 20)}</span>
+      <span class="card-title">${c.name}</span>
+      <span class="caption">${c.subj}</span>
+    `;
+    tile.addEventListener('click', () => {
+      playFx('tap');
+      openCalculator(c.id);
+    });
+    moreWrap.appendChild(tile);
+  });
+
+  renderFormulaBank();
+}
+
+function renderFormulaBank() {
+  const chipWrap = document.getElementById('formulaTermChips');
+  chipWrap.innerHTML = '';
+  const activeTermTarget = formulaTermFilter === 'current' ? currentTerm : formulaTermFilter;
+  const termFilters = [
+    { key: 'all', label: 'All Terms' },
+    { key: 'first', label: 'First Term' },
+    { key: 'second', label: 'Second Term' },
+    { key: 'third', label: 'Third Term' },
+  ];
+  termFilters.forEach((tf) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `filter-chip ${activeTermTarget === tf.key ? 'is-active' : ''}`;
+    b.textContent = tf.label;
+    b.addEventListener('click', () => {
+      formulaTermFilter = tf.key;
+      playFx('tap');
+      renderFormulaBank();
+    });
+    chipWrap.appendChild(b);
+  });
+
+  const q = toolsSearchQuery.trim().toLowerCase();
+  const list = document.getElementById('formulaList');
+  list.innerHTML = '';
+
+  const items = FORMULAS.filter((f) => {
+    if (activeTermTarget !== 'all' && f.term !== activeTermTarget) return false;
+    if (q && !`${f.subj} ${f.name} ${f.expr} ${f.tip}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (!items.length) {
+    list.innerHTML = '<div class="caption">No matching formulas found.</div>';
+    return;
+  }
+
+  items.forEach((f) => {
+    const card = document.createElement('div');
+    card.className = 'surface-card formula-card';
+    card.innerHTML = `
+      <div class="row-between">
+        <div class="min-w-0 flex-1">
+          <span class="chip-soft">${f.subj}</span>
+          <div class="card-title" style="margin-top:6px;">${f.name}</div>
+        </div>
+        <button class="icon-sq-btn copy-formula-btn" type="button" aria-label="Copy formula">${iconSvg('copy', 18)}</button>
+      </div>
+      <div class="formula-expr font-mono">${f.expr}</div>
+      <div class="caption">${f.tip}</div>
+    `;
+    card.querySelector('.copy-formula-btn').addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(`${f.name}: ${f.expr}`).catch(() => {});
+      playFx('tap');
+      showToast('Formula copied!');
+    });
+    list.appendChild(card);
+  });
+}
+
+function openCalculator(calcId, pushHash = true) {
+  const calc = CALCULATOR_CATALOG.find((c) => c.id === calcId) || CALCULATOR_CATALOG[0];
+  activeCalcId = calc.id;
+  activeCalcMode = calc.modes ? calc.modes[0].id : null;
+
+  document.getElementById('calcFormulaChip').textContent = calc.formula;
+  document.getElementById('calcSubjOverline').textContent = calc.subj;
+  document.getElementById('calcScreenTitle').textContent = calc.name;
+  document.getElementById('calcTipText').textContent = calc.tip;
+
+  renderCalculatorForm(calc);
+  runActiveCalculator(calc, true);
+  navigateTo('calc-detail', { hash: `#calc/${calc.id}`, pushHash });
+}
+
+function renderCalculatorForm(calc) {
+  const wrap = document.getElementById('calcFormContainer');
+  wrap.innerHTML = '';
+
+  if (calc.modes) {
+    const seg = document.createElement('div');
+    seg.className = 'seg-control';
+    calc.modes.forEach((m) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `seg-btn ${activeCalcMode === m.id ? 'is-active' : ''}`;
+      b.textContent = m.label;
+      b.addEventListener('click', () => {
+        activeCalcMode = m.id;
+        playFx('tap');
+        renderCalculatorForm(calc);
+        runActiveCalculator(calc, true);
+      });
+      seg.appendChild(b);
+    });
+    wrap.appendChild(seg);
+  }
+
+  const fields = calc.modes ? calc.fieldsByMode[activeCalcMode] : calc.fields;
+  const grid = document.createElement('div');
+  grid.className = 'grid-2-inputs';
+
+  fields.forEach((f) => {
+    const group = document.createElement('div');
+    group.className = 'field-group';
+    if (f.full) group.style.gridColumn = '1 / -1';
+    const inpId = `calc-in-${f.id}`;
+    group.innerHTML = `
+      <label for="${inpId}" class="field-label">${f.label}</label>
+      <div class="input-with-unit">
+        <input id="${inpId}" data-field="${f.id}" type="${f.type}" step="any" value="${f.value}" placeholder="${f.placeholder || ''}" class="bet-input ${f.type === 'number' || calc.id === 'molar' ? 'font-mono' : ''}" />
+        <span class="input-unit-tag">${f.unit}</span>
+      </div>
+    `;
+    group.querySelector('input').addEventListener('input', () => runActiveCalculator(calc, true));
+    grid.appendChild(group);
+  });
+  wrap.appendChild(grid);
+
+  if (calc.presets) {
+    const row = document.createElement('div');
+    row.className = 'chip-scroller';
+    calc.presets.forEach((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'filter-chip';
+      b.textContent = p;
+      b.addEventListener('click', () => {
+        const inp = wrap.querySelector('[data-field="formula"]');
+        if (inp) inp.value = p;
+        runActiveCalculator(calc, false);
+      });
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+  }
+
+  const runBtn = document.createElement('button');
+  runBtn.type = 'button';
+  runBtn.className = 'btn-secondary';
+  runBtn.textContent = 'Calculate';
+  runBtn.addEventListener('click', () => runActiveCalculator(calc, false));
+  wrap.appendChild(runBtn);
+}
+
+function runActiveCalculator(calc, silent = false) {
+  const wrap = document.getElementById('calcFormContainer');
+  const values = {};
+  wrap.querySelectorAll('[data-field]').forEach((el) => {
+    values[el.dataset.field] = el.value;
+  });
+
+  try {
+    const res = calc.solve(values, activeCalcMode);
+    document.getElementById('calcBigNum').textContent = res.bigNum;
+    document.getElementById('calcBigUnit').textContent = res.bigUnit;
+    document.getElementById('calcSubstEq').textContent = res.equation;
+    const bd = document.getElementById('calcBreakdownRow');
+    bd.innerHTML = (res.breakdown || []).map((t) => `<span class="breakdown-pill font-mono">${t}</span>`).join('');
+    lastCalcCopyText = `${calc.name}: ${res.bigNum} ${res.bigUnit} (${res.equation})`;
+    if (!silent) {
+      progress.calcRuns = (progress.calcRuns || 0) + 1;
+      recordActivityToday(progress);
+      saveProgress(progress);
+      playFx('celebrate');
+    }
+  } catch (err) {
+    document.getElementById('calcBigNum').textContent = 'Check input';
+    document.getElementById('calcBigUnit').textContent = '';
+    document.getElementById('calcSubstEq').textContent = err.message;
+    document.getElementById('calcBreakdownRow').innerHTML = '';
+    if (!silent) playFx('panic');
+  }
+}
+
+document.getElementById('calcCopyResultBtn').addEventListener('click', () => {
+  if (!lastCalcCopyText) return;
+  if (navigator.clipboard) navigator.clipboard.writeText(lastCalcCopyText).catch(() => {});
+  playFx('tap');
+  showToast('Result copied to clipboard!');
+});
+
+// =========================================================================
+// 11. PROGRESS TAB (CALENDAR, BARS, SVG CHART, BADGES)
+// =========================================================================
+function renderProgressScreen() {
+  const attempts = getAllAttempts();
+  document.getElementById('statMastered').textContent = String(masteredSet.size);
+  document.getElementById('statQuizzes').textContent = String(attempts.length);
+
+  if (attempts.length) {
+    const avg = Math.round(
+      attempts.reduce((sum, a) => sum + (a.score / Math.max(1, a.total)) * 100, 0) / attempts.length
+    );
+    document.getElementById('statAvgScore').textContent = `${avg}%`;
+  } else {
+    document.getElementById('statAvgScore').textContent = '—';
+  }
+
+  document.getElementById('progMissedDesc').textContent =
+    missedQuizItems.length > 0
+      ? `${missedQuizItems.length} missed question${missedQuizItems.length === 1 ? '' : 's'} ready to drill.`
+      : 'No missed questions right now — keep practicing!';
+
+  // 4-week calendar
+  const streak = computeDayStreak(progress);
+  document.getElementById('progStreakNum').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
+  const cal = document.getElementById('streakCalendarGrid');
+  cal.innerHTML = getLast28Days(progress)
+    .map(
+      (d) => `<div class="cal-day ${d.active ? 'is-active' : ''} ${d.isToday ? 'is-today' : ''}" title="${d.key}"><span>${d.weekday}</span><span>${d.dayNum}</span></div>`
+    )
+    .join('');
+
+  // Mastery per subject
+  const termData = CURRICULUM[currentTerm];
+  document.getElementById('progTermBadge').textContent = termData.name;
+  const barsWrap = document.getElementById('subjectMasteryBars');
+  barsWrap.innerHTML = '';
+  termData.subjects.forEach((s) => {
+    const cards = getSubjectCards(s);
+    const done = cards.filter((_, idx) => masteredSet.has(`${s.code}#${idx}`)).length;
+    const pct = cards.length ? Math.round((done / cards.length) * 100) : 0;
+    const row = document.createElement('div');
+    row.className = 'stack-8';
+    row.innerHTML = `
+      <div class="section-row">
+        <span class="caption" style="color:var(--ink-plum);font-weight:700;">${s.short}</span>
+        <span class="caption-berry">${done}/${cards.length} (${pct}%)</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+    `;
+    barsWrap.appendChild(row);
+  });
+
+  // Quiz score history SVG line chart
+  renderScoreChart(attempts);
+
+  // Badges
+  const badges = computeBadges(progress, attempts.length);
+  const badgeWrap = document.getElementById('badgesGrid');
+  badgeWrap.innerHTML = '';
+  badges.forEach((b) => {
+    const card = document.createElement('div');
+    card.className = `surface-card badge-card ${b.earned ? 'is-earned' : ''}`;
+    card.innerHTML = `
+      <div class="row-between">
+        <span class="icon-tile ${b.tint}">${iconSvg(b.icon, 20)}</span>
+        ${b.earned ? `<span class="chip-soft">Earned</span>` : `<span class="caption">Locked</span>`}
+      </div>
+      <div class="card-title">${b.name}</div>
+      <div class="caption">${b.desc}</div>
+    `;
+    badgeWrap.appendChild(card);
+  });
+}
+
+function renderScoreChart(attempts) {
+  const wrap = document.getElementById('scoreChartWrap');
+  const recent = [...attempts].slice(0, 10).reverse();
+  if (recent.length < 2) {
+    wrap.innerHTML = `<div class="caption">Complete at least 2 practice quizzes to see your score trend chart.</div>`;
+    return;
+  }
+  const W = 320;
+  const H = 120;
+  const pad = 18;
+  const pts = recent.map((a, idx) => {
+    const x = pad + (idx / (recent.length - 1)) * (W - pad * 2);
+    const pct = Math.min(100, Math.max(0, (a.score / Math.max(1, a.total)) * 100));
+    const y = H - pad - (pct / 100) * (H - pad * 2);
+    return { x, y, pct: Math.round(pct) };
+  });
+  const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  wrap.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" width="100%" height="120" role="img" aria-label="Quiz score percentage trend">
+      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#E1CEFA" stroke-width="1" />
+      <line x1="${pad}" y1="${H / 2}" x2="${W - pad}" y2="${H / 2}" stroke="#F3E8FF" stroke-width="1" stroke-dasharray="4 4" />
+      <polyline fill="none" stroke="#D6337D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+      ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#D6337D" stroke="#FFFFFF" stroke-width="1.5"><title>${p.pct}%</title></circle>`).join('')}
+    </svg>
+  `;
+}
+
+document.getElementById('progDrillBtn').addEventListener('click', () => {
+  activeDeckKey = missedQuizItems.length > 0 ? 'missed' : 'all';
+  buildQuizDeckPool();
+  navigateTo('practice');
+});
+
+// =========================================================================
+// 12. TALK TO BIBBLE (BOTTOM SHEET ON MOBILE, DOCKED RIGHT ON DESKTOP)
+// =========================================================================
+const talkSheet = document.getElementById('talkSheet');
+const talkBackdrop = document.getElementById('talkBackdrop');
+const chatLog = document.getElementById('chatLog');
+
+function openTalkSheet() {
+  playFx('hmp');
+  talkSheet.classList.add('is-open');
+  talkBackdrop.classList.remove('hidden');
+  setTimeout(() => document.getElementById('chatInput')?.focus(), 180);
+}
+function closeTalkSheet() {
+  talkSheet.classList.remove('is-open');
+  talkBackdrop.classList.add('hidden');
+}
+
+document.getElementById('fabBibbleBtn').addEventListener('click', openTalkSheet);
+document.getElementById('closeTalkBtn').addEventListener('click', closeTalkSheet);
+talkBackdrop.addEventListener('click', closeTalkSheet);
+
+function appendChat(sender, text, moodKey = 'welcome') {
+  const row = document.createElement('div');
+  row.className = `chat-row ${sender === 'user' ? 'is-user' : 'is-bibble'}`;
+  if (sender !== 'user') {
+    const av = document.createElement('img');
+    av.className = 'chat-row-avatar';
+    av.src = SPRITES[moodKey] || SPRITES.welcome;
+    av.alt = 'Bibble';
+    row.appendChild(av);
+    document.getElementById('chatBibbleAvatar').src = SPRITES[moodKey] || SPRITES.welcome;
+    document.getElementById('fabBibbleImg').src = SPRITES[moodKey] || SPRITES.welcome;
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble';
+  bubble.textContent = text;
+  row.appendChild(bubble);
+  chatLog.appendChild(row);
   chatLog.scrollTop = chatLog.scrollHeight;
-  if (moodKey) setMood(moodKey, text);
+  if (sender !== 'user') playFx(moodKey);
 }
 
 function solveBibblePrompt(raw) {
   const q = raw.trim().toLowerCase();
   if (!q) return;
   appendChat('user', raw.trim());
+  recordActivityToday(progress);
 
-  if (q.includes('open upload') || q.includes('upload')) {
-    appendChat('bibble', 'Opening Upload & Study! Drop a PDF, DOCX, or TXT handout and I’ll generate flashcards and a quiz!', 'celebrate');
-    setTimeout(() => switchTab('upload'), 350);
+  if (q.includes('open upload') || q === 'upload') {
+    appendChat('bibble', 'Opening Upload & Study! Drop a PDF, DOCX or notes to generate flashcards and a quiz.', 'celebrate');
+    closeTalkSheet();
+    navigateTo('upload');
     return;
   }
   if (q.includes('quiz')) {
-    appendChat('bibble', 'Yip-a-loo!! Launching a BET practice question for you right now!', 'celebrate');
-    setTimeout(() => switchTab('quizzes'), 350);
+    appendChat('bibble', 'Yip-a-loo! Opening Practice quizzes for your term right now!', 'celebrate');
+    closeTalkSheet();
+    navigateTo('practice');
     return;
   }
 
-  // Molar mass query: e.g. "molar mass of H2SO4" or "MM Ca(OH)2"
+  // Molar mass solver
   const mmMatch = raw.trim().match(/(?:molar\s*mass|molecular\s*weight|mw|mm)\s*(?:of\s*)?([A-Z][A-Za-z0-9()·*.\[\]]+)/i);
   if (mmMatch) {
     try {
       const res = computeMolarMass(mmMatch[1]);
       const top = res.breakdown.map((b) => `${b.element} ${b.percent.toFixed(1)}%`).join(', ');
-      appendChat(
-        'bibble',
-        `Ooh, easy! The molar mass of ${res.formula} is ${res.molarMass.toFixed(2)} g/mol (${top}).`,
-        'celebrate'
-      );
+      appendChat('bibble', `Molar mass of ${res.formula} = ${res.molarMass.toFixed(3)} g/mol (${top}).`, 'celebrate');
       return;
-    } catch {
-      // Fall through to other handlers if token wasn't a valid formula
-    }
+    } catch {}
   }
 
-  // Search user's saved uploaded reviewers first!
+  // Quadratic solver (e.g. "solve 2x^2 - 3x - 2 = 0")
+  const quadMatch = q.replace(/\s+/g, '').match(/([+-]?\d*\.?\d*)x\^2([+-]\d*\.?\d*)x([+-]\d+\.?\d*)=0/);
+  if (quadMatch) {
+    const a = quadMatch[1] === '' || quadMatch[1] === '+' ? 1 : quadMatch[1] === '-' ? -1 : parseFloat(quadMatch[1]);
+    const b = quadMatch[2] === '+' ? 1 : quadMatch[2] === '-' ? -1 : parseFloat(quadMatch[2]);
+    const c = parseFloat(quadMatch[3]);
+    const d = b * b - 4 * a * c;
+    if (d >= 0) {
+      const r1 = (-b + Math.sqrt(d)) / (2 * a);
+      const r2 = (-b - Math.sqrt(d)) / (2 * a);
+      appendChat('bibble', `Discriminant Δ = ${d}. Roots: x = ${r1.toFixed(3)} and x = ${r2.toFixed(3)}!`, 'celebrate');
+    } else {
+      appendChat('bibble', `Discriminant Δ = ${d} < 0, so there are 2 complex roots.`, 'thinking');
+    }
+    return;
+  }
+
+  // BMI solver (First Term PATHFIT1 prompt)
+  const bmiMatch = q.match(/bmi.*?([0-9]*\.?[0-9]+)\s*kg.*?([0-9]*\.?[0-9]+)\s*m/);
+  if (bmiMatch) {
+    const kg = parseFloat(bmiMatch[1]);
+    const m = parseFloat(bmiMatch[2]);
+    const bmi = kg / (m * m);
+    appendChat('bibble', `BMI = ${kg} / (${m})² = ${bmi.toFixed(1)} kg/m²!`, 'celebrate');
+    return;
+  }
+
+  // Uploaded reviewers search
   for (const rev of savedReviewers) {
     for (const c of rev.keyConcepts || []) {
-      if (q.includes(c.term.toLowerCase()) && c.term.length >= 4) {
+      if (c.term.length >= 4 && q.includes(c.term.toLowerCase())) {
         appendChat('bibble', `From your uploaded "${rev.title}" (${rev.subjectCode}): ${c.term} — ${c.definition}`, 'celebrate');
         return;
       }
     }
   }
 
+  // Weak acid pH
   const phMatch = q.match(/ph.*?([0-9]*\.?[0-9]+)\s*m/);
   if (q.includes('ph') && (q.includes('acetic') || phMatch)) {
     const c0 = phMatch ? parseFloat(phMatch[1]) : 0.1;
     const ka = 1.8e-5;
     const h = (-ka + Math.sqrt(ka * ka + 4 * ka * c0)) / 2;
     const ph = -Math.log10(h);
-    appendChat('bibble', `For ${c0} M acetic acid (Kₐ = 1.8×10⁻⁵): [H⁺] = ${h.toExponential(2)} M, so the pH is ${ph.toFixed(2)}!`, 'celebrate');
+    appendChat('bibble', `For ${c0} M acetic acid (Ka = 1.8×10⁻⁵): [H⁺] = ${h.toExponential(2)} M → pH = ${ph.toFixed(2)}!`, 'celebrate');
     return;
   }
 
+  // Projectile
   const projMatch = q.match(/([0-9]*\.?[0-9]+)\s*m\/s.*?([0-9]*\.?[0-9]+)/);
   if (q.includes('projectile') || q.includes('range')) {
     const v0 = projMatch ? parseFloat(projMatch[1]) : 20;
@@ -872,20 +2342,24 @@ function solveBibblePrompt(raw) {
     const R = (v0 * v0 * Math.sin(2 * rad)) / 9.81;
     const H = (v0 * v0 * Math.sin(rad) ** 2) / (2 * 9.81);
     const T = (2 * v0 * Math.sin(rad)) / 9.81;
-    appendChat('bibble', `At v₀ = ${v0} m/s and ${deg}°: Range is ${R.toFixed(2)} m, max height is ${H.toFixed(2)} m, and flight time is ${T.toFixed(2)} s!`, 'celebrate');
+    appendChat('bibble', `At v₀ = ${v0} m/s, θ = ${deg}°: Range R = ${R.toFixed(2)} m, Max Height H = ${H.toFixed(2)} m, Flight T = ${T.toFixed(2)} s.`, 'celebrate');
     return;
   }
 
+  if (q.includes('limiting')) {
+    appendChat('bibble', 'The limiting reagent is the reactant consumed first—it sets the theoretical yield. Always convert masses to moles before comparing ratios!', 'thinking');
+    return;
+  }
   if (q.includes('chain rule') || q.includes('derivative')) {
-    appendChat('bibble', 'For the Chain Rule in MATH1-T, take the derivative of the outside function while keeping the inside untouched, then multiply by the derivative of the inside!', 'thinking');
+    appendChat('bibble', 'Chain Rule (MATH1-T): d/dx [f(g(x))] = f\'(g(x)) · g\'(x). Differentiate outside, keep inside, multiply by inner derivative!', 'thinking');
     return;
   }
   if (q.includes('buffer')) {
-    appendChat('bibble', 'A buffer resists pH changes using a weak acid paired with its conjugate base, like acetic acid and sodium acetate. Use pH = pKₐ + log₁₀([A⁻]/[HA])!', 'welcome');
+    appendChat('bibble', 'A buffer pairs a weak acid with its conjugate base (like CH₃COOH / CH₃COONa) to resist pH shifts: pH = pKa + log₁₀([A⁻]/[HA]).', 'welcome');
     return;
   }
   if (q.includes('beer') || q.includes('lambert')) {
-    appendChat('bibble', 'Beer–Lambert Law in ACHE2A-T is A = ε · b · c! Absorbance grows linearly with concentration, and A = 2 − log₁₀(%T).', 'thinking');
+    appendChat('bibble', 'Beer–Lambert Law (ACHE2A-T): A = ε·b·c, and A = 2 − log₁₀(%T).', 'thinking');
     return;
   }
   const chemMatch = q.match(/c(\d+)h(\d+)/i);
@@ -893,32 +2367,30 @@ function solveBibblePrompt(raw) {
     const C = chemMatch ? parseInt(chemMatch[1], 10) : 6;
     const H = chemMatch ? parseInt(chemMatch[2], 10) : 6;
     const ihd = (2 * C + 2 - H) / 2;
-    appendChat('bibble', `For C${C}H${H}, IHD is (2(${C}) + 2 − ${H})/2 = ${ihd}! Each unit means 1 ring or 1 π bond.`, 'celebrate');
+    appendChat('bibble', `For C${C}H${H}: IHD = (2(${C}) + 2 − ${H})/2 = ${ihd} (each unit = 1 ring or 1 π bond).`, 'celebrate');
     return;
   }
   if (q.includes('bcc') || q.includes('fcc') || q.includes('crystal')) {
-    appendChat('bibble', 'FMSE Crystal quick check: BCC has 2 atoms per unit cell with APF 0.68, while FCC has 4 atoms per cell and is close-packed at 0.74!', 'thinking');
+    appendChat('bibble', 'FMSE Crystal Check: BCC = 2 atoms/cell (APF 0.68), FCC = 4 atoms/cell (APF 0.74 close-packed).', 'thinking');
     return;
   }
   if (q.includes('autocad') || q.includes('cad')) {
-    appendChat('bibble', 'AutoCAD Lab essentials: L for Line, PL for Polyline, O for Offset, TR for Trim, F for Fillet, MI for Mirror, F3 for OSNAP, and F8 for ORTHO!', 'thinking');
+    appendChat('bibble', 'AutoCAD Lab essentials: L (Line), PL (Pline), O (Offset), TR (Trim), F (Fillet), MI (Mirror), F3 (OSNAP), F8 (ORTHO).', 'thinking');
     return;
   }
 
-  // Search built-in 13-subject study packs (worked examples + flashcards)
-  const keywords = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['what', 'explain', 'tell', 'about', 'define', 'calculate', 'find', 'give', 'with', 'from', 'that', 'this', 'does', 'mean'].includes(w));
-  if (keywords.length > 0) {
+  // Search all 19 subject study packs
+  const keywords = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['what', 'explain', 'tell', 'about', 'define', 'calculate', 'find', 'give', 'with', 'from'].includes(w));
+  if (keywords.length) {
     for (const [code, pack] of Object.entries(SUBJECT_PACKS)) {
       for (const wp of pack.workedProblems || []) {
-        const hay = `${wp.title} ${wp.problem} ${wp.answer}`.toLowerCase();
-        if (keywords.some((kw) => hay.includes(kw))) {
-          appendChat('bibble', `From ${code} (${wp.title}): ${wp.problem} Answer: ${wp.answer}. ${wp.steps[wp.steps.length - 1] || ''}`, 'thinking');
+        if (keywords.some((kw) => `${wp.title} ${wp.problem}`.toLowerCase().includes(kw))) {
+          appendChat('bibble', `From ${code} (${wp.title}): ${wp.problem} → ${(wp.steps || []).slice(-1)[0] || ''}`, 'thinking');
           return;
         }
       }
       for (const card of pack.extraCards || []) {
-        const hay = `${card.q} ${card.a}`.toLowerCase();
-        if (keywords.some((kw) => hay.includes(kw))) {
+        if (keywords.some((kw) => `${card.q} ${card.a}`.toLowerCase().includes(kw))) {
           appendChat('bibble', `From ${code}: ${card.q} — ${card.a}`, 'thinking');
           return;
         }
@@ -926,21 +2398,18 @@ function solveBibblePrompt(raw) {
     }
   }
 
-  appendChat('bibble', 'Hmm, try asking me for the molar mass of H2SO4, pH of acetic acid, projectile range, chain rule, Beer–Lambert, IHD, BCC vs FCC, or any topic from your 13 BET subjects—or upload your notes in Upload & Study!', 'thinking');
+  appendChat('bibble', 'Hmp-hmp! Try asking for molar mass of H2SO4, pH of 0.1 M acetic acid, projectile range, IHD of C6H6, limiting reagent, or upload your lecture notes!', 'thinking');
 }
 
 function renderQuickChips() {
   const wrap = document.getElementById('quickChips');
   wrap.innerHTML = '';
-  CURRICULUM[currentTerm].quickChips.forEach((c) => {
+  (CURRICULUM[currentTerm].quickChips || []).forEach((c) => {
     const b = document.createElement('button');
-    b.className = 'btn-chip';
     b.type = 'button';
+    b.className = 'filter-chip';
     b.textContent = c.label;
-    b.addEventListener('click', (e) => {
-      spawnSparkles(e.clientX, e.clientY);
-      solveBibblePrompt(c.text);
-    });
+    b.addEventListener('click', () => solveBibblePrompt(c.text));
     wrap.appendChild(b);
   });
 }
@@ -952,938 +2421,56 @@ document.getElementById('chatForm').addEventListener('submit', (e) => {
   inp.value = '';
 });
 
-document.querySelectorAll('.hear-last-btn').forEach((b) =>
-  b.addEventListener('click', (e) => {
-    setMood('welcome', 'Hmp-hmp!! Ready to study with you—pick any tool, handout, or quiz!', e);
-  })
-);
-
 // =========================================================================
-// 7. SUBJECTS, WORKED EXAMPLES, DOWNLOADABLE REVIEW FILES & 6 FLASHCARDS
+// 13. FOCUS TIMER SHEET (TOP BAR PILL + BOTTOM SHEET)
 // =========================================================================
-function getSubjectPack(code) {
-  return SUBJECT_PACKS[code] || { extraCards: [], workedProblems: [], handouts: [], links: [] };
-}
-
-function getSubjectCards(subj) {
-  if (!subj) return [];
-  const pack = getSubjectPack(subj.code);
-  return [...(subj.cards || []), ...(pack.extraCards || [])];
-}
-
-function updateMasteryBar() {
-  const subjects = CURRICULUM[currentTerm].subjects;
-  let total = 0;
-  let done = 0;
-  subjects.forEach((s) => {
-    const cards = getSubjectCards(s);
-    total += cards.length;
-    cards.forEach((_, idx) => {
-      if (masteredCards.has(`${s.code}#${idx}`)) done++;
-    });
-  });
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  const label = document.getElementById('masteryLabel');
-  const fill = document.getElementById('masteryFill');
-  if (label) label.textContent = `${done} / ${total} mastered (${pct}%)`;
-  if (fill) fill.style.width = `${pct}%`;
-  const dLabel = document.getElementById('dashMasteryLabel');
-  const dFill = document.getElementById('dashMasteryFill');
-  if (dLabel) dLabel.textContent = `${done} / ${total} (${pct}%)`;
-  if (dFill) dFill.style.width = `${pct}%`;
-}
-
-const subTabButtons = document.querySelectorAll('.sub-tab');
-const subPanels = ['notes', 'files', 'cards', 'links'];
-
-function switchSubTab(name) {
-  subTabButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.subtab === name));
-  subPanels.forEach((p) => {
-    const el = document.getElementById(`subpanel-${p}`);
-    if (el) el.classList.toggle('hidden', p !== name);
-  });
-}
-subTabButtons.forEach((b) =>
-  b.addEventListener('click', () => {
-    switchSubTab(b.dataset.subtab);
-    playBibbleSound('tap');
-  })
-);
-
-function renderFlashcard() {
-  if (!activeSubject) return;
-  const cards = getSubjectCards(activeSubject);
-  const card = cards[fcIndex % cards.length];
-  const cardKey = `${activeSubject.code}#${fcIndex}`;
-  const isMastered = masteredCards.has(cardKey);
-
-  document.getElementById('fcCounter').textContent = `${fcIndex + 1} / ${cards.length}`;
-  document.getElementById('fcSideBadge').textContent = fcFlipped ? '✦ Answer (tap to flip back)' : 'Question (tap to reveal)';
-  document.getElementById('fcSideBadge').style.color = fcFlipped ? '#117A55' : '#D6337D';
-  document.getElementById('fcText').textContent = fcFlipped ? card.a : card.q;
-
-  const mBtn = document.getElementById('fcMasterBtn');
-  mBtn.textContent = isMastered ? '✓ Mastered' : '☆ Mark Mastered';
-  mBtn.style.background = isMastered ? '#E3FCEF' : '#FFFFFF';
-  mBtn.style.borderColor = isMastered ? '#16A37A' : '#DCC8F7';
-  mBtn.style.color = isMastered ? '#117A55' : '#2A1740';
-}
-
-function openSubjectDetail(subj) {
-  activeSubject = subj;
-  fcIndex = 0;
-  fcFlipped = false;
-  const pack = getSubjectPack(subj.code);
-  const cards = getSubjectCards(subj);
-
-  document.getElementById('detailCode').textContent = subj.labCode ? `${subj.code} / ${subj.labCode}` : subj.code;
-  document.getElementById('detailTitle').textContent = subj.title;
-  document.getElementById('detailMeta').textContent = `${subj.units} · Prereq: ${subj.prereq}`;
-
-  // Update flashcard count label on sub-tab
-  const cardsTabBtn = document.querySelector('.sub-tab[data-subtab="cards"]');
-  if (cardsTabBtn) cardsTabBtn.textContent = `🃏 Flashcards (${cards.length})`;
-  const filesTabBtn = document.querySelector('.sub-tab[data-subtab="files"]');
-  if (filesTabBtn) filesTabBtn.textContent = `📄 Review Files (${pack.handouts.length})`;
-
-  // 1. Notes + Worked Examples
-  const ul = document.getElementById('detailNotes');
-  ul.innerHTML = '';
-  subj.notes.forEach((n) => {
-    const li = document.createElement('li');
-    li.textContent = n;
-    ul.appendChild(li);
-  });
-
-  const workedWrap = document.getElementById('detailWorkedList');
-  workedWrap.innerHTML = '';
-  pack.workedProblems.forEach((wp) => {
-    const box = document.createElement('div');
-    box.className = 'worked-box';
-    const top = document.createElement('div');
-    top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.3rem;';
-    const titleEl = document.createElement('strong');
-    titleEl.style.color = '#2A1740';
-    titleEl.textContent = wp.title;
-    const tipBtn = document.createElement('button');
-    tipBtn.type = 'button';
-    tipBtn.className = 'btn-blush';
-    tipBtn.style.cssText = 'padding:0.18rem 0.6rem;font-size:0.71rem;';
-    tipBtn.textContent = '🫧 Bibble Tip';
-    tipBtn.addEventListener('click', (e) => {
-      setMood('thinking', `Hmp-hmp! ${wp.title}: ${wp.answer} — ${wp.steps[wp.steps.length - 1] || ''}`, e);
-    });
-    top.append(titleEl, tipBtn);
-
-    const prob = document.createElement('div');
-    prob.style.cssText = 'font-weight:700;color:#6B5785;margin-bottom:0.35rem;';
-    prob.textContent = wp.problem;
-
-    const ol = document.createElement('ol');
-    ol.style.cssText = 'margin:0;padding-left:1.15rem;line-height:1.45;font-weight:600;color:#2A1740;';
-    wp.steps.forEach((st) => {
-      const li = document.createElement('li');
-      li.textContent = st;
-      ol.appendChild(li);
-    });
-    box.append(top, prob, ol);
-    workedWrap.appendChild(box);
-  });
-
-  // 2. Built-In Downloadable Review Files
-  const handoutsWrap = document.getElementById('detailHandoutsList');
-  handoutsWrap.innerHTML = '';
-  document.getElementById('handoutPreviewWrap').classList.add('hidden');
-  pack.handouts.forEach((h) => {
-    const card = document.createElement('div');
-    card.className = 'worked-box';
-    card.style.cssText = 'display:flex;flex-direction:column;gap:0.45rem;';
-
-    const header = document.createElement('div');
-    header.innerHTML = `<div style="font-weight:800;color:#2A1740;font-size:0.86rem;">📄 ${h.title}</div><div class="font-chem" style="font-size:0.72rem;color:#6B5785;">${h.fileName}</div>`;
-
-    const btns = document.createElement('div');
-    btns.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.35rem;';
-
-    const readBtn = document.createElement('button');
-    readBtn.type = 'button';
-    readBtn.className = 'btn-chip';
-    readBtn.style.cssText = 'padding:0.25rem 0.65rem;font-size:0.73rem;';
-    readBtn.textContent = '📖 Read Sheet';
-    readBtn.addEventListener('click', () => {
-      document.getElementById('handoutPreviewTitle').textContent = h.title;
-      document.getElementById('handoutPreviewText').textContent = h.content;
-      document.getElementById('handoutPreviewWrap').classList.remove('hidden');
-      playBibbleSound('hmp');
-    });
-
-    const dlBtn = document.createElement('button');
-    dlBtn.type = 'button';
-    dlBtn.className = 'btn-chip';
-    dlBtn.style.cssText = 'padding:0.25rem 0.65rem;font-size:0.73rem;';
-    dlBtn.textContent = '⬇ Download .md';
-    dlBtn.addEventListener('click', () => {
-      const md = `# ${h.title}\nSubject: ${subj.code} — ${subj.title}\n\n${h.content.split('\n').map((l) => `- ${l}`).join('\n')}\n`;
-      downloadTextFile(h.fileName, md);
-      setMood('celebrate', `Hmp-hmp! Downloaded ${h.fileName}!`);
-    });
-
-    const quizFromHandoutBtn = document.createElement('button');
-    quizFromHandoutBtn.type = 'button';
-    quizFromHandoutBtn.className = 'btn-berry';
-    quizFromHandoutBtn.style.cssText = 'padding:0.25rem 0.7rem;font-size:0.73rem;';
-    quizFromHandoutBtn.textContent = '✦ Quiz Me';
-    quizFromHandoutBtn.addEventListener('click', () => {
-      const packet = generateStudyPacket({ title: h.title, subjectCode: subj.code, content: h.content });
-      startCustomQuiz({
-        id: `handout_${h.fileName}`,
-        title: h.title,
-        subjectCode: subj.code,
-        term: currentTerm,
-        quizQuestions: packet.quizQuestions,
-      });
-    });
-
-    btns.append(readBtn, dlBtn, quizFromHandoutBtn);
-    card.append(header, btns);
-    handoutsWrap.appendChild(card);
-  });
-
-  // 3. Direct Verified Links
-  const linksWrap = document.getElementById('detailLinksList');
-  linksWrap.innerHTML = '';
-  pack.links.forEach((lk) => {
-    const a = document.createElement('a');
-    a.href = lk.url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.className = 'worked-box';
-    a.style.cssText = 'display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:#2A1740;font-weight:800;';
-    a.innerHTML = `<span>🔗 ${lk.label}</span><span style="color:#D6337D;">Open ↗</span>`;
-    linksWrap.appendChild(a);
-  });
-
-  renderFlashcard();
-  switchSubTab('notes');
-  const detailBox = document.getElementById('subjectDetailBox');
-  detailBox.classList.remove('hidden');
-  setMood('thinking', `Hmp-hmp! Opened ${subj.short}—${pack.handouts.length} review files, ${cards.length} flashcards & worked examples ready!`);
-  if (window.innerWidth <= 920) {
-    setTimeout(() => detailBox.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-  }
-}
-
-document.getElementById('closeHandoutPreview').addEventListener('click', () => {
-  document.getElementById('handoutPreviewWrap').classList.add('hidden');
-});
-
-function renderSubjectCards() {
-  const grid = document.getElementById('subjectCardsGrid');
-  grid.innerHTML = '';
-  document.getElementById('subjectDetailBox').classList.add('hidden');
-  CURRICULUM[currentTerm].subjects.forEach((s) => {
-    const pack = getSubjectPack(s.code);
-    const cards = getSubjectCards(s);
-    const masteredCount = cards.filter((_, idx) => masteredCards.has(`${s.code}#${idx}`)).length;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'soft-card';
-    btn.style.cssText = 'text-align:left;cursor:pointer;transition:transform 0.12s ease,border-color 0.12s ease;';
-    btn.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.35rem;">
-        <span class="tag-badge">${s.code}</span>
-        <span style="font-size:0.72rem;font-weight:800;color:#6B5785;">${s.units}</span>
-      </div>
-      <div class="font-display" style="font-weight:700;font-size:0.93rem;color:#2A1740;">${s.title}</div>
-      <div style="font-size:0.73rem;font-weight:700;color:#6B5785;margin-top:0.3rem;">
-        📄 ${pack.handouts.length} file${pack.handouts.length === 1 ? '' : 's'} · 🃏 ${masteredCount}/${cards.length} mastered · ${pack.workedProblems.length} solved →
-      </div>
-    `;
-    btn.addEventListener('click', () => openSubjectDetail(s));
-    grid.appendChild(btn);
-  });
-  updateMasteryBar();
-}
-
-document.getElementById('closeDetailBtn').addEventListener('click', () => {
-  document.getElementById('subjectDetailBox').classList.add('hidden');
-});
-document.getElementById('flashcardBtn').addEventListener('click', (e) => {
-  if (!activeSubject) return;
-  const cards = getSubjectCards(activeSubject);
-  fcFlipped = !fcFlipped;
-  renderFlashcard();
-  if (fcFlipped) {
-    spawnSparkles(e.clientX, e.clientY);
-    const card = cards[fcIndex % cards.length];
-    setMood('celebrate', `Hmp-hmp! Answer: ${card.a}`);
-  } else {
-    playBibbleSound('tap');
-  }
-});
-document.getElementById('fcMasterBtn').addEventListener('click', (e) => {
-  if (!activeSubject) return;
-  const key = `${activeSubject.code}#${fcIndex}`;
-  if (masteredCards.has(key)) {
-    masteredCards.delete(key);
-    playBibbleSound('tap');
-  } else {
-    masteredCards.add(key);
-    spawnSparkles(e.clientX, e.clientY);
-    setMood('celebrate', 'Hmp-hmp-whee! Card mastered—your Flight of Spring bar just leveled up!', e);
-  }
-  renderFlashcard();
-  updateMasteryBar();
-});
-document.getElementById('fcPrevBtn').addEventListener('click', () => {
-  if (!activeSubject) return;
-  const len = getSubjectCards(activeSubject).length;
-  fcIndex = (fcIndex - 1 + len) % len;
-  fcFlipped = false;
-  renderFlashcard();
-  playBibbleSound('tap');
-});
-document.getElementById('fcNextBtn').addEventListener('click', () => {
-  if (!activeSubject) return;
-  const len = getSubjectCards(activeSubject).length;
-  fcIndex = (fcIndex + 1) % len;
-  fcFlipped = false;
-  renderFlashcard();
-  playBibbleSound('tap');
-});
-document.getElementById('fcUploadForSubj').addEventListener('click', () => {
-  if (activeSubject) {
-    const targetVal = JSON.stringify({ term: currentTerm, code: activeSubject.code, title: activeSubject.title });
-    uploadSubjectSelect.value = targetVal;
-    customSubjectRow.classList.add('hidden');
-  }
-  switchTab('upload');
-});
-
-// Keyboard shortcuts when studying Subject Flashcards (Space = flip, Left/Right = navigate)
-document.addEventListener('keydown', (e) => {
-  const tag = (document.activeElement?.tagName || '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-  const cardsVisible = !document.getElementById('panel-subjects').classList.contains('hidden')
-    && !document.getElementById('subjectDetailBox').classList.contains('hidden')
-    && !document.getElementById('subpanel-cards').classList.contains('hidden');
-  if (!cardsVisible || !activeSubject) return;
-  if (e.code === 'Space') {
-    e.preventDefault();
-    document.getElementById('flashcardBtn').click();
-  } else if (e.key === 'ArrowRight') {
-    document.getElementById('fcNextBtn').click();
-  } else if (e.key === 'ArrowLeft') {
-    document.getElementById('fcPrevBtn').click();
-  }
-});
-
-// =========================================================================
-// 8. ALL 11 WORKING BET CALCULATORS
-// =========================================================================
-const calcTabs = document.querySelectorAll('.calc-tab');
-const calcPanes = document.querySelectorAll('.calc-pane');
-calcTabs.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const target = btn.dataset.calc;
-    calcTabs.forEach((b) => {
-      b.classList.toggle('btn-berry', b === btn);
-      b.classList.toggle('btn-chip', b !== btn);
-    });
-    calcPanes.forEach((p) => p.classList.toggle('hidden', p.id !== `calc-${target}`));
-    playBibbleSound('tap');
-  });
-});
-
-// 0. Molar Mass & Elemental % Composition Calculator
-function runMolarMassCalc(evt = null, silent = false) {
-  const formula = document.getElementById('molarFormulaInput').value;
-  const out = document.getElementById('outMolar');
-  const bd = document.getElementById('outMolarBreakdown');
-  try {
-    const res = computeMolarMass(formula);
-    out.textContent = `Molar Mass of ${res.formula} = ${res.molarMass.toFixed(3)} g/mol`;
-    bd.innerHTML = '';
-    res.breakdown.forEach((b) => {
-      const chip = document.createElement('span');
-      chip.className = 'el-badge';
-      chip.textContent = `${b.element}×${b.count}: ${b.mass.toFixed(2)} g (${b.percent.toFixed(1)}%)`;
-      bd.appendChild(chip);
-    });
-    if (!silent) {
-      setMood('celebrate', `The molar mass of ${res.formula} is ${res.molarMass.toFixed(2)} g/mol!`, evt, { dictate: true });
-    }
-  } catch (err) {
-    out.textContent = err.message;
-    bd.innerHTML = '';
-    if (!silent) {
-      setMood('panic', err.message, evt, { dictate: true });
-    }
-  }
-}
-document.getElementById('runMolarBtn').addEventListener('click', (e) => runMolarMassCalc(e));
-document.getElementById('molarFormulaInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); runMolarMassCalc(e); }
-});
-document.querySelectorAll('.molar-preset').forEach((p) =>
-  p.addEventListener('click', (e) => {
-    document.getElementById('molarFormulaInput').value = p.dataset.formula;
-    runMolarMassCalc(e);
-  })
-);
-
-// 4b. Chromatography Column Efficiency Calculator
-document.getElementById('runChromBtn').addEventListener('click', (e) => {
-  const tm = parseFloat(document.getElementById('chrTm').value);
-  const tr = parseFloat(document.getElementById('chrTr').value);
-  const w = parseFloat(document.getElementById('chrW').value);
-  const out = document.getElementById('outChrom');
-  if (!(tm > 0) || !(tr > tm) || !(w > 0)) {
-    out.textContent = 'Error: Ensure tᵣ > tₘ > 0 and peak width W > 0.';
-    setMood('panic', 'Retention time must be greater than dead time, and peak width must be positive!', e, { dictate: true });
-    return;
-  }
-  const kPrime = (tr - tm) / tm;
-  const plates = 16 * Math.pow(tr / w, 2);
-  const quality = kPrime >= 1 && kPrime <= 10 ? 'ideal 1–10 range!' : kPrime < 1 ? 'eluting too fast (< 1)' : 'long run time (> 10)';
-  out.textContent = `k' = ${kPrime.toFixed(2)} (${quality}) · Theoretical Plates N = ${Math.round(plates).toLocaleString()}`;
-  setMood('celebrate', `Column efficiency solved! Retention factor k prime is ${kPrime.toFixed(2)} with ${Math.round(plates).toLocaleString()} theoretical plates.`, e, { dictate: true });
-});
-
-document.getElementById('phMode').addEventListener('change', (e) => {
-  const isBuf = e.target.value === 'buffer';
-  document.getElementById('phWeakInputs').classList.toggle('hidden', isBuf);
-  document.getElementById('phBufferInputs').classList.toggle('hidden', !isBuf);
-});
-
-document.getElementById('runPhBtn').addEventListener('click', (e) => {
-  const mode = document.getElementById('phMode').value;
-  const out = document.getElementById('outPh');
-  if (mode === 'weak') {
-    const c0 = parseFloat(document.getElementById('phC0').value);
-    const ka = parseFloat(document.getElementById('phKa').value);
-    if (!(c0 > 0) || !(ka > 0)) {
-      out.textContent = 'Error: C₀ and Kₐ must be > 0!';
-      setMood('panic', 'AAAHHH!! Molarity and Kₐ must be positive—you cannot take log₁₀ of zero or negatives!', e, { dictate: true });
-      return;
-    }
-    const h = (-ka + Math.sqrt(ka * ka + 4 * ka * c0)) / 2;
-    const ph = -Math.log10(h);
-    const pct = ((h / c0) * 100).toFixed(2);
-    out.textContent = `pH = ${ph.toFixed(2)} · pOH = ${(14 - ph).toFixed(2)} · [H⁺] = ${h.toExponential(2)} M (${pct}% ionized)`;
-    setMood('celebrate', `Yip-a-loo!! Exact quadratic pH = ${ph.toFixed(2)} (${pct}% ionized)!`, e, { dictate: true });
-  } else {
-    const pka = parseFloat(document.getElementById('bufPka').value);
-    const b = parseFloat(document.getElementById('bufBase').value);
-    const a = parseFloat(document.getElementById('bufAcid').value);
-    if (isNaN(pka) || !(b > 0) || !(a > 0)) {
-      out.textContent = 'Error: [A⁻] and [HA] must both be > 0 M!';
-      setMood('panic', 'Both conjugate base [A⁻] and acid [HA] must be positive!', e, { dictate: true });
-      return;
-    }
-    const ph = pka + Math.log10(b / a);
-    out.textContent = `Buffer pH = ${ph.toFixed(2)} · Ratio [A⁻]/[HA] = ${(b / a).toFixed(3)}`;
-    setMood('celebrate', `Spotless Henderson–Hasselbalch buffer! pH = ${ph.toFixed(2)}!`, e, { dictate: true });
-  }
-});
-
-document.getElementById('runDilBtn').addEventListener('click', (e) => {
-  const vals = ['dilC1', 'dilV1', 'dilC2', 'dilV2'].map((id) => {
-    const v = document.getElementById(id).value.trim();
-    return v === '' ? null : parseFloat(v);
-  });
-  const out = document.getElementById('outDil');
-  if (vals.filter((v) => v === null).length !== 1 || vals.some((v) => v !== null && !(v > 0))) {
-    out.textContent = 'Leave exactly ONE box blank and enter positive numbers in the other 3.';
-    setMood('side_eye', 'Side-eye check: leave ONE box blank so I know which variable to solve!', e, { dictate: true });
-    return;
-  }
-  const [c1, v1, c2, v2] = vals;
-  if (c1 === null) out.textContent = `C₁ = ${((c2 * v2) / v1).toFixed(4)} M`;
-  else if (v1 === null) out.textContent = `V₁ = ${((c2 * v2) / c1).toFixed(2)} mL (add ${Math.max(0, v2 - (c2 * v2) / c1).toFixed(2)} mL solvent)`;
-  else if (c2 === null) out.textContent = `C₂ = ${((c1 * v1) / v2).toFixed(4)} M`;
-  else out.textContent = `V₂ = ${((c1 * v1) / c2).toFixed(2)} mL final volume`;
-  setMood('celebrate', `Dilution solved! ${out.textContent}`, e, { dictate: true });
-});
-
-document.getElementById('runStatBtn').addEventListener('click', (e) => {
-  const nums = document.getElementById('statTrials').value.split(/[\s,]+/).map(Number).filter((n) => !isNaN(n));
-  const trueVal = parseFloat(document.getElementById('statTrue').value);
-  const out = document.getElementById('outStat');
-  if (nums.length < 2) {
-    out.textContent = 'Enter at least 2 numeric trials separated by commas.';
-    setMood('panic', 'I need at least 2 trials to compute sample standard deviation!', e, { dictate: true });
-    return;
-  }
-  const n = nums.length;
-  const mean = nums.reduce((a, b) => a + b, 0) / n;
-  const sd = Math.sqrt(nums.reduce((acc, x) => acc + (x - mean) ** 2, 0) / (n - 1));
-  const rsd = mean !== 0 ? (sd / Math.abs(mean)) * 100 : 0;
-  const errTxt = !isNaN(trueVal) && trueVal !== 0 ? ` · %Error = ${(((mean - trueVal) / trueVal) * 100).toFixed(2)}%` : '';
-  out.textContent = `n = ${n} · Mean = ${mean.toFixed(4)} · SD = ${sd.toFixed(4)} · %RSD = ${rsd.toFixed(2)}%${errTxt}`;
-  setMood(
-    rsd < 2 ? 'celebrate' : 'side_eye',
-    rsd < 2 ? `Tight lab precision! Mean is ${mean.toFixed(3)} with ${rsd.toFixed(2)}% RSD!` : `Heads up, %RSD is ${rsd.toFixed(2)}%—check for an outlier!`,
-    e,
-    { dictate: true }
-  );
-});
-
-document.getElementById('runBeerBtn').addEventListener('click', (e) => {
-  const eps = parseFloat(document.getElementById('beerEps').value);
-  const b = parseFloat(document.getElementById('beerB').value);
-  const A = parseFloat(document.getElementById('beerA').value);
-  const out = document.getElementById('outBeer');
-  if (!(eps > 0) || !(b > 0) || A < 0 || isNaN(A)) {
-    out.textContent = 'Error: ε > 0, b > 0, and A ≥ 0 required.';
-    setMood('panic', 'Absorbance cannot be negative and ε, b must be positive!', e, { dictate: true });
-    return;
-  }
-  const c = A / (eps * b);
-  const pctT = Math.pow(10, -A) * 100;
-  out.textContent = `c = ${c.toExponential(3)} mol/L (${(c * 1e6).toFixed(2)} µM) · %T = ${pctT.toFixed(2)}%`;
-  setMood(
-    A > 1.5 ? 'side_eye' : 'celebrate',
-    A > 1.5 ? 'A > 1.5 may deviate from linearity—consider diluting!' : `Clean UV-Vis reading: ${(c * 1e6).toFixed(2)} µM and ${pctT.toFixed(1)}% transmittance.`,
-    e,
-    { dictate: true }
-  );
-});
-
-document.getElementById('runProjBtn').addEventListener('click', (e) => {
-  const v0 = parseFloat(document.getElementById('projV').value);
-  const deg = parseFloat(document.getElementById('projDeg').value);
-  const y0 = parseFloat(document.getElementById('projY0').value) || 0;
-  const out = document.getElementById('outProj');
-  if (!(v0 > 0) || deg < 0 || deg > 90 || y0 < 0) {
-    out.textContent = 'Error: Use v₀ > 0, 0° ≤ θ ≤ 90°, y₀ ≥ 0.';
-    setMood('panic', 'Check launch angle (0°–90°) and positive speed v₀!', e, { dictate: true });
-    return;
-  }
-  const g = 9.81;
-  const rad = (deg * Math.PI) / 180;
-  const vx = v0 * Math.cos(rad);
-  const vy = v0 * Math.sin(rad);
-  const tFlight = (vy + Math.sqrt(vy * vy + 2 * g * y0)) / g;
-  const range = vx * tFlight;
-  const maxH = y0 + (vy * vy) / (2 * g);
-  out.textContent = `Range R = ${range.toFixed(2)} m · Max Height H = ${maxH.toFixed(2)} m · Flight Time T = ${tFlight.toFixed(2)} s`;
-  setMood('celebrate', `Bullseye!! Range is ${range.toFixed(2)} meters, max height ${maxH.toFixed(2)} meters, in ${tFlight.toFixed(2)} seconds!`, e, { dictate: true });
-});
-
-document.getElementById('runCalcBtn').addEventListener('click', (e) => {
-  const a = parseFloat(document.getElementById('polyA').value) || 0;
-  const b = parseFloat(document.getElementById('polyB').value) || 0;
-  const c = parseFloat(document.getElementById('polyC').value) || 0;
-  const d = parseFloat(document.getElementById('polyD').value) || 0;
-  const x = parseFloat(document.getElementById('polyX').value) || 0;
-  const x1 = parseFloat(document.getElementById('polyX1').value) || 0;
-  const x2 = parseFloat(document.getElementById('polyX2').value) || 0;
-  const df = 3 * a * x * x + 2 * b * x + c;
-  const d2f = 6 * a * x + 2 * b;
-  const F = (t) => (a / 4) * t ** 4 + (b / 3) * t ** 3 + (c / 2) * t ** 2 + d * t;
-  const area = F(x2) - F(x1);
-  document.getElementById('outCalc').textContent = `f'(${x}) = ${df.toFixed(3)} · f''(${x}) = ${d2f.toFixed(3)} · ∫[${x1}→${x2}] f(x)dx = ${area.toFixed(4)}`;
-  setMood('celebrate', `Calculus crushed!! First derivative is ${df.toFixed(2)}, and the definite integral equals ${area.toFixed(3)}!`, e, { dictate: true });
-});
-
-document.getElementById('runIhdBtn').addEventListener('click', (e) => {
-  const C = parseInt(document.getElementById('ihdC').value, 10) || 0;
-  const H = parseInt(document.getElementById('ihdH').value, 10) || 0;
-  const N = parseInt(document.getElementById('ihdN').value, 10) || 0;
-  const X = parseInt(document.getElementById('ihdX').value, 10) || 0;
-  const out = document.getElementById('outIhd');
-  if (C <= 0) {
-    out.textContent = 'Error: Organic molecules need C ≥ 1!';
-    setMood('panic', 'Organic Chemistry needs Carbon (C ≥ 1)!', e, { dictate: true });
-    return;
-  }
-  const ihd = (2 * C + 2 + N - H - X) / 2;
-  if (ihd < 0 || !Number.isInteger(ihd)) {
-    out.textContent = `IHD = ${ihd} (Impossible neutral molecule — check H/N count!)`;
-    setMood('side_eye', 'Half-integer or negative IHD violates valence!', e, { dictate: true });
-    return;
-  }
-  const hint = ihd === 0 ? 'Fully saturated acyclic alkane!' : ihd >= 4 ? 'Likely contains a benzene ring (IHD ≥ 4)!' : `${ihd} total rings + π bonds.`;
-  out.textContent = `IHD = ${ihd} → ${hint}`;
-  setMood('celebrate', `IHD is ${ihd}! ${hint}`, e, { dictate: true });
-});
-
-document.getElementById('runFmseBtn').addEventListener('click', (e) => {
-  const F = parseFloat(document.getElementById('fmseF').value);
-  const A = parseFloat(document.getElementById('fmseA').value);
-  const L0 = parseFloat(document.getElementById('fmseL0').value);
-  const dL = parseFloat(document.getElementById('fmseDL').value);
-  const out = document.getElementById('outFmse');
-  if (!(A > 0) || !(L0 > 0) || !(dL > 0) || isNaN(F)) {
-    out.textContent = 'Error: A, L₀, and ΔL must be > 0.';
-    setMood('panic', 'Cannot divide by zero—check area A and length L₀!', e, { dictate: true });
-    return;
-  }
-  const sigma = (F * 1000) / A;
-  const strain = dL / L0;
-  const E = sigma / strain / 1000;
-  out.textContent = `σ = ${sigma.toFixed(1)} MPa · ε = ${strain.toFixed(5)} (${(strain * 100).toFixed(2)}%) · E = ${E.toFixed(1)} GPa`;
-  setMood('celebrate', `Materials Science solid! Stress is ${sigma.toFixed(1)} megapascals and Young's modulus is ${E.toFixed(1)} gigapascals.`, e, { dictate: true });
-});
-
-document.getElementById('runHrBtn').addEventListener('click', (e) => {
-  const age = parseFloat(document.getElementById('hrAge').value);
-  const rest = parseFloat(document.getElementById('hrRest').value);
-  if (!(age > 5 && age < 110) || !(rest > 30 && rest < 140)) {
-    setMood('panic', 'Check your age and resting heart rate!', e, { dictate: true });
-    return;
-  }
-  const mhr = 220 - age;
-  const z60 = Math.round((mhr - rest) * 0.6 + rest);
-  const z80 = Math.round((mhr - rest) * 0.8 + rest);
-  document.getElementById('outHr').textContent = `Max: ${mhr} bpm · Aerobic: ${z60}–${z80} bpm`;
-  setMood('celebrate', `PATHFIT2 zone ready: aim for ${z60} to ${z80} beats per minute!`, e, { dictate: true });
-});
-
-document.getElementById('runConvBtn').addEventListener('click', (e) => {
-  const v = parseFloat(document.getElementById('convVal').value);
-  const t = document.getElementById('convType').value;
-  const out = document.getElementById('outConv');
-  if (isNaN(v)) return;
-  if (t === 'c2k') {
-    const k = v + 273.15;
-    if (k < 0) {
-      out.textContent = 'Below 0 Kelvin!';
-      setMood('panic', 'AAAHHH!! Nothing can go below 0 Kelvin!', e, { dictate: true });
-      return;
-    }
-    out.textContent = `${v} °C = ${k.toFixed(2)} K`;
-  } else if (t === 'atm2kpa') out.textContent = `${v} atm = ${(v * 101.325).toFixed(3)} kPa`;
-  else if (t === 'mm2in') out.textContent = `${v} mm = ${(v / 25.4).toFixed(4)} in`;
-  else out.textContent = `${v} m real → ${((v * 1000) / 50).toFixed(1)} mm on 1:50 CAD paper`;
-  setMood('thinking', `Converted: ${out.textContent}`, e, { dictate: true });
-});
-
-// =========================================================================
-// 9. FORMULA BANK
-// =========================================================================
-function renderFormulas(query = '') {
-  const q = query.trim().toLowerCase();
-  const list = document.getElementById('formulaList');
-  list.innerHTML = '';
-  FORMULAS.filter(
-    (f) => !q || f.subj.toLowerCase().includes(q) || f.name.toLowerCase().includes(q) || f.expr.toLowerCase().includes(q) || f.tip.toLowerCase().includes(q)
-  ).forEach((f) => {
-    const card = document.createElement('div');
-    card.className = 'soft-card';
-    card.style.cssText = 'display:flex;flex-direction:column;gap:0.4rem;';
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
-        <div><span class="tag-badge">${f.subj}</span> <strong class="font-display" style="font-size:0.9rem;color:#2A1740;">${f.name}</strong></div>
-        <button class="copy-f-btn btn-chip" style="padding:0.2rem 0.6rem;font-size:0.72rem;" type="button">Copy</button>
-      </div>
-      <div class="font-chem" style="background:#FFFFFF;border:1.5px solid #E1CEFA;border-radius:12px;padding:0.5rem 0.7rem;font-size:0.82rem;font-weight:700;color:#2A1740;">${f.expr}</div>
-      <div style="font-size:0.76rem;font-weight:700;color:#6B5785;">✦ ${f.tip}</div>
-    `;
-    card.querySelector('.copy-f-btn').addEventListener('click', (e) => {
-      if (navigator.clipboard) navigator.clipboard.writeText(`${f.name}: ${f.expr}`).catch(() => {});
-      e.currentTarget.textContent = 'Copied!';
-      setTimeout(() => { e.currentTarget.textContent = 'Copy'; }, 1000);
-      playBibbleSound('tap');
-    });
-    list.appendChild(card);
-  });
-}
-document.getElementById('formulaSearch').addEventListener('input', (e) => renderFormulas(e.target.value));
-
-// =========================================================================
-// 10. INTERACTIVE QUIZ ENGINE (BUILT-IN + CUSTOM UPLOADED QUIZZES + SAVED SCORES)
-// =========================================================================
-function populateQuizFilter() {
-  const sel = document.getElementById('quizFilter');
-  const prev = sel.value;
-  const subjs = [...new Set(BUILTIN_QUIZZES.filter((q) => q.term === currentTerm).map((q) => q.subj))];
-
-  sel.innerHTML = '';
-  const optAll = document.createElement('option');
-  optAll.value = 'all';
-  optAll.textContent = `All ${CURRICULUM[currentTerm].name}`;
-  sel.appendChild(optAll);
-
-  subjs.forEach((s) => {
-    const o = document.createElement('option');
-    o.value = s;
-    o.textContent = s;
-    sel.appendChild(o);
-  });
-
-  if (savedReviewers.length > 0) {
-    const grp = document.createElement('optgroup');
-    grp.label = 'My Uploaded Quizzes';
-    savedReviewers.forEach((r) => {
-      if (r.quizQuestions?.length) {
-        const o = document.createElement('option');
-        o.value = `rev:${r.id}`;
-        o.textContent = `★ ${r.subjectCode}: ${r.title.slice(0, 32)}`;
-        grp.appendChild(o);
-      }
-    });
-    sel.appendChild(grp);
-  }
-
-  const optBoth = document.createElement('option');
-  optBoth.value = 'both';
-  optBoth.textContent = 'All Terms Combined';
-  sel.appendChild(optBoth);
-
-  if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
-}
-
-function buildQuizPool() {
-  const filter = document.getElementById('quizFilter').value;
-  if (filter.startsWith('rev:')) {
-    const revId = filter.slice(4);
-    const rev = savedReviewers.find((r) => r.id === revId);
-    if (rev?.quizQuestions?.length) {
-      quizPool = rev.quizQuestions.map((q) => ({ ...q, subj: rev.subjectCode, term: rev.term }));
-      currentQuizLabel = rev.title;
-      currentQuizSubjectCode = rev.subjectCode;
-      quizIdx = 0;
-      return;
-    }
-  }
-  if (filter === 'both') {
-    quizPool = [...BUILTIN_QUIZZES];
-    currentQuizLabel = 'All BET Terms';
-    currentQuizSubjectCode = 'BET-ALL';
-  } else if (filter === 'all') {
-    quizPool = BUILTIN_QUIZZES.filter((q) => q.term === currentTerm);
-    currentQuizLabel = CURRICULUM[currentTerm].name;
-    currentQuizSubjectCode = currentTerm.toUpperCase();
-  } else {
-    quizPool = BUILTIN_QUIZZES.filter((q) => q.subj === filter);
-    currentQuizLabel = filter;
-    currentQuizSubjectCode = filter;
-  }
-  quizIdx = 0;
-}
-
-function updateMissedBtn() {
-  const btn = document.getElementById('retryMissedBtn');
-  if (!btn) return;
-  if (missedQuizItems.length > 0) {
-    btn.classList.remove('hidden');
-    btn.textContent = `↻ Drill Missed (${missedQuizItems.length})`;
-  } else {
-    btn.classList.add('hidden');
-  }
-}
-
-function loadNextQuiz(resetPool = false) {
-  if (resetPool || quizPool.length === 0) buildQuizPool();
-  const item = quizPool[quizIdx % quizPool.length];
-  if (!item) return;
-  currentQuizItem = item;
-  quizAnswered = false;
-  document.getElementById('quizTag').textContent = item.subj;
-  document.getElementById('quizQuestion').textContent = item.q;
-  document.getElementById('quizFeedback').classList.add('hidden');
-  const wrap = document.getElementById('quizOptions');
-  wrap.innerHTML = '';
-
-  item.opts.forEach((optText, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn-chip';
-    b.style.cssText = 'width:100%;justify-content:flex-start;text-align:left;border-radius:16px;padding:0.65rem 0.9rem;';
-    b.textContent = `${String.fromCharCode(65 + i)}) ${optText}`;
-    b.addEventListener('click', (e) => {
-      if (quizAnswered) return;
-      quizAnswered = true;
-      quizTotal++;
-      const fb = document.getElementById('quizFeedback');
-      fb.classList.remove('hidden');
-      const letter = String.fromCharCode(65 + item.ans);
-      const rightText = item.opts[item.ans];
-
-      if (i === item.ans) {
-        quizCorrect++;
-        streak++;
-        missedQuizItems = missedQuizItems.filter((m) => m.q !== item.q);
-        updateMissedBtn();
-        b.style.background = '#E3FCEF';
-        b.style.borderColor = '#16A37A';
-        fb.style.background = '#E3FCEF';
-        fb.style.color = '#117A55';
-        fb.textContent = `✓ Hmp-hmp-whee!! Right answer (${letter}: ${rightText}). ${item.exp}`;
-        setMood('celebrate', `Hmp-hmp-whee!! Right answer is ${letter}! ${item.exp}`, e);
-      } else {
-        streak = 0;
-        if (!missedQuizItems.some((m) => m.q === item.q)) {
-          missedQuizItems.push(item);
-        }
-        updateMissedBtn();
-        b.style.background = '#FFE6EE';
-        b.style.borderColor = '#D6337D';
-        const rightBtn = wrap.children[item.ans];
-        if (rightBtn) {
-          rightBtn.style.background = '#E3FCEF';
-          rightBtn.style.borderColor = '#16A37A';
-        }
-        fb.style.background = '#FFE6EE';
-        fb.style.color = '#A11E5A';
-        fb.textContent = `✕ Hmmmph! Right answer: ${letter}) ${rightText}. ${item.exp}`;
-        setMood('side_eye', `Hmmmph! Right answer is ${letter}: ${rightText}. ${item.exp}`, e);
-      }
-      streakBadge.textContent = `🍓 Streak: ${streak}`;
-      document.getElementById('quizScoreText').textContent = `Score: ${quizCorrect} / ${quizTotal}`;
-    });
-    wrap.appendChild(b);
-  });
-}
-
-document.getElementById('retryMissedBtn').addEventListener('click', (e) => {
-  if (missedQuizItems.length === 0) return;
-  quizPool = [...missedQuizItems];
-  quizIdx = 0;
-  quizCorrect = 0;
-  quizTotal = 0;
-  currentQuizLabel = 'Missed Questions Drill';
-  currentQuizSubjectCode = 'DRILL';
-  document.getElementById('quizScoreText').textContent = 'Score: 0 / 0';
-  loadNextQuiz(false);
-  setMood('thinking', `Hmp-hmp! Let’s crush those ${missedQuizItems.length} missed questions together!`, e);
-});
-
-document.getElementById('quizRevealBtn').addEventListener('click', (e) => {
-  if (!currentQuizItem) return;
-  const letter = String.fromCharCode(65 + currentQuizItem.ans);
-  const rightText = currentQuizItem.opts[currentQuizItem.ans];
-  const fb = document.getElementById('quizFeedback');
-  fb.classList.remove('hidden');
-  fb.style.background = '#F3E8FF';
-  fb.style.color = '#2A1740';
-  fb.textContent = `💡 Right Answer: ${letter}) ${rightText} — ${currentQuizItem.exp}`;
-  setMood('thinking', `Hmp-hmp! Right answer: ${letter}) ${rightText}. ${currentQuizItem.exp}`, e);
-});
-
-document.getElementById('quizFilter').addEventListener('change', () => {
-  quizCorrect = 0;
-  quizTotal = 0;
-  document.getElementById('quizScoreText').textContent = 'Score: 0 / 0';
-  loadNextQuiz(true);
-});
-document.getElementById('nextQuizBtn').addEventListener('click', () => {
-  quizIdx++;
-  loadNextQuiz(false);
-  playBibbleSound('hmp');
-});
-
-document.getElementById('saveScoreBtn').addEventListener('click', async (e) => {
-  if (quizTotal === 0) {
-    setMood('side_eye', 'Answer at least 1 question first before saving your score!', e);
-    return;
-  }
-  try {
-    const user = await ensureSignedIn();
-    if (!user) {
-      showAuthBanner('Sign in with Google to save your quiz score.', true);
-      return;
-    }
-    await createUserDoc('quizAttempts', {
-      ownerId: user.uid,
-      subjectCode: currentQuizSubjectCode.slice(0, 40),
-      sourceTitle: currentQuizLabel.slice(0, 160),
-      score: quizCorrect,
-      total: quizTotal,
-      createdAt: Date.now(),
-    });
-    setMood('celebrate', `Saved score ${quizCorrect}/${quizTotal} for ${currentQuizLabel}!`, e);
-  } catch (err) {
-    if (err?.authCode) showAuthBanner(`Sign-in popup could not complete (${err.authCode}).`, true);
-    else showAuthBanner('Could not save quiz score.');
-  }
-});
-
-function renderAttemptsList() {
-  const wrap = document.getElementById('attemptsList');
-  if (!currentUser || savedAttempts.length === 0) {
-    wrap.innerHTML =
-      '<div style="font-size:0.8rem;font-weight:700;color:#6B5785;">Answer questions and tap "Save Score" to keep your quiz history here!</div>';
-    return;
-  }
-  wrap.innerHTML = '';
-  savedAttempts.slice(0, 8).forEach((a) => {
-    const pct = Math.round((a.score / Math.max(1, a.total)) * 100);
-    const row = document.createElement('div');
-    row.className = 'soft-card';
-    row.style.cssText = 'padding:0.55rem 0.8rem;display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;font-weight:700;';
-    const left = document.createElement('span');
-    left.textContent = `${a.subjectCode} · ${a.sourceTitle}`;
-    const right = document.createElement('span');
-    right.className = 'font-chem';
-    right.style.color = pct >= 75 ? '#117A55' : '#D6337D';
-    right.textContent = `${a.score}/${a.total} (${pct}%)`;
-    row.append(left, right);
-    wrap.appendChild(row);
-  });
-}
-
-// =========================================================================
-// 11. VERIFIED RESOURCES & POMODORO TIMER
-// =========================================================================
-function renderResources() {
-  const list = document.getElementById('resourceList');
-  list.innerHTML = '';
-  const ordered = [
-    ...VERIFIED_RESOURCES.filter((r) => r.term === currentTerm),
-    ...VERIFIED_RESOURCES.filter((r) => r.term !== currentTerm),
-  ];
-  ordered.forEach((r) => {
-    const a = document.createElement('a');
-    a.href = r.url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.className = 'soft-card';
-    a.style.cssText = 'display:block;text-decoration:none;color:inherit;';
-    a.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.3rem;">
-        <span class="tag-badge">${r.subj}</span>
-        <span style="font-size:0.72rem;font-weight:800;color:#6B5785;">${r.term === 'second' ? '2nd Term' : '3rd Term'} ↗</span>
-      </div>
-      <div class="font-display" style="font-weight:700;font-size:0.93rem;color:#2A1740;">${r.title}</div>
-      <div style="font-size:0.78rem;font-weight:600;color:#6B5785;margin-top:0.2rem;">${r.desc}</div>
-    `;
-    list.appendChild(a);
-  });
-}
-
 let pomoSeconds = 25 * 60;
 let pomoTimer = null;
 let pomoIsBreak = false;
 
-function updatePomoClock() {
+function updatePomoUI() {
   const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
   const s = String(pomoSeconds % 60).padStart(2, '0');
-  document.getElementById('pomoClock').textContent = `${m}:${s}`;
+  const txt = `${m}:${s}`;
+  document.getElementById('pomoClock').textContent = txt;
+  document.getElementById('topTimerText').textContent = txt;
+  document.getElementById('topTimerPill').classList.toggle('is-running', Boolean(pomoTimer));
 }
+
+const timerModal = document.getElementById('timerModal');
+document.getElementById('topTimerPill').addEventListener('click', () => {
+  playFx('tap');
+  timerModal.classList.remove('hidden');
+});
+document.getElementById('closeTimerModal').addEventListener('click', () => timerModal.classList.add('hidden'));
+timerModal.addEventListener('click', (e) => {
+  if (e.target === timerModal) timerModal.classList.add('hidden');
+});
 
 document.getElementById('pomoStartBtn').addEventListener('click', (e) => {
   if (pomoTimer) {
     clearInterval(pomoTimer);
     pomoTimer = null;
     e.currentTarget.textContent = 'Resume';
+    updatePomoUI();
     return;
   }
   e.currentTarget.textContent = 'Pause';
-  playBibbleSound('tap');
+  playFx('hmp');
   pomoTimer = setInterval(() => {
     if (pomoSeconds > 0) {
       pomoSeconds--;
-      updatePomoClock();
+      updatePomoUI();
     } else {
       clearInterval(pomoTimer);
       pomoTimer = null;
       document.getElementById('pomoStartBtn').textContent = 'Start';
-      setMood('sleepy', 'Time’s up!! Nighty-nighty—drink water and take a 5-minute break!');
+      updatePomoUI();
+      playFx('sleepy');
+      showToast('Time is up! Hydrate and take a 5-minute break.');
     }
   }, 1000);
+  updatePomoUI();
 });
 
 document.getElementById('pomoBreakBtn').addEventListener('click', (e) => {
@@ -1891,15 +2478,11 @@ document.getElementById('pomoBreakBtn').addEventListener('click', (e) => {
   pomoTimer = null;
   pomoIsBreak = !pomoIsBreak;
   pomoSeconds = pomoIsBreak ? 5 * 60 : 25 * 60;
-  document.getElementById('pomoLabel').textContent = pomoIsBreak ? 'Hydration Break' : 'Focus Timer';
+  document.getElementById('pomoLabel').textContent = pomoIsBreak ? 'HYDRATION BREAK' : 'FOCUS TIMER';
   e.currentTarget.textContent = pomoIsBreak ? '25m Focus' : '5m Break';
   document.getElementById('pomoStartBtn').textContent = 'Start';
-  updatePomoClock();
-  setMood(
-    pomoIsBreak ? 'sleepy' : 'welcome',
-    pomoIsBreak ? '5-minute break mode! Step away from the formulas and hydrate!' : '25-minute focus sprint ready—let’s conquer this term!',
-    e
-  );
+  updatePomoUI();
+  playFx(pomoIsBreak ? 'sleepy' : 'hmp');
 });
 
 document.getElementById('pomoResetBtn').addEventListener('click', () => {
@@ -1907,109 +2490,63 @@ document.getElementById('pomoResetBtn').addEventListener('click', () => {
   pomoTimer = null;
   pomoSeconds = pomoIsBreak ? 5 * 60 : 25 * 60;
   document.getElementById('pomoStartBtn').textContent = 'Start';
-  updatePomoClock();
+  updatePomoUI();
 });
 
 // =========================================================================
-// 12. INSTALLABLE APP (PWA) + OFFLINE SERVICE WORKER
+// 14. INSTALLABLE PWA + OFFLINE SERVICE WORKER
 // =========================================================================
 let deferredInstallPrompt = null;
-const installAppBtn = document.getElementById('installAppBtn');
-const resourcesInstallBtn = document.getElementById('resourcesInstallBtn');
 const installModal = document.getElementById('installModal');
-const closeInstallModal = document.getElementById('closeInstallModal');
 const nativeInstallWrap = document.getElementById('nativeInstallWrap');
-const nativeInstallBtn = document.getElementById('nativeInstallBtn');
 const inAppBrowserTip = document.getElementById('inAppBrowserTip');
-const copyAppLinkBtn = document.getElementById('copyAppLinkBtn');
-
-const isStandaloneApp =
-  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-
-if (isStandaloneApp) {
-  installAppBtn?.classList.add('hidden');
-}
 
 function isInAppBrowser() {
-  const ua = navigator.userAgent || '';
-  return /FBAN|FBAV|Messenger|Instagram|TikTok|BytedanceWebview|Line\//i.test(ua);
+  return /FBAN|FBAV|Messenger|Instagram|TikTok|BytedanceWebview|Line\//i.test(navigator.userAgent || '');
 }
 
-async function triggerNativeInstall() {
-  if (!deferredInstallPrompt) return false;
-  deferredInstallPrompt.prompt();
-  const choice = await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
-  nativeInstallWrap?.classList.add('hidden');
-  if (choice?.outcome === 'accepted') {
-    installModal?.classList.add('hidden');
-    installAppBtn?.classList.add('hidden');
-    setMood('celebrate', 'Hmp-hmp-whee!! Bibble’s BET Reviewer is installing to your home screen!');
-  }
-  return true;
-}
-
-function openInstallDialog() {
-  playBibbleSound('hmp');
+async function openInstallFlow() {
+  playFx('hmp');
   if (deferredInstallPrompt) {
-    nativeInstallWrap?.classList.remove('hidden');
-  } else {
-    nativeInstallWrap?.classList.add('hidden');
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (choice?.outcome === 'accepted') {
+      document.getElementById('homeInstallCard').classList.add('hidden');
+      playFx('celebrate');
+      showToast('Installing Bibble BET App!');
+    }
+    return;
   }
-  if (isInAppBrowser()) {
-    inAppBrowserTip?.classList.remove('hidden');
-  } else {
-    inAppBrowserTip?.classList.add('hidden');
-  }
-  installModal?.classList.remove('hidden');
+  nativeInstallWrap.classList.add('hidden');
+  inAppBrowserTip.classList.toggle('hidden', !isInAppBrowser());
+  installModal.classList.remove('hidden');
 }
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
-  if (!isStandaloneApp) {
-    installAppBtn?.classList.remove('hidden');
-    nativeInstallWrap?.classList.remove('hidden');
-  }
+  nativeInstallWrap.classList.remove('hidden');
 });
-
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
-  installModal?.classList.add('hidden');
-  installAppBtn?.classList.add('hidden');
-  setMood('celebrate', 'Hmp-hmp-whee!! Bibble’s BET Reviewer app is now installed on your device!');
+  installModal.classList.add('hidden');
+  document.getElementById('homeInstallCard').classList.add('hidden');
+  playFx('celebrate');
+  showToast('Bibble BET App installed!');
 });
 
-installAppBtn?.addEventListener('click', async () => {
-  if (deferredInstallPrompt) {
-    await triggerNativeInstall();
-  } else {
-    openInstallDialog();
-  }
-});
-
-resourcesInstallBtn?.addEventListener('click', async () => {
-  if (deferredInstallPrompt) {
-    await triggerNativeInstall();
-  } else {
-    openInstallDialog();
-  }
-});
-
-nativeInstallBtn?.addEventListener('click', () => triggerNativeInstall());
-closeInstallModal?.addEventListener('click', () => installModal?.classList.add('hidden'));
-installModal?.addEventListener('click', (e) => {
+document.getElementById('homeInstallBtn').addEventListener('click', openInstallFlow);
+document.getElementById('settingsInstallBtn').addEventListener('click', openInstallFlow);
+document.getElementById('nativeInstallBtn').addEventListener('click', openInstallFlow);
+document.getElementById('closeInstallModal').addEventListener('click', () => installModal.classList.add('hidden'));
+installModal.addEventListener('click', (e) => {
   if (e.target === installModal) installModal.classList.add('hidden');
 });
-
-copyAppLinkBtn?.addEventListener('click', () => {
-  const link = 'https://bibble-cheme-hub.cloud.run';
-  if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
-  copyAppLinkBtn.textContent = '✓ Link Copied!';
-  playBibbleSound('celebrate');
-  setTimeout(() => {
-    copyAppLinkBtn.textContent = '📋 Copy App Link';
-  }, 1800);
+document.getElementById('copyAppLinkBtn').addEventListener('click', () => {
+  if (navigator.clipboard) navigator.clipboard.writeText('https://bibble-cheme-hub.cloud.run').catch(() => {});
+  playFx('celebrate');
+  showToast('Link copied! Paste in Safari or Chrome.');
 });
 
 if ('serviceWorker' in navigator) {
@@ -2019,9 +2556,12 @@ if ('serviceWorker' in navigator) {
 }
 
 // =========================================================================
-// INIT
+// 15. INIT
 // =========================================================================
-document.body.dataset.activeTab = 'home';
-renderFormulas('');
-runMolarMassCalc(null, true);
-applyTerm('second');
+hydrateStaticIcons();
+populateUploadSubjects();
+renderQuickChips();
+renderSavedLibrary();
+appendChat('bibble', 'Hmp-hmp! I\'m Bibble, your fluffy BET ChemE study buddy. Ask me for a molar mass, weak acid pH, projectile range, or open any subject deck!', 'welcome');
+updatePomoUI();
+applyHashRoute();

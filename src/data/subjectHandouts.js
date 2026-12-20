@@ -1,12 +1,34 @@
 /**
- * Rich Study Packs for ALL 13 TUP BET Subjects (Second Term & Third Term):
+ * Rich Study Packs for ALL 19 TUP BET Subjects (First, Second & Third Term):
  * - Downloadable & In-App Review Handout Files (.md/.txt)
  * - Worked Step-by-Step Sample Problems
- * - Extra Flashcards (6 total per subject!)
+ * - Extra Flashcards per subject
  * - Direct Verified External Study Links per Subject
  */
+import { FIRST_TERM, FIRST_TERM_EXTRAS } from './first-term-data.js';
+
+const FIRST_TERM_PACKS = {};
+FIRST_TERM.subjects.forEach((s) => {
+  const ex = FIRST_TERM_EXTRAS[s.code] || {};
+  FIRST_TERM_PACKS[s.code] = {
+    extraCards: ex.extraCards || [],
+    workedProblems: ex.workedProblems || [],
+    handouts: [
+      {
+        fileName: `${s.code.replace(/[^A-Za-z0-9]/g, '_')}_Quick_Review_Sheet.md`,
+        title: `${s.short} — Quick Review & Core Notes`,
+        content: [
+          ...(s.notes || []),
+          ...(ex.workedProblems || []).map((wp) => `${wp.title}: ${wp.problem} -> ${wp.steps.join(' ')}`),
+        ].join('\n'),
+      },
+    ],
+    links: [],
+  };
+});
 
 export const SUBJECT_PACKS = {
+  ...FIRST_TERM_PACKS,
   // ======================= SECOND TERM =======================
   'ACHE1A-T': {
     extraCards: [

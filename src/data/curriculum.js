@@ -1,3 +1,18 @@
+import {
+  FIRST_TERM,
+  FIRST_TERM_QUIZ,
+  FIRST_TERM_FORMULAS,
+} from './first-term-data.js';
+import { ALL_RESOURCES } from './all-resources-data.js';
+
+export function cleanValue(val) {
+  if (val == null) return '—';
+  const s = String(val).trim();
+  if (!s || s === 'CONFIRM') return '—';
+  if (s.startsWith('CONFIRM')) return 'Foundation Mathematics';
+  return s.replace(/\s*\(CONFIRM\)/g, '').replace(/\bCONFIRM\b/g, '—');
+}
+
 export const SPRITES = {
   welcome: '/sprites/bibble_welcome_flask.png',
   side_eye: '/sprites/bibble_side_eye.png',
@@ -8,19 +23,31 @@ export const SPRITES = {
 };
 
 export const MOODS = {
-  welcome: { pill: '✦ Ready to study!', sound: 'poke' },
-  thinking: { pill: '🥽 Lab goggles on', sound: 'tap' },
-  celebrate: { pill: '🍓 Yip-a-loo!!', sound: 'happy' },
-  side_eye: { pill: '👀 Side-eye mode', sound: 'wrong' },
-  panic: { pill: '😱 Math Panic!', sound: 'panic' },
-  sleepy: { pill: '💤 Brain titrated', sound: 'poke' },
+  welcome: { pill: 'Ready to study', sound: 'poke' },
+  thinking: { pill: 'Lab goggles on', sound: 'tap' },
+  celebrate: { pill: 'Yip-a-loo!', sound: 'happy' },
+  side_eye: { pill: 'Side-eye check', sound: 'wrong' },
+  panic: { pill: 'Math panic', sound: 'panic' },
+  sleepy: { pill: 'Hydration break', sound: 'poke' },
+};
+
+const CLEAN_FIRST_TERM = {
+  ...FIRST_TERM,
+  unitsBadge: cleanValue(FIRST_TERM.unitsBadge),
+  subjects: FIRST_TERM.subjects.map((s) => ({
+    ...s,
+    title: cleanValue(s.title),
+    units: cleanValue(s.units),
+    prereq: cleanValue(s.prereq),
+  })),
 };
 
 export const CURRICULUM = {
+  first: CLEAN_FIRST_TERM,
   second: {
     name: 'Second Term',
-    heading: 'Second Term Subjects (SY 2627)',
-    unitsBadge: '16 Units (+3 NSTP)',
+    heading: 'Second Term Subjects',
+    unitsBadge: 'SY 2627 · 16 Units (+3 NSTP)',
     announcement:
       'Second Term it is! 6 subjects: Analytical Chem 1 (Lec & Lab), Calculus 1, Physics (Lec & Lab), PATHFIT 2, Purposive Comm, NSTP 2.',
     quickChips: [
@@ -118,7 +145,7 @@ export const CURRICULUM = {
       {
         code: 'PATHFIT2-T',
         short: 'PATHFIT 2',
-        title: 'Exercise-Based Fitness Activities',
+        title: 'Physical Activities Towards Health and Fitness 2: Exercise-based Fitness Activities',
         units: '2 Units',
         prereq: 'PATHFIT1-T',
         notes: [
@@ -274,7 +301,7 @@ export const CURRICULUM = {
         short: 'Organic Chem 1',
         title: 'Organic Chemistry 1 (Lec & Lab)',
         units: '2u Lec + 1u Lab',
-        prereq: 'General / Analytical Chem',
+        prereq: 'None listed',
         notes: [
           'Bonding & Hybridization: sp³ (tetrahedral 109.5°), sp² (trigonal planar 120°), sp (linear 180°).',
           'Functional Groups & IUPAC Naming: Alkanes, alkenes, alkynes, alcohols, ethers, aldehydes, ketones, carboxylic acids, esters, amines.',
@@ -301,7 +328,7 @@ export const CURRICULUM = {
         short: 'Materials Science',
         title: 'Fundamental Materials Science and Engineering',
         units: '3 Units',
-        prereq: 'Physics / Chemistry',
+        prereq: 'None listed',
         notes: [
           'Crystal Structures: SC (APF 0.52), BCC (2 atoms/cell, APF 0.68), FCC (4 atoms/cell, APF 0.74), HCP (APF 0.74).',
           'Theoretical Density: ρ = (n · A) / (V_c · N_A), where N_A = 6.022×10²³ atoms/mol.',
@@ -380,9 +407,9 @@ export const CURRICULUM = {
       {
         code: 'PATHFIT3-T',
         short: 'PATHFIT 3',
-        title: 'Menu of Dances',
+        title: 'Physical Activities Towards Health and Fitness 3: Menu of Dances',
         units: '2 Units',
-        prereq: 'PATHFIT2-T',
+        prereq: 'None listed',
         notes: [
           'Fundamental Positions: The 5 basic arm and feet positions in Philippine folk dance.',
           'Time Signatures: 2/4 (Tinikling/Polka/Touch Step), 3/4 (Waltz/Mazurka/Cariñosa), 4/4 (Modern/Ballroom).',
@@ -408,26 +435,32 @@ export const CURRICULUM = {
   },
 };
 
+const SECOND_THIRD_FORMULAS = [
+  { term: 'second', subj: 'ACHE1A-T', name: 'Weak Acid pH (Quadratic)', expr: 'Ka = [H⁺]² / (C₀ − [H⁺])  |  pH = −log₁₀[H⁺]', tip: 'Use exact quadratic when [H⁺]/C₀ > 5%!' },
+  { term: 'second', subj: 'ACHE1A-T', name: 'Henderson–Hasselbalch Buffer', expr: 'pH = pKa + log₁₀([A⁻] / [HA])', tip: 'Optimal buffer range: pKa ± 1' },
+  { term: 'second', subj: 'ACHE1AL-T', name: 'Dilution & Titration', expr: 'C₁V₁ = C₂V₂  |  N₁V₁ = N₂V₂', tip: 'Keep V₁ and V₂ in matching volume units (mL or L).' },
+  { term: 'second', subj: 'ACHE1AL-T', name: 'Sample SD & %RSD', expr: 's = √[ Σ(xᵢ − x̄)² / (n − 1) ]  |  %RSD = (s / x̄) × 100%', tip: 'Measures lab precision (repeatability).' },
+  { term: 'third', subj: 'ACHE2A-T', name: 'Beer–Lambert Law (UV-Vis)', expr: 'A = ε · b · c  |  A = −log₁₀(T) = 2 − log₁₀(%T)', tip: 'Valid for dilute, monochromatic, non-scattering solutions.' },
+  { term: 'third', subj: 'ACHE2A-T', name: 'Nernst Equation (25°C)', expr: 'E = E° − (0.05916 / n) · log₁₀(Q)', tip: 'Essential for potentiometry and redox titrations.' },
+  { term: 'third', subj: 'ACHE2A-T', name: 'Chromatography k’ & Plates N', expr: 'k’ = (tᵣ − tₘ) / tₘ  |  N = 16 · (tᵣ / W)²', tip: 'Higher N = sharper peaks & better separation.' },
+  { term: 'second', subj: 'MATH1-T', name: 'Chain & Quotient Rules', expr: '(f∘g)’ = f’(g(x))·g’(x)  |  (u/v)’ = (v·u’ − u·v’) / v²', tip: 'Never forget the inner derivative g’(x)!' },
+  { term: 'third', subj: 'MATH2-T', name: 'Integration by Parts (LIATE)', expr: '∫ u dv = u·v − ∫ v du', tip: 'LIATE: Log, Inverse trig, Algebraic, Trig, Exp.' },
+  { term: 'second', subj: 'PHYSTECH-T', name: 'Projectile Motion (Level)', expr: 'R = (v₀²·sin 2θ)/g  |  H = (v₀²·sin²θ)/(2g)  |  T = (2v₀·sin θ)/g', tip: 'Convert θ from degrees to radians in calculators/code.' },
+  { term: 'second', subj: 'PHYSTECH-T', name: 'Energy, Pressure & Ohm’s Law', expr: 'KE = ½mv²  |  P = ρgh  |  V = I·R', tip: '1 Joule = 1 N·m = 1 kg·m²/s².' },
+  { term: 'third', subj: 'OCHE131-LEC-T', name: 'Degree of Unsaturation (IHD)', expr: 'IHD = (2C + 2 + N − H − X) / 2', tip: 'Each ring or π bond adds +1 (benzene = 4).' },
+  { term: 'third', subj: 'FMSE-T', name: 'Stress, Strain & Crystal Density', expr: 'σ = F/A₀  |  ε = ΔL/L₀  |  ρ = (n·A) / (V_c·N_A)', tip: '1 MPa = 1 N/mm² (huge shortcut!).' },
+  { term: 'third', subj: 'FMSE-T', name: 'Binary Phase Lever Rule', expr: 'W_α = (C_β − C₀) / (C_β − C_α)', tip: 'Opposite lever arm divided by total tie-line length.' },
+  { term: 'third', subj: 'CAD1L-T', name: 'AutoCAD Top Shortcuts', expr: 'L (Line) · PL (Pline) · O (Offset) · TR (Trim) · F (Fillet) · MI (Mirror) · F3 (OSNAP) · F8 (ORTHO)', tip: 'Use @dist<angle for relative polar lines!' },
+  { term: 'second', subj: 'PATHFIT2-T', name: 'Karvonen Target Heart Rate', expr: 'THR = [(220 − Age − RHR) × Intensity] + RHR', tip: 'Aerobic zone is typically 60%–80%.' },
+];
+
 export const FORMULAS = [
-  { subj: 'ACHE1A-T', name: 'Weak Acid pH (Quadratic)', expr: 'Ka = [H⁺]² / (C₀ − [H⁺])  |  pH = −log₁₀[H⁺]', tip: 'Use exact quadratic when [H⁺]/C₀ > 5%!' },
-  { subj: 'ACHE1A-T', name: 'Henderson–Hasselbalch Buffer', expr: 'pH = pKa + log₁₀([A⁻] / [HA])', tip: 'Optimal buffer range: pKa ± 1' },
-  { subj: 'ACHE1AL-T', name: 'Dilution & Titration', expr: 'C₁V₁ = C₂V₂  |  N₁V₁ = N₂V₂', tip: 'Keep V₁ and V₂ in matching volume units (mL or L).' },
-  { subj: 'ACHE1AL-T', name: 'Sample SD & %RSD', expr: 's = √[ Σ(xᵢ − x̄)² / (n − 1) ]  |  %RSD = (s / x̄) × 100%', tip: 'Measures lab precision (repeatability).' },
-  { subj: 'ACHE2A-T', name: 'Beer–Lambert Law (UV-Vis)', expr: 'A = ε · b · c  |  A = −log₁₀(T) = 2 − log₁₀(%T)', tip: 'Valid for dilute, monochromatic, non-scattering solutions.' },
-  { subj: 'ACHE2A-T', name: 'Nernst Equation (25°C)', expr: 'E = E° − (0.05916 / n) · log₁₀(Q)', tip: 'Essential for potentiometry and redox titrations.' },
-  { subj: 'ACHE2A-T', name: 'Chromatography k’ & Plates N', expr: 'k’ = (tᵣ − tₘ) / tₘ  |  N = 16 · (tᵣ / W)²', tip: 'Higher N = sharper peaks & better separation.' },
-  { subj: 'MATH1-T', name: 'Chain & Quotient Rules', expr: '(f∘g)’ = f’(g(x))·g’(x)  |  (u/v)’ = (v·u’ − u·v’) / v²', tip: 'Never forget the inner derivative g’(x)!' },
-  { subj: 'MATH2-T', name: 'Integration by Parts (LIATE)', expr: '∫ u dv = u·v − ∫ v du', tip: 'LIATE: Log, Inverse trig, Algebraic, Trig, Exp.' },
-  { subj: 'PHYSTECH-T', name: 'Projectile Motion (Level)', expr: 'R = (v₀²·sin 2θ)/g  |  H = (v₀²·sin²θ)/(2g)  |  T = (2v₀·sin θ)/g', tip: 'Convert θ from degrees to radians in calculators/code.' },
-  { subj: 'PHYSTECH-T', name: 'Energy, Pressure & Ohm’s Law', expr: 'KE = ½mv²  |  P = ρgh  |  V = I·R', tip: '1 Joule = 1 N·m = 1 kg·m²/s².' },
-  { subj: 'OCHE131', name: 'Degree of Unsaturation (IHD)', expr: 'IHD = (2C + 2 + N − H − X) / 2', tip: 'Each ring or π bond adds +1 (benzene = 4).' },
-  { subj: 'FMSE-T', name: 'Stress, Strain & Crystal Density', expr: 'σ = F/A₀  |  ε = ΔL/L₀  |  ρ = (n·A) / (V_c·N_A)', tip: '1 MPa = 1 N/mm² (huge shortcut!).' },
-  { subj: 'FMSE-T', name: 'Binary Phase Lever Rule', expr: 'W_α = (C_β − C₀) / (C_β − C_α)', tip: 'Opposite lever arm divided by total tie-line length.' },
-  { subj: 'CAD1L-T', name: 'AutoCAD Top Shortcuts', expr: 'L (Line) · PL (Pline) · O (Offset) · TR (Trim) · F (Fillet) · MI (Mirror) · F3 (OSNAP) · F8 (ORTHO)', tip: 'Use @dist<angle for relative polar lines!' },
-  { subj: 'PATHFIT2-T', name: 'Karvonen Target Heart Rate', expr: 'THR = [(220 − Age − RHR) × Intensity] + RHR', tip: 'Aerobic zone is typically 60%–80%.' },
+  ...FIRST_TERM_FORMULAS.map((f) => ({ term: 'first', ...f })),
+  ...SECOND_THIRD_FORMULAS,
 ];
 
 export const BUILTIN_QUIZZES = [
+  ...FIRST_TERM_QUIZ,
   { term: 'second', subj: 'ACHE1A-T', q: 'Which combination creates an effective acid–base buffer solution?', opts: ['Strong acid (HCl) + NaCl', 'Weak acid (CH₃COOH) + its conjugate base (CH₃COONa)', 'Strong acid (HCl) + strong base (NaOH)', 'Pure distilled water + KCl'], ans: 1, exp: 'A buffer requires a weak acid/base paired with its conjugate salt to neutralize added H⁺ or OH⁻.' },
   { term: 'second', subj: 'ACHE1A-T', q: 'What volume of 2.0 M HCl stock is needed to prepare 500 mL of 0.20 M HCl?', opts: ['25 mL', '50 mL', '100 mL', '200 mL'], ans: 1, exp: 'Using C₁V₁ = C₂V₂: V₁ = (0.20 × 500) / 2.0 = 50 mL.' },
   { term: 'second', subj: 'ACHE1A-T', q: 'In analytical chemistry lab statistics, %RSD (Relative Standard Deviation) primarily measures:', opts: ['Accuracy', 'Precision (repeatability)', 'Sensitivity', 'Detection limit'], ans: 1, exp: 'SD and %RSD measure how tightly grouped replicate measurements are (precision).' },
@@ -452,15 +485,93 @@ export const BUILTIN_QUIZZES = [
   { term: 'third', subj: 'PATHFIT3-T', q: 'Which Philippine folk dance arm movement turns the hand gracefully from the wrist?', opts: ['Hayon-hayon', 'Kumintang', 'Bilao', 'Salok'], ans: 1, exp: 'Kumintang is the graceful wrist-turning gesture in Filipino folk dances.' },
 ];
 
-export const VERIFIED_RESOURCES = [
-  { term: 'second', subj: 'ACHE1A / ACHE2A', title: 'Analytical Chemistry 2.1 by David Harvey (Chemistry LibreTexts)', desc: 'Complete free university textbook covering equilibrium, gravimetry, titrations, spectrophotometry, electrochemistry & chromatography.', url: 'https://chem.libretexts.org/Bookshelves/Analytical_Chemistry/Analytical_Chemistry_2.1_by_David_Harvey' },
-  { term: 'second', subj: 'MATH1-T', title: 'Paul’s Online Math Notes — Calculus I (Lamar University)', desc: 'Crystal-clear notes, worked examples, and downloadable cheat sheets for limits, derivatives, chain rule & optimization.', url: 'https://tutorial.math.lamar.edu/classes/calci/calci.aspx' },
-  { term: 'third', subj: 'MATH2-T', title: 'Paul’s Online Math Notes — Calculus II (Lamar University)', desc: 'Step-by-step tutorials on integration by parts, trig sub, partial fractions, volumes, and infinite series.', url: 'https://tutorial.math.lamar.edu/classes/calcii/calcii.aspx' },
-  { term: 'second', subj: 'PHYSTECH-T', title: 'OpenStax University Physics Volume 1 (Free Textbook)', desc: 'Peer-reviewed open textbook for vectors, kinematics, projectile motion, Newton’s laws, energy, and fluid statics.', url: 'https://openstax.org/details/books/university-physics-volume-1' },
-  { term: 'third', subj: 'OCHE131', title: 'OpenStax Organic Chemistry (McMurry 10e via LibreTexts)', desc: 'Full open-access Organic Chemistry textbook: bonding, stereochemistry, functional groups, reactions, and mechanisms.', url: 'https://chem.libretexts.org/Bookshelves/Organic_Chemistry/Organic_Chemistry_(OpenStax)' },
-  { term: 'third', subj: 'FMSE-T', title: 'Engineering LibreTexts — Materials Science Bookshelf', desc: 'Free open modules covering crystal lattices (BCC/FCC/HCP), stress-strain curves, diffusion, polymers & phase diagrams.', url: 'https://eng.libretexts.org/Bookshelves/Materials_Science' },
-  { term: 'third', subj: 'CAD1L-T', title: 'Autodesk Official: The Hitchhiker’s Guide to AutoCAD', desc: 'Official Autodesk visual guide to essential 2D commands, precision OSNAP, layers, dimensioning, and plotting.', url: 'https://help.autodesk.com/view/ACD/2025/ENU/?contextId=HITCHHIKERSGUIDETOAUTOCADBASICS' },
-  { term: 'second', subj: 'GEC5-T', title: 'CHED Official Purposive Communication Course Guide (PDF)', desc: 'Commission on Higher Education syllabus, communication models, multimodal tasks, and workplace writing outcomes.', url: 'https://legacy.ched.gov.ph/wp-content/uploads/2017/10/Purposive-Communication.pdf' },
-  { term: 'second', subj: 'NSTP2-T', title: 'Republic Act No. 9163 — NSTP Act of 2001 (LawPhil)', desc: 'Official Philippine statutory text governing CWTS, LTS, and ROTC civic welfare service.', url: 'https://www.lawphil.net/statutes/repacts/ra2002/ra_9163_2002.html' },
-  { term: 'third', subj: 'GEC6-T', title: 'CHED Official Art Appreciation Course Guide (PDF)', desc: 'CHED GEC framework covering art assumptions, elements/principles, Philippine indigenous arts, GAMABA & soul-making.', url: 'https://legacy.ched.gov.ph/wp-content/uploads/2017/10/ARTAPPRECIATION.pdf' },
-];
+export { ALL_RESOURCES };
+export const VERIFIED_RESOURCES = ALL_RESOURCES;
+
+export const DAILY_QUESTS = {
+  first: [
+    {
+      id: 'q-first-chet',
+      subj: 'CHET-T',
+      topic: 'Stoichiometry & Limiting Reagent',
+      ruleTitle: 'Mole & Yield Balance',
+      equation: 'n = m / M  ·  %Yield = (Actual / Theoretical) × 100%',
+      ruleExplain: 'Always convert reactant masses to moles first; the reactant producing fewer moles of product limits the entire reaction.',
+      exampleTitle: 'Hydrogen + Oxygen Reactor',
+      exampleIntro: '4.00 g H₂ reacts with 16.0 g O₂ in a batch vessel (2H₂ + O₂ → 2H₂O).',
+      flow: ['4.00 g H₂ (1.98 mol)', 'Reactor (2:1 ratio)', '18.0 g H₂O (1.00 mol)'],
+      exampleResult: 'O₂ (0.500 mol) runs out first → 18.0 g H₂O formed.',
+      tip: 'Draw a quick mole ratio box before calculating mass—never compare grams directly!',
+    },
+    {
+      id: 'q-first-fem',
+      subj: 'FEM-T',
+      topic: 'Quadratics & Discriminant',
+      ruleTitle: 'Quadratic Formula',
+      equation: 'x = (−b ± √(b² − 4ac)) / (2a)',
+      ruleExplain: 'The discriminant Δ = b² − 4ac tells you immediately whether roots are real, repeated, or complex.',
+      exampleTitle: 'Solving 2x² − 3x − 2 = 0',
+      exampleIntro: 'Identify coefficients a = 2, b = −3, c = −2 and plug into Δ.',
+      flow: ['Δ = (−3)² − 4(2)(−2)', '√Δ = √25 = 5', 'x = 2 or x = −1/2'],
+      exampleResult: 'Two distinct real roots: x = 2 and x = −0.5.',
+      tip: 'Check the sign of −4ac carefully when c is negative—two negatives add!',
+    },
+  ],
+  second: [
+    {
+      id: 'q-second-ache1',
+      subj: 'ACHE1A-T',
+      topic: 'Acid–Base Buffers & Dilutions',
+      ruleTitle: 'Henderson–Hasselbalch Equation',
+      equation: 'pH = pKₐ + log₁₀([A⁻] / [HA])',
+      ruleExplain: 'A buffer pairs a weak acid with its conjugate base to resist pH shifts whenever small amounts of acid or base enter.',
+      exampleTitle: 'The Acetate Buffer Tank',
+      exampleIntro: 'Mix 0.15 M CH₃COONa ([A⁻]) with 0.10 M CH₃COOH ([HA]), pKₐ = 4.74.',
+      flow: ['0.15 M Base [A⁻]', 'Buffer Mix (Ratio 1.5)', 'pH = 4.74 + 0.18 = 4.92'],
+      exampleResult: 'pH = 4.92 (within the optimal pKₐ ± 1 window).',
+      tip: 'When [A⁻] = [HA], log₁₀(1) = 0, so pH equals pKₐ exactly—maximum buffer capacity!',
+    },
+    {
+      id: 'q-second-phys',
+      subj: 'PHYSTECH-T',
+      topic: '2D Projectile Motion',
+      ruleTitle: 'Level-Ground Range',
+      equation: 'R = (v₀² · sin 2θ) / g',
+      ruleExplain: 'Horizontal velocity stays constant while gravity accelerates downward at g = 9.81 m/s².',
+      exampleTitle: 'Launch at 20 m/s, 30°',
+      exampleIntro: 'Resolve velocity into vₓ = 17.32 m/s and vᵧ = 10.0 m/s.',
+      flow: ['v₀ = 20 m/s, θ = 30°', 'Flight T = 2.04 s', 'Range R = 35.31 m'],
+      exampleResult: 'R = 35.31 m, Max Height H = 5.10 m.',
+      tip: 'Check that your calculator is in DEG mode (not RAD) before taking sin(2θ)!',
+    },
+  ],
+  third: [
+    {
+      id: 'q-third-ache2',
+      subj: 'ACHE2A-T',
+      topic: 'Beer–Lambert Spectrophotometry',
+      ruleTitle: 'UV-Vis Absorbance Law',
+      equation: 'A = ε · b · c  ·  A = 2 − log₁₀(%T)',
+      ruleExplain: 'Absorbance grows linearly with concentration c and cuvette path length b for dilute solutions.',
+      exampleTitle: 'UV-Vis Cuvette Readout',
+      exampleIntro: 'A sample gives A = 0.482 in a 1.0 cm cell with ε = 12,500 L/(mol·cm).',
+      flow: ['Incident Beam I₀', '1.0 cm Cuvette (A=0.482)', 'c = 38.56 µM (%T = 33%)'],
+      exampleResult: 'c = 3.856 × 10⁻⁵ mol/L = 38.56 µM.',
+      tip: 'Keep absorbance between 0.1 and 1.0 for the smallest relative concentration error!',
+    },
+    {
+      id: 'q-third-fmse',
+      subj: 'FMSE-T',
+      topic: 'Stress, Strain & Crystal Packing',
+      ruleTitle: 'Hooke’s Law (Elastic Region)',
+      equation: 'σ = F / A₀  ·  ε = ΔL / L₀  ·  E = σ / ε',
+      ruleExplain: 'Engineering stress over strain gives Young’s Modulus E, measuring material stiffness.',
+      exampleTitle: 'Steel Tensile Coupon',
+      exampleIntro: 'A 45 kN tensile load pulls a 150 mm² steel bar (L₀ = 200 mm) by ΔL = 0.30 mm.',
+      flow: ['Load F = 45,000 N', 'Area A = 150 mm²', 'σ = 300 MPa · E = 200 GPa'],
+      exampleResult: 'σ = 300 MPa, ε = 0.0015, E = 200 GPa (classic steel!).',
+      tip: 'Shortcut: 1 N / mm² equals 1 MPa directly—no messy 10⁻⁶ conversions needed!',
+    },
+  ],
+};
+

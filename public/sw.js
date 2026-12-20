@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bibble-bet-app-v1';
+const CACHE_NAME = 'bibble-bet-app-v2';
 
 const PRECACHE_URLS = [
   '/',
