@@ -836,23 +836,8 @@
         </div>
         <div class="row-gap-2">
           <button id="chatClearBtn" class="icon-sq-btn" type="button" aria-label="Start new chat" title="New chat"></button>
-          <button id="chatKeyBtn" class="icon-sq-btn" type="button" aria-label="Gemini API key settings" title="Gemini API key"></button>
           <button id="chatSoundBtn" class="icon-sq-btn" type="button" aria-label="Toggle sound effects"></button>
           <button id="closeTalkBtn" class="icon-sq-btn" type="button" aria-label="Close chat" title="Close (Esc)"></button>
-        </div>
-      </div>
-
-      <!-- Optional Collapsible Gemini AI Key Drawer (stored only in browser localStorage) -->
-      <div id="chatKeyDrawer" class="chat-key-drawer hidden">
-        <div class="caption">
-          <strong>Gemini AI Key</strong> (optional): Get a free key at
-          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="link-btn">Google AI Studio</a>
-          to unlock full Gemini Flash AI answers if not set on the server.
-        </div>
-        <div class="row-gap-8">
-          <input id="chatKeyInput" class="bet-input chat-key-input" type="password" placeholder="Paste AIza... Gemini API key" autocomplete="off" aria-label="Gemini API key" />
-          <button id="chatKeySaveBtn" class="btn-secondary btn-sm" type="button">Save</button>
-          <button id="chatKeyClearBtn" class="outline-chip-btn btn-sm" type="button">Clear</button>
         </div>
       </div>
 
@@ -865,11 +850,33 @@
 
       <form id="chatForm" class="chat-input-bar">
         <input id="chatFileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json,image/png,image/jpeg,image/webp" class="hidden" aria-label="Upload PDF, DOCX, text, or image for Bibble" />
+        <input id="chatCameraInput" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo with camera for Bibble" />
         <button id="chatAttachBtn" class="chat-attach-btn" type="button" aria-label="Attach a file or image" title="Attach PDF, DOCX, notes, or image"></button>
-        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble or attach a file..." autocomplete="off" aria-label="Ask Bibble a question" />
+        <button id="chatCameraBtn" class="chat-attach-btn" type="button" aria-label="Take a photo with camera" title="Take photo of a problem"></button>
+        <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble, attach or snap..." autocomplete="off" aria-label="Ask Bibble a question" />
         <button id="chatSendBtn" class="chat-send-btn" type="submit" aria-label="Send message"></button>
       </form>
     </aside>
+  </div>
+
+  <!-- CAMERA CAPTURE MODAL (Desktop Webcam; phones open native rear camera directly) -->
+  <div id="cameraModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cameraModalTitle">
+    <div class="bottom-sheet-card">
+      <div class="section-row">
+        <div>
+          <div class="overline">BIBBLE CAMERA</div>
+          <h2 id="cameraModalTitle" class="section-title">Snap a problem or notes</h2>
+        </div>
+        <button id="closeCameraModal" class="icon-sq-btn" type="button" aria-label="Close camera"></button>
+      </div>
+      <div class="camera-video-wrap">
+        <video id="cameraVideo" class="camera-video" autoplay playsinline muted></video>
+      </div>
+      <div class="row-gap-8">
+        <button id="cameraSnapBtn" class="btn-primary flex-1" type="button">Snap photo</button>
+        <button id="cameraFallbackBtn" class="outline-chip-btn btn-sm" type="button">Choose photo</button>
+      </div>
+    </div>
   </div>
 
   <!-- FLOATING 56px 3D BIBBLE BUTTON (Mobile/Tablet <1024px) -->

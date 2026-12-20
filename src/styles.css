@@ -1804,10 +1804,11 @@ button, input, select, textarea, a {
 }
 .chat-inline-action:hover { border-color: var(--accent-berry); background: var(--accent-blush); }
 
-/* Chat File / Image Attachment Button & Preview Chip */
+/* Chat File & Camera Attachment Buttons & Preview Chip */
+.chat-input-bar { gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
 .chat-attach-btn {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: 999px;
   border: 1px solid var(--border-chip);
   background: var(--bg-soft);
@@ -1828,6 +1829,20 @@ button, input, select, textarea, a {
   border-color: var(--accent-berry);
   background: var(--accent-blush);
   color: var(--accent-berry);
+}
+.camera-video-wrap {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--ink-plum);
+  border: 1px solid var(--border-soft);
+}
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .chat-attach-preview {
   padding: 8px 14px 4px;

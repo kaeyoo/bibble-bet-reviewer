@@ -12,6 +12,20 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [2.3.2] - 2026-12-20
+
+### Added
+- **Camera Photo Capture Button Beside Attach File (`index.html`, `src/main.js`, `src/styles.css`, `src/lib/icons.js`):**
+  - Added a Camera icon button (`#chatCameraBtn`) right beside the paperclip attach button in Talk to Bibble.
+  - Opens the native rear camera (`capture="environment"`) directly on mobile phones and a live webcam capture modal with **Snap photo** on desktop (with automatic fallback to photo picker).
+  - Automatically compresses high-resolution camera photos to lightweight JPEG (max 1600px) in-browser so 12MP phone shots upload fast and reliably for Bibble to read and solve.
+
+### Removed
+- Removed the **Gemini API Key** icon button and key drawer from Talk to Bibble so the chat header stays clean and distraction-free.
+- Bumped Service Worker cache (`public/sw.js`) to `bibble-bet-app-v2.3.2`.
+
+---
+
 ## [2.3.1] - 2026-12-20
 
 ### Fixed

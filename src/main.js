@@ -230,9 +230,10 @@ function hydrateStaticIcons() {
   document.getElementById('closeTalkBtn').innerHTML = iconSvg('x', 20);
   document.getElementById('closeTimerModal').innerHTML = iconSvg('x', 20);
   document.getElementById('closeInstallModal').innerHTML = iconSvg('x', 20);
+  document.getElementById('closeCameraModal').innerHTML = iconSvg('x', 20);
   document.getElementById('chatClearBtn').innerHTML = iconSvg('refresh', 18);
-  document.getElementById('chatKeyBtn').innerHTML = iconSvg('keyRound', 18);
-  document.getElementById('chatAttachBtn').innerHTML = iconSvg('paperclip', 19);
+  document.getElementById('chatAttachBtn').innerHTML = iconSvg('paperclip', 18);
+  document.getElementById('chatCameraBtn').innerHTML = iconSvg('camera', 18);
   document.getElementById('chatSendBtn').innerHTML = iconSvg('send', 19);
   syncSoundButtons();
 }
@@ -2266,34 +2267,28 @@ document.getElementById('progDrillBtn').addEventListener('click', () => {
 const talkSheet = document.getElementById('talkSheet');
 const talkBackdrop = document.getElementById('talkBackdrop');
 const chatLog = document.getElementById('chatLog');
-const GEMINI_KEY_STORAGE = 'bibble_gemini_user_key_v1';
-const GEMINI_MODEL_CLIENT = 'gemini-3.5-flash-lite';
 
 let serverGeminiReady = false;
 let chatHistory = [];
 let chatBusy = false;
+let activeCameraStream = null;
 
-function getSavedUserGeminiKey() {
-  try {
-    return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
-  } catch {
-    return '';
+function stopCameraStream() {
+  if (activeCameraStream) {
+    activeCameraStream.getTracks().forEach((t) => t.stop());
+    activeCameraStream = null;
   }
+  const vid = document.getElementById('cameraVideo');
+  if (vid) vid.srcObject = null;
+  document.getElementById('cameraModal')?.classList.add('hidden');
 }
 
 function updateAiStatusBadge() {
   const badge = document.getElementById('chatAiBadge');
   const status = document.getElementById('chatStatusText');
-  const hasUserKey = Boolean(getSavedUserGeminiKey());
-  if (serverGeminiReady || hasUserKey) {
-    badge.textContent = 'AI';
-    badge.classList.add('is-live');
-    status.textContent = 'Your ChemE study buddy · Ask anything';
-  } else {
-    badge.textContent = 'AI';
-    badge.classList.remove('is-live');
-    status.textContent = 'Tap key icon for AI key';
-  }
+  badge.textContent = 'AI';
+  badge.classList.toggle('is-live', serverGeminiReady);
+  status.textContent = serverGeminiReady ? 'Your ChemE study buddy · Ask anything' : 'Your ChemE study buddy';
 }
 
 async function checkGeminiServerStatus() {
@@ -2338,7 +2333,9 @@ talkBackdrop.addEventListener('click', closeTalkSheet);
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (talkSheet.classList.contains('is-open')) {
+  if (!document.getElementById('cameraModal')?.classList.contains('hidden')) {
+    stopCameraStream();
+  } else if (talkSheet.classList.contains('is-open')) {
     playFx('tap');
     closeTalkSheet();
   } else if (!document.getElementById('timerModal')?.classList.contains('hidden')) {
@@ -2359,41 +2356,6 @@ document.getElementById('chatAvatarPokeBtn').addEventListener('click', (e) => {
   playFx('poke', e.currentTarget);
 });
 
-// Collapsible Gemini API Key drawer
-const chatKeyDrawer = document.getElementById('chatKeyDrawer');
-const chatKeyInput = document.getElementById('chatKeyInput');
-document.getElementById('chatKeyBtn').addEventListener('click', () => {
-  playFx('tap');
-  chatKeyInput.value = getSavedUserGeminiKey();
-  chatKeyDrawer.classList.toggle('hidden');
-  if (!chatKeyDrawer.classList.contains('hidden')) chatKeyInput.focus();
-});
-document.getElementById('chatKeySaveBtn').addEventListener('click', () => {
-  const val = chatKeyInput.value.trim();
-  if (!val) {
-    showToast('Paste your Gemini API key first.');
-    playFx('side_eye');
-    return;
-  }
-  try {
-    localStorage.setItem(GEMINI_KEY_STORAGE, val);
-  } catch {}
-  chatKeyDrawer.classList.add('hidden');
-  updateAiStatusBadge();
-  playFx('berry', document.getElementById('chatKeyBtn'));
-  showToast('Gemini AI key saved locally! Ask Bibble anything.');
-});
-document.getElementById('chatKeyClearBtn').addEventListener('click', () => {
-  try {
-    localStorage.removeItem(GEMINI_KEY_STORAGE);
-  } catch {}
-  chatKeyInput.value = '';
-  chatKeyDrawer.classList.add('hidden');
-  updateAiStatusBadge();
-  playFx('tap');
-  showToast('Saved Gemini key cleared.');
-});
-
 // Reset conversation ("New chat")
 document.getElementById('chatClearBtn').addEventListener('click', () => {
   chatHistory = [];
@@ -2401,7 +2363,7 @@ document.getElementById('chatClearBtn').addEventListener('click', () => {
   playFx('giggle');
   appendChat(
     'bibble',
-    'Hmp-hmp! Fresh lab notebook ready! Ask me **anything** — ChemE problems, calculus, physics, AutoCAD, essays, Taglish explanations, or general questions!',
+    'Hmp-hmp! Fresh lab notebook ready! Ask me **anything** — ChemE problems, calculus, physics, AutoCAD, attach a file, or snap a photo!',
     'welcome',
     { silent: true }
   );
@@ -2670,51 +2632,75 @@ function renderChatAttachmentPreview() {
   wrap.appendChild(chip);
 }
 
-document.getElementById('chatAttachBtn').addEventListener('click', () => {
-  playFx('tap');
-  document.getElementById('chatFileInput').click();
-});
+async function compressImageToAttachment(fileOrBlob, fileName = 'camera-photo.jpg') {
+  const rawUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read image.'));
+    reader.readAsDataURL(fileOrBlob);
+  });
 
-document.getElementById('chatFileInput').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const maxBytes = 6 * 1024 * 1024;
-  if (file.size > maxBytes) {
-    showToast('File is too large (max 6 MB).');
-    playFx('side_eye');
-    e.target.value = '';
-    return;
-  }
-
+  // Resize large camera photos (e.g. 12MP phone shots) to max 1600px JPEG for fast upload
   try {
-    if (/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
-      if (file.size > 4 * 1024 * 1024) {
-        showToast('Image is too large (max 4 MB).');
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = rawUrl;
+    });
+    const maxDim = 1600;
+    let { width, height } = img;
+    if (width > maxDim || height > maxDim || fileOrBlob.size > 1.5 * 1024 * 1024) {
+      const scale = Math.min(1, maxDim / Math.max(width, height));
+      width = Math.max(1, Math.round(width * scale));
+      height = Math.max(1, Math.round(height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      const jpegUrl = canvas.toDataURL('image/jpeg', 0.86);
+      return {
+        kind: 'image',
+        name: fileName,
+        mimeType: 'image/jpeg',
+        base64: jpegUrl.split(',')[1] || '',
+        previewUrl: jpegUrl,
+      };
+    }
+  } catch {}
+
+  return {
+    kind: 'image',
+    name: fileName,
+    mimeType: fileOrBlob.type || 'image/jpeg',
+    base64: rawUrl.includes(',') ? rawUrl.split(',')[1] : '',
+    previewUrl: rawUrl,
+  };
+}
+
+async function handleSelectedChatFile(file, sourceBtn) {
+  if (!file) return;
+  try {
+    if (/^image\//i.test(file.type)) {
+      if (file.size > 15 * 1024 * 1024) {
+        showToast('Photo is too large (max 15 MB).');
         playFx('side_eye');
-        e.target.value = '';
         return;
       }
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Could not read image.'));
-        reader.readAsDataURL(file);
-      });
-      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
-      pendingChatAttachment = {
-        kind: 'image',
-        name: file.name,
-        mimeType: file.type,
-        base64,
-        previewUrl: dataUrl,
-      };
+      showToast('Preparing photo...');
+      pendingChatAttachment = await compressImageToAttachment(file, file.name || 'photo.jpg');
       renderChatAttachmentPreview();
-      playFx('berry', document.getElementById('chatAttachBtn'));
-      showToast(`Attached image: ${file.name}`);
+      playFx('berry', sourceBtn);
+      showToast(`Photo ready: ${pendingChatAttachment.name}`);
       document.getElementById('chatInput')?.focus();
       return;
     }
 
+    if (file.size > 6 * 1024 * 1024) {
+      showToast('File is too large (max 6 MB).');
+      playFx('side_eye');
+      return;
+    }
     showToast(`Reading ${file.name}...`);
     const extracted = await extractTextFromFile(file);
     pendingChatAttachment = {
@@ -2723,14 +2709,86 @@ document.getElementById('chatFileInput').addEventListener('change', async (e) =>
       text: extracted.text,
     };
     renderChatAttachmentPreview();
-    playFx('berry', document.getElementById('chatAttachBtn'));
+    playFx('berry', sourceBtn);
     showToast(`Attached ${file.name} — ask Bibble anything about it!`);
     document.getElementById('chatInput')?.focus();
   } catch (err) {
     showToast(err?.message || 'Could not read that file.');
     playFx('side_eye');
-    e.target.value = '';
   }
+}
+
+document.getElementById('chatAttachBtn').addEventListener('click', () => {
+  playFx('tap');
+  document.getElementById('chatFileInput').click();
+});
+
+document.getElementById('chatFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  await handleSelectedChatFile(file, document.getElementById('chatAttachBtn'));
+});
+
+document.getElementById('chatCameraInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  await handleSelectedChatFile(file, document.getElementById('chatCameraBtn'));
+});
+
+// Camera button: native rear camera on phones/tablets, live webcam capture modal on desktop
+document.getElementById('chatCameraBtn').addEventListener('click', async () => {
+  playFx('tap');
+  const isTouchPhone = window.matchMedia('(pointer: coarse)').matches;
+  if (isTouchPhone || !navigator.mediaDevices?.getUserMedia) {
+    document.getElementById('chatCameraInput').click();
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+      audio: false,
+    });
+    activeCameraStream = stream;
+    const vid = document.getElementById('cameraVideo');
+    vid.srcObject = stream;
+    document.getElementById('cameraModal').classList.remove('hidden');
+  } catch {
+    // No webcam or permission declined -> gracefully open image picker
+    document.getElementById('chatCameraInput').click();
+  }
+});
+
+document.getElementById('closeCameraModal').addEventListener('click', stopCameraStream);
+document.getElementById('cameraModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) stopCameraStream();
+});
+document.getElementById('cameraFallbackBtn').addEventListener('click', () => {
+  stopCameraStream();
+  document.getElementById('chatCameraInput').click();
+});
+document.getElementById('cameraSnapBtn').addEventListener('click', () => {
+  const vid = document.getElementById('cameraVideo');
+  if (!vid || !vid.videoWidth) return;
+  const maxDim = 1600;
+  const scale = Math.min(1, maxDim / Math.max(vid.videoWidth, vid.videoHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(vid.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(vid.videoHeight * scale));
+  canvas.getContext('2d').drawImage(vid, 0, 0, canvas.width, canvas.height);
+  const jpegUrl = canvas.toDataURL('image/jpeg', 0.88);
+  stopCameraStream();
+  pendingChatAttachment = {
+    kind: 'image',
+    name: `camera-${new Date().toTimeString().slice(0, 5).replace(':', '')}.jpg`,
+    mimeType: 'image/jpeg',
+    base64: jpegUrl.split(',')[1] || '',
+    previewUrl: jpegUrl,
+  };
+  renderChatAttachmentPreview();
+  playFx('berry', document.getElementById('chatCameraBtn'));
+  showToast('Photo snapped! Ask Bibble to solve or explain it.');
+  document.getElementById('chatInput')?.focus();
 });
 
 function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
@@ -2773,19 +2831,6 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
     bubble.appendChild(txtDiv);
   } else {
     bubble.innerHTML = formatChatMarkdown(text);
-    if (opts.showKeyPrompt) {
-      const keyAct = document.createElement('button');
-      keyAct.type = 'button';
-      keyAct.className = 'chat-inline-action';
-      keyAct.innerHTML = `${iconSvg('keyRound', 14)}<span>Connect free Gemini AI key</span>`;
-      keyAct.addEventListener('click', () => {
-        playFx('tap');
-        chatKeyInput.value = getSavedUserGeminiKey();
-        chatKeyDrawer.classList.remove('hidden');
-        chatKeyInput.focus();
-      });
-      bubble.appendChild(keyAct);
-    }
   }
   row.appendChild(bubble);
   chatLog.appendChild(row);
@@ -3023,11 +3068,9 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
     : undefined;
 
   chatHistory.push({ role: 'user', text: trimmed, ...(apiAtt ? { attachment: apiAtt } : {}) });
-  const userKey = getSavedUserGeminiKey();
-  const canUseGemini = serverGeminiReady || Boolean(userKey);
 
-  // If Gemini AI is available (server key OR personal key), answer ANY question + attached files/images!
-  if (canUseGemini) {
+  // Always call server AI when online (server holds GEMINI_API_KEY securely!)
+  if (serverGeminiReady) {
     chatBusy = true;
     const sendBtn = document.getElementById('chatSendBtn');
     sendBtn.disabled = true;
@@ -3036,27 +3079,15 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
 
     try {
       const ctx = buildBibbleContext();
-      let reply = '';
-      if (serverGeminiReady) {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: chatHistory, context: ctx }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          if (data?.code === 'NO_SERVER_KEY' && userKey) {
-            reply = await callGeminiDirectBrowser(userKey, chatHistory, ctx);
-          } else {
-            throw new Error(data?.error || 'Could not reach Gemini AI.');
-          }
-        } else {
-          reply = data.reply;
-        }
-      } else {
-        reply = await callGeminiDirectBrowser(userKey, chatHistory, ctx);
-      }
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: chatHistory, context: ctx }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Could not reach Bibble AI right now.');
 
+      const reply = data.reply;
       thinkingEl.remove();
       // Keep text history light after sending large base64 images
       if (apiAtt?.kind === 'image') {
@@ -3077,23 +3108,22 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
         appendChat('bibble', localFallback.text, localFallback.mood);
         return;
       }
-      appendChat('bibble', `Hmp-hmp! Gemini AI hit a snag: ${err.message}. Check your key or try again in a moment!`, 'panic', {
+      appendChat('bibble', `Hmp-hmp! Bibble hit a snag: ${err.message}. Please try again in a moment!`, 'panic', {
         fxKey: 'side_eye',
-        showKeyPrompt: !serverGeminiReady,
       });
       return;
     }
   }
 
-  // Offline / no Gemini key configured yet: if a text file was attached, summarize key concepts locally!
+  // Offline fallback: if a text file was attached, summarize key concepts locally!
   if (att?.kind === 'text' && att.text) {
     const pkt = generateStudyPacket(att.name, currentTerm, 'CHAT', att.text);
     const concepts = (pkt.keyConcepts || []).slice(0, 5).map((c) => `- **${c.term}:** ${c.definition}`).join('\n');
     appendChat(
       'bibble',
-      `### ${att.name}\n${pkt.summary}\n${concepts ? `\n${concepts}` : ''}\n\nConnect a free Gemini AI key to ask deep follow-up questions about this file!`,
+      `### ${att.name}\n${pkt.summary}${concepts ? `\n\n${concepts}` : ''}`,
       'celebrate',
-      { fxKey: 'berry', showKeyPrompt: true }
+      { fxKey: 'berry' }
     );
     return;
   }
@@ -3107,9 +3137,9 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
 
   appendChat(
     'bibble',
-    'Hmp-hmp! I can answer **any question or uploaded file** like Gemini AI once a free Google AI Studio key is connected—or ask me offline for molar mass (`H2SO4`), weak acid `pH`, projectile range, `IHD`, quadratics, or any of your 19 BET subjects!',
+    'Hmp-hmp! You look offline right now—ask me for molar mass (`H2SO4`), weak acid `pH`, projectile range, `IHD`, quadratics, or any of your 19 BET subjects!',
     'thinking',
-    { fxKey: 'chatter', showKeyPrompt: true }
+    { fxKey: 'chatter' }
   );
 }
 
