@@ -12,6 +12,17 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [2.3.1] - 2026-12-20
+
+### Fixed
+- **Eliminated all remaining `$` / `$$` LaTeX signs in Talk to Bibble output (`src/main.js`, `server.js`):**
+  - Added handling for multiline `$...$` blocks, backtick-wrapped `` `$...$` `` formulas, inline `$$...$$` inside bullet lists, escaped `\$`, and orphaned LaTeX `$` delimiters (while preserving real currency amounts like `$10`).
+  - Strengthened the Gemini system prompt to strictly output clean Unicode formulas instead of `$` / `$$` LaTeX.
+- Removed `"GEMINI AI"` from the Home dashboard Bibble hero header (`BIBBLE'S CORNER`) and cleaned up the Talk header subtitle.
+- Bumped Service Worker cache (`public/sw.js`) to `bibble-bet-app-v2.3.1`.
+
+---
+
 ## [2.3.0] - 2026-12-20
 
 ### Added

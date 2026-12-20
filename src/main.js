@@ -758,7 +758,7 @@ function renderStudyFeed() {
 
 // Poke Bibble on Home hero (cycles Fairytopia moods + voices + Mermaidia voice-berry Easter egg!)
 const homePokeMoods = [
-  ['welcome', 'giggle', 'Hee-hee! Ask me anything like Gemini AI!'],
+  ['welcome', 'giggle', 'Hee-hee! Ask me anything — ChemE, math & more!'],
   ['thinking', 'chatter', 'Lab goggles on — check those units!'],
   ['celebrate', 'berry', 'Nom-nom-yip! Berry-bowl boost for your streak!'],
   ['side_eye', 'side_eye', 'Eh-eh-eh! Did you convert °C to Kelvin yet?'],
@@ -2286,13 +2286,13 @@ function updateAiStatusBadge() {
   const status = document.getElementById('chatStatusText');
   const hasUserKey = Boolean(getSavedUserGeminiKey());
   if (serverGeminiReady || hasUserKey) {
-    badge.textContent = 'GEMINI';
+    badge.textContent = 'AI';
     badge.classList.add('is-live');
-    status.textContent = serverGeminiReady ? 'Gemini AI · Ask anything' : 'Personal Gemini Key · Live';
+    status.textContent = 'Your ChemE study buddy · Ask anything';
   } else {
     badge.textContent = 'AI';
     badge.classList.remove('is-live');
-    status.textContent = 'Tap key icon for Gemini AI';
+    status.textContent = 'Tap key icon for AI key';
   }
 }
 
@@ -2493,30 +2493,53 @@ function renderLatexExpr(rawEscaped) {
 
 function formatInlineMd(rawLine) {
   let escaped = escapeHtmlStr(rawLine);
-  // Protect inline code spans first
+
+  // Protect inline code spans first, but clean any LaTeX `$...$` wrapped inside backticks!
   const codeSpans = [];
   escaped = escaped.replace(/`([^`]+)`/g, (_, inner) => {
     const idx = codeSpans.length;
-    codeSpans.push(`<code>${inner}</code>`);
+    const trimmed = inner.trim();
+    if (/^\$\$[\s\S]+\$\$$/.test(trimmed)) {
+      codeSpans.push(`<code>${renderLatexExpr(trimmed.slice(2, -2))}</code>`);
+    } else if (/^\$[^$]+\$$/.test(trimmed)) {
+      codeSpans.push(`<code>${renderLatexExpr(trimmed.slice(1, -1))}</code>`);
+    } else if (/\\(?:text|mathrm|ce|rightarrow|leftarrow|rightleftharpoons|times|cdot|Delta|frac|sqrt)/.test(trimmed)) {
+      codeSpans.push(`<code>${renderLatexExpr(trimmed.replace(/\$/g, ''))}</code>`);
+    } else {
+      codeSpans.push(`<code>${inner}</code>`);
+    }
     return `@@CODE${idx}@@`;
   });
 
-  // Render inline LaTeX ($...$ and \(...\))
-  escaped = escaped.replace(/\$\$([^$]+)\$\$/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
-  escaped = escaped.replace(/\\\((.+?)\\\)/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
-  escaped = escaped.replace(/\$([^$\n]+?)\$/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
+  // Preserve real escaped currency like \$50
+  escaped = escaped.replace(/\\\$(\d)/g, '@@CUR@@$1');
+  // Strip other stray escaped dollar signs
+  escaped = escaped.replace(/\\\$/g, '');
 
-  // Catch any stray raw LaTeX commands outside $ delimiters (e.g. \rightarrow or \text{CO}_2)
+  // Render inline LaTeX ($$...$$, \(...\), and $...$ — even with surrounding spaces)
+  escaped = escaped.replace(/\$\$([^$]+?)\$\$/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
+  escaped = escaped.replace(/\\\((.+?)\\\)/g, (_, expr) => `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`);
+  // Match paired $...$ whenever NOT two currency amounts like "$5 to $10"
+  escaped = escaped.replace(/\$([^$\n]+?)\$/g, (full, expr) => {
+    if (/^\d[\d,.]*\s+(?:to|and|or|-|–)\s*$/i.test(expr.trim())) return full;
+    return `<span class="chat-inline-math">${renderLatexExpr(expr)}</span>`;
+  });
+
+  // Catch any stray raw LaTeX commands outside $ delimiters
   if (/\\(?:text|mathrm|ce|rightarrow|leftarrow|rightleftharpoons|times|cdot|Delta|frac|sqrt)/.test(escaped)) {
     escaped = renderLatexExpr(escaped);
   }
+
+  // Strip any leftover orphaned LaTeX `$` delimiters (never strip currency like $10 or $4.50)
+  escaped = escaped.replace(/\$(?!\d)/g, '');
 
   // Bold & italic
   escaped = escaped
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
 
-  // Restore inline code spans
+  // Restore currency & inline code spans
+  escaped = escaped.replace(/@@CUR@@/g, '$');
   escaped = escaped.replace(/@@CODE(\d+)@@/g, (_, idx) => codeSpans[Number(idx)] || '');
   return escaped;
 }
@@ -2524,7 +2547,7 @@ function formatInlineMd(rawLine) {
 function formatChatMarkdown(rawText) {
   const normalized = String(rawText || '').replace(/\r\n/g, '\n');
 
-  // Extract multiline $$ ... $$ and \[ ... \] blocks cleanly onto single display tokens
+  // Extract fenced code blocks and display math blocks ($$ ... $$ and \[ ... \])
   const displayBlocks = [];
   let text = normalized.replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, (_, code) => {
     const idx = displayBlocks.length;
@@ -2541,6 +2564,8 @@ function formatChatMarkdown(rawText) {
     displayBlocks.push(`<div class="chat-eq-block font-mono">${renderLatexExpr(escapeHtmlStr(expr))}</div>`);
     return `\n@@BLOCK${idx}@@\n`;
   });
+  // Collapse any multiline inline $...$ (containing a newline) onto one clean line before splitting
+  text = text.replace(/\$([^$]{1,220}?\n[^$]{1,220}?)\$/g, (_, expr) => `$${expr.replace(/\s*\n\s*/g, ' ')}$`);
 
   const lines = text.split('\n');
   let html = '';
@@ -2580,14 +2605,14 @@ function formatChatMarkdown(rawText) {
     if (ulMatch) {
       if (inOl) { html += '</ol>'; inOl = false; }
       if (!inUl) { html += '<ul>'; inUl = true; }
-      html += `<li>${formatInlineMd(ulMatch[1])}</li>`;
+      html += `<li>${formatInlineMd(ulMatch[1]).replace(/@@BLOCK(\d+)@@/g, (_, i) => displayBlocks[Number(i)] || '')}</li>`;
     } else if (olMatch) {
       if (inUl) { html += '</ul>'; inUl = false; }
       if (!inOl) { html += '<ol>'; inOl = true; }
-      html += `<li>${formatInlineMd(olMatch[1])}</li>`;
+      html += `<li>${formatInlineMd(olMatch[1]).replace(/@@BLOCK(\d+)@@/g, (_, i) => displayBlocks[Number(i)] || '')}</li>`;
     } else {
       closeLists();
-      html += `<p>${formatInlineMd(line)}</p>`;
+      html += `<p>${formatInlineMd(line).replace(/@@BLOCK(\d+)@@/g, (_, i) => displayBlocks[Number(i)] || '')}</p>`;
     }
   }
   closeLists();
@@ -3252,7 +3277,7 @@ renderQuickChips();
 renderSavedLibrary();
 appendChat(
   'bibble',
-  'Hmp-hmp! I\'m **Bibble**, your fluffy BET ChemE & Gemini AI study buddy! Ask me **anything** — molar mass, weak acid `pH`, calculus, Taglish explanations, essays, or tap my face for Fairytopia voices!',
+  'Hmp-hmp! I\'m **Bibble**, your fluffy BET ChemE study buddy! Ask me **anything** — molar mass, weak acid `pH`, calculus, Taglish explanations, attach a file/photo, or tap my face for Fairytopia voices!',
   'welcome',
   { silent: true }
 );

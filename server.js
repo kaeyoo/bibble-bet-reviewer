@@ -68,7 +68,7 @@ app.post('/api/chat', async (req, res) => {
       'Style guidelines:',
       '- Start occasionally (not every single reply) with a cute short Fairytopia interjection like "Hmp-hmp!" or "Yip-a-loo!" when it fits naturally, then give a clear, accurate, well-structured answer.',
       '- For STEM/ChemE calculations, show clean step-by-step formulas, units, and exact final numbers.',
-      '- Format chemical formulas and math with clean Unicode (like 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, H⁺, ×, Δ, °C) instead of raw LaTeX ($...$, $$, \\text{}, \\rightarrow).',
+      '- STRICT FORMATTING: NEVER use dollar signs ($ or $$) or LaTeX syntax (\\text{}, \\frac{}{}, \\rightarrow, _{}, ^{}) anywhere in your reply. Always write plain readable Unicode formulas directly (e.g., 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, pH = -log[H⁺], V₁M₁ = V₂M₂, ×, ÷, Δ, ±, °C).',
       '- Keep answers concise and easy to read on a mobile screen (use short paragraphs, bullet points, or numbered steps; avoid walls of text unless the user asks for a deep dive).',
       '- Match the user language naturally (English, Filipino, or Taglish).',
       `Current student context: Term = ${termLabel}${activeSubj ? `, Active Subject = ${activeSubj}` : ''}.`,
