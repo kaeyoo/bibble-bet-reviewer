@@ -2575,6 +2575,119 @@ button, input, select, textarea, a {
 }
 
 /* ==========================================================================
+   MOBILE & TABLET POLISH (<1024px): Single-Row Install Banner, FAB Clearance,
+   Non-Sticky 48px Context Row, 44px Tap Targets & Zero Scroll at 360px
+   ========================================================================== */
+.install-banner {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.install-banner-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.install-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.install-banner .install-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.install-banner .card-title {
+  font-size: 14.5px;
+  line-height: 19px;
+}
+.install-banner .caption {
+  font-size: 12px;
+  line-height: 16px;
+}
+.install-banner #homeInstallBtn {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.install-banner #homeInstallDismiss {
+  width: 44px;
+  height: 44px;
+}
+
+@media (max-width: 1023px) {
+  .context-bar {
+    position: static;
+    height: auto;
+    min-height: 48px;
+    background: var(--surface);
+  }
+  .context-bar-inner {
+    min-height: 48px;
+    padding: 4px 16px;
+    gap: 8px;
+  }
+  .context-bar .term-chip-select,
+  .context-bar .outline-chip-btn,
+  .context-bar .user-chip {
+    min-height: 44px;
+  }
+  .app-main {
+    padding: 18px 16px calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+  body:not(.is-subscreen):not(.is-practice) .app-main {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+  .fab-bibble {
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+  .filter-chip {
+    min-height: 44px;
+  }
+  .primary-nav {
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 375px) {
+  .install-banner {
+    padding: 10px 10px 10px 12px;
+    gap: 6px;
+  }
+  .install-banner-info {
+    gap: 8px;
+  }
+  .install-banner #homeInstallBtn {
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+  .context-bar .outline-chip-btn {
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-tile:hover,
+  .el-tile:hover,
+  .fab-bibble:hover {
+    transform: none !important;
+  }
+  .sky-sp,
+  .hero-spark {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
    STUDYBIBBLE v3.0: STARLIGHT NIGHT MODE, PERIODIC TABLE, CHAT HISTORY,
    REPLY ACTIONS, SAVED AI FLASHCARDS & EXAM COUNTDOWN
    ========================================================================== */
