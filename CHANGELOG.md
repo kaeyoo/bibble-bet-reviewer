@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes and updates to **Bibble's BET Reviewer** are documented in this file.
+All notable changes and updates to **StudyBibble** (formerly *Bibble's BET Reviewer*) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -9,6 +9,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 _Add upcoming features, fixes, or study-pack updates here before tagging the next release._
+
+---
+
+## [3.0.0] - 2026-12-20
+
+### Changed
+- **Rebranded to `StudyBibble`** across page title, top app bar, PWA manifest (`public/manifest.webmanifest`), iOS home-screen title, install banner & modal, camera capture modal, AI system prompt, server logs, and documentation (`README.md`, `CHANGELOG.md`).
+- Updated Service Worker cache (`public/sw.js`) to `studybibble-v3.0.0`.
+
+### Added
+- **Bibble Chat History (Local + Firestore Sync):**
+  - Conversations with Bibble automatically save locally and sync to owner-scoped Firestore `chatSessions` (`firestore.rules`, `src/firebase.js`) when signed in with Google.
+  - Browse, resume, start fresh, or delete past study chats from both the collapsible **History drawer** inside Talk to Bibble and the **Bibble chat history** card in the Progress tab.
+- **Save Bibble Replies to Flashcards + 1-Tap Copy:**
+  - Compact **Copy** and **Save card** actions beneath every Bibble AI reply turn explanations into flip-to-review flashcards saved in **Progress → Saved Bibble flashcards**.
+- **Interactive 118-Element Periodic Table (`src/data/periodicTable.js`):**
+  - Added as a dedicated 3rd segment in **Tools** (`Calculators (12)` | `Periodic Table` | `Formulas`) with unified search, category filter chips, full IUPAC atomic mass, electron configuration, phase, and 1-tap **Use in Molar Mass** & **Ask Bibble** actions.
+- **Chemical Equation Balancer & `%` Yield Calculator (`src/lib/calculators.js`):**
+  - 12th ChemE calculator featuring an exact rational Gaussian-elimination stoichiometric equation balancer (handles redox reactions, parentheses, and hydrates) plus a `% Yield` calculator mode.
+- **Exam & Lab Deadline Countdown:**
+  - Track upcoming exams, quizzes, lab reports, and assignments with live `"Today!"`, `"Tomorrow!"`, and `"X days left"` badges on both **Home** and **Progress**.
+- **Starlight Night Mode (`#themeToggleBtn`):**
+  - Moon/Sun button in the top app bar toggles a soft Fairytopia deep-plum dark theme persisted in `localStorage`.
+- **Bibble Bestie Badge (`src/lib/progressStore.js`):**
+  - Earn the `Bibble Bestie` badge by asking Bibble 5+ study questions or saving 2+ chat sessions.
 
 ---
 

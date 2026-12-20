@@ -1,10 +1,9 @@
-# Bibble's BET Reviewer
+# StudyBibble
 
-A playful, tactile **2005 *Barbie: Fairytopia* Bibble-themed** Chemical Engineering Technology (TUP BET) reviewer, downloadable study library, and engineering calculator web & mobile app.
+A playful, tactile **2005 *Barbie: Fairytopia* Bibble-themed** Chemical Engineering Technology (TUP BET) AI study hub, downloadable reviewer, interactive periodic table, and engineering calculator web & mobile app.
 
 - **Live App (Custom Domain):** https://bibble-cheme-hub.cloud.run
 - **Cloud Run URL:** https://bibble-bet-reviewer-32147238394.asia-south1.run.app
-- **Free Firebase Hosting:** https://elite-pager-1klwk.web.app (after the first `npm run deploy:firebase`)
 - **Installable PWA:** Works offline on **iPhone (Safari → Add to Home Screen)**, **Android (Chrome → Install App)**, and **Desktop**.
 
 ---
@@ -13,55 +12,56 @@ A playful, tactile **2005 *Barbie: Fairytopia* Bibble-themed** Chemical Engineer
 
 | Module | What It Does |
 | --- | --- |
-| **Home, Daily Quest & Study Feed** | Clean native mobile-first landing screen (`Hi, lab fairy!`) featuring the **Talk to Bibble** berry hero card, a guided 4-step **Daily Quest**, a 2×3 **Study Modules** launcher with crisp Lucide outline icons, and a personalized **Study Feed**. |
+| **Home, Daily Quest & Exam Countdown** | Clean native mobile-first landing screen (`Hi, lab fairy!`) featuring the **Talk to Bibble** berry hero card, a guided 4-step **Daily Quest**, a 2×3 **Study Modules** launcher, **Upcoming Exams & Labs Countdown**, a personalized **Study Feed**, and a **Starlight Night Mode** toggle. |
 | **19 TUP BET Subjects (3 Terms)** | Covers **First Term** (`CHET-T / CHETL-T`, `FEM-T`, `OTB-T`, `PATHFIT1-T`, `GEC1-T`, `NSTP1-T`), **Second Term** (`ACHE1A-T`, `MATH1-T`, `PHYSTECH-T`, `PATHFIT2-T`, `GEC5-T`, `NSTP2-T`), and **Third Term** (`ACHE2A-T`, `MATH2-T`, `OCHE131-LEC-T`, `FMSE-T`, `CAD1L-T`, `GEC6-T`, `PATHFIT3-T`). Includes worked step-by-step problems, downloadable `.md` review sheets, swipeable flip flashcards, and grouped lecture + lab links. |
 | **89 Verified Interactive Resources** | Searchable, filterable library across all 3 terms with `~X min` duration pills, Save / Mark Done tracking, broken-link reporting, and an in-app **Simulation Viewer** (`#sim`) for PhET, MolView, and Desmos (links audited with `scripts/check-links.mjs`). |
 | **Upload & Study Studio** | Upload `.pdf`, `.docx`, `.txt`, `.md`, `.csv`, or `.json` lecture notes (or paste text) to automatically extract key concepts, formulas, flashcards, downloadable `.md` reviewers, and custom quizzes synced to your account. |
-| **11 ChemE & BET Calculators + Formula Bank** | Molar Mass & Elemental `%` Composition (supports parentheses & hydrates), Weak Acid Quadratic pH & Henderson–Hasselbalch Buffer, Dilution/Titration, Lab Error & SD, Beer–Lambert UV-Vis, HPLC/GC Chromatography (`k'`, `N`), 2D Projectile Motion, Polynomial Derivative & Definite Integral, Organic Chem IHD, FMSE Stress/Strain/Young's Modulus, Unit/CAD/Heart Rate converters, and a searchable 31-entry **Formula Bank** with 1-tap copy. |
+| **12 ChemE Calculators, Periodic Table & Formulas** | **Equation Balancer & `%` Yield** (exact rational Gaussian elimination), Molar Mass & `%` Composition, Weak Acid Quadratic pH & Buffer, Dilution/Titration, Lab Error & SD, Beer–Lambert UV-Vis, HPLC/GC Chromatography, 2D Projectile Motion, Derivative/Integral, Organic IHD, FMSE Stress/Strain, Unit/CAD Converter, an **Interactive 118-Element Periodic Table** (with 1-tap `Use in Molar Mass` & `Ask Bibble`), and a 31-entry **Formula Bank**. |
 | **Practice Quizzes** | Built-in 52-question TUP quiz bank + custom decks from uploaded notes, `Check → Next question` flow with Bibble explanations, automatic score saving, and **Missed Questions Drill**. |
-| **Progress & Streaks** | 28-day 4-week study streak calendar, per-subject mastery bars, SVG quiz score history chart, 6 earned/locked badges, and offline PWA install settings. |
-| **Talk to Bibble & Fairytopia FX** | Floating Bibble FAB bottom sheet on mobile (`390×844`) and docked right panel on desktop (`≥1024px`) backed by 6 custom transparent 2005 *Barbie: Fairytopia* Bibble sprites and pure `"hmp-hmp!"` Web Audio FX. |
+| **Progress, Chat History & Saved Cards** | 28-day study streak calendar, per-subject mastery bars, SVG quiz score history chart, **Bibble Chat History** (synced locally & Firestore when signed in), **Saved Bibble Flashcards**, **Exam & Lab Countdown**, 6 badges, and PWA install settings. |
+| **Talk to Bibble AI & 12-Voice Fairytopia FX** | Floating Bibble chat window (mobile sheet & desktop `400×580` popover with `×` & `Esc`), powered by live Gemini AI with PDF/DOCX/TXT upload, camera photo capture, clean Unicode chemistry/math formatting, **1-tap Copy & Save to Flashcard**, **Chat History drawer**, 6 transparent Bibble sprites, and 12 *Fairytopia*/*Mermaidia* Web Audio vocal reactions. |
 
 ---
 
 ## Tech Stack & Project Structure
 
-- **Frontend:** Vite + Vanilla JS + Fredoka/Nunito Typography + Lucide Outline SVG Icons + Fairytopia Palette CSS + PWA (`manifest.webmanifest` & offline `sw.js`)
-- **File reading:** PDF (`pdfjs-dist`) and DOCX (`mammoth`) text extraction runs in the browser (`src/lib/extractText.js`), so no server is needed
-- **Optional server:** Express (`server.js`) still serves the app on Cloud Run, but the app no longer calls its `/api/extract-resource` route
-- **Auth & Data:** Firebase Google Sign-In + Firestore with owner-scoped security rules (`firestore.rules`). All builds use the named `bibble-bet-db` database, which sits in the project's free "AI shared quota" group.
-- **Hosting:** Firebase Hosting on the free Spark plan (`firebase.json`), or Google Cloud Run (`asia-south1`) mapped to `bibble-cheme-hub.cloud.run`
+- **Frontend:** Vite + Vanilla JS + Fredoka/Nunito Typography + Lucide Outline SVG Icons + Light & Starlight Night Mode CSS + PWA (`manifest.webmanifest` & offline `sw.js`)
+- **Backend & AI:** Express (`server.js`) serving the production `dist/` bundle plus `/api/chat` (Gemini AI proxy with multimodal image & document support)
+- **File reading:** PDF (`pdfjs-dist`) and DOCX (`mammoth`) text extraction runs in the browser (`src/lib/extractText.js`)
+- **Auth & Data:** Firebase Google Sign-In + Firestore (`bibble-bet-db`) with owner-scoped security rules (`firestore.rules`) for `resources`, `reviewers`, `quizAttempts`, and `chatSessions`.
+- **Hosting:** Google Cloud Run (`asia-south1`) mapped to `bibble-cheme-hub.cloud.run`
 
 ```text
 bibble-bet-reviewer/
-├── index.html                   # v2.0 native mobile-first app shell, 5-tab nav, sheets & modals
-├── firebase.json                # Firebase Hosting (dist/, SPA rewrite, sw.js headers) + Firestore rules
-├── server.js                    # Optional Express server for Cloud Run (static files + legacy extractor)
-├── firestore.rules              # Owner-scoped Firestore security rules
+├── index.html                   # StudyBibble v3.0 native mobile-first shell, 5-tab nav, sheets & modals
+├── firebase.json                # Firebase Hosting + Firestore rules config
+├── server.js                    # Express server for Cloud Run (static dist/ + Gemini /api/chat proxy)
+├── firestore.rules              # Owner-scoped Firestore rules (resources, reviewers, quizAttempts, chatSessions)
 ├── firebase-blueprint.json      # Schema & security design reference
 ├── scripts/
 │   └── check-links.mjs          # Automated HTTP verifier for all 89 interactive resources
 ├── public/
-│   ├── manifest.webmanifest     # PWA manifest (standalone, icons, colors)
-│   ├── sw.js                    # Offline-capable service worker (bibble-bet-app-v2)
-│   ├── icons/                   # Bibble home-screen icons (180, 192, 512, maskable)
+│   ├── manifest.webmanifest     # StudyBibble PWA manifest (standalone, icons, colors)
+│   ├── sw.js                    # Offline-capable service worker (studybibble-v3.0.0)
+│   ├── icons/                   # StudyBibble home-screen icons (180, 192, 512, maskable)
 │   └── sprites/                 # 6 custom transparent 512×512 Fairytopia Bibble PNGs
 ├── src/
-│   ├── main.js                  # Hash router, Home/Quest/Feed, Subjects, Practice, Tools, Progress, Talk
-│   ├── styles.css               # 18-token Fairytopia palette + 390px mobile & >=1024px desktop layout
-│   ├── firebase.js              # Firebase Auth & Firestore helpers
+│   ├── main.js                  # Hash router, Home/Quest/Exams, Subjects, Practice, Tools/Periodic, Progress, Talk
+│   ├── styles.css               # Light + Starlight Night Mode tokens, 390px mobile & >=1024px desktop layout
+│   ├── firebase.js              # Firebase Auth & Firestore CRUD helpers (including setUserDoc for chatSessions)
 │   ├── data/
 │   │   ├── curriculum.js        # Unified 3-term TUP BET curriculum, formulas, quizzes & Daily Quests
 │   │   ├── first-term-data.js   # First Term TUP BET subjects, quizzes & formulas
 │   │   ├── all-resources-data.js# 89 verified interactive study links across all 3 terms
+│   │   ├── periodicTable.js     # Complete 118-element IUPAC periodic table dataset
 │   │   └── subjectHandouts.js   # Study packs, worked problems, .md handouts & extra flashcards (19 subjects)
 │   └── lib/
-│       ├── bibbleVoice.js       # Pure Fairytopia Bibble "hmp-hmp!" Web Audio FX engine
-│       ├── calculators.js       # 11 ChemE & BET calculator catalog + exact solvers
-│       ├── extractText.js       # In-browser PDF/DOCX/TXT text extraction for Upload & Study
+│       ├── bibbleVoice.js       # 12-voice Fairytopia/Mermaidia Web Audio vocal tract synth engine
+│       ├── calculators.js       # 12 ChemE & BET calculators including exact Equation Balancer & % Yield
+│       ├── extractText.js       # In-browser PDF/DOCX/TXT text extraction for Upload & Talk to Bibble
 │       ├── icons.js             # Crisp Lucide outline SVG icon library (1.75px stroke)
 │       ├── molarMass.js         # IUPAC chemical formula parser & elemental % calculator
-│       ├── progressStore.js     # LocalStorage streaks, 28-day calendar, mastery, saved resources & badges
+│       ├── progressStore.js     # LocalStorage theme, streaks, chats, AI flashcards, exams, mastery & badges
 │       └── reviewerGenerator.js # Lecture note parser -> summary, flashcards & quiz generator
 ├── CHANGELOG.md                 # Full chronological record of every update & release
 └── .github/

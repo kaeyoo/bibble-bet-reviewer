@@ -1,7 +1,7 @@
 {
-  "name": "Bibble's BET Reviewer",
-  "short_name": "Bibble BET",
-  "description": "Fairytopia Bibble-themed Chemical Engineering Technology reviewer, downloadable subject study files, 11 engineering calculators, and quizzes.",
+  "name": "StudyBibble",
+  "short_name": "StudyBibble",
+  "description": "StudyBibble — Fairytopia Bibble-themed Chemical Engineering Technology study hub, AI tutor, Periodic Table, 12 engineering calculators, flashcards, and quizzes.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

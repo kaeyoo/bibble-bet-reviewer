@@ -10,6 +10,7 @@ import {
   getFirestore,
   collection,
   addDoc,
+  setDoc,
   deleteDoc,
   doc,
   query,
@@ -122,7 +123,7 @@ export function subscribeUserCollection(colName, uid, onItems, onError) {
     (snap) => {
       const rows = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
       onItems(rows);
     },
     (err) => {
@@ -141,6 +142,15 @@ export async function createUserDoc(colName, payload) {
     return ref.id;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, colName);
+  }
+}
+
+export async function setUserDoc(colName, docId, payload) {
+  try {
+    await setDoc(doc(db, colName, docId), payload);
+    return docId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `${colName}/${docId}`);
   }
 }
 

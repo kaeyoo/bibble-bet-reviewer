@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#FDF6FF" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Bibble BET" />
+  <meta name="apple-mobile-web-app-title" content="StudyBibble" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <title>Bibble's BET Reviewer — ChemE Study Hub</title>
+  <title>StudyBibble — ChemE Study Hub</title>
 </head>
 <body>
   <!-- TOP APP BAR (56px sticky, --bg-nav) -->
   <header class="top-bar">
     <div class="top-bar-inner">
       <button id="brandBtn" class="brand-btn" type="button" aria-label="Go to Home">
-        <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="Bibble" /></span>
-        <span class="brand-title">Bibble's BET Reviewer</span>
+        <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="StudyBibble" /></span>
+        <span class="brand-title">StudyBibble</span>
       </button>
 
       <div class="top-bar-actions">
@@ -31,6 +31,7 @@
           <span id="topTimerText" class="timer-pill-text">25:00</span>
         </button>
         <button id="topTalkBtn" class="icon-sq-btn mob-only" type="button" aria-label="Talk to Bibble"><span data-ico="messageCircle"></span></button>
+        <button id="themeToggleBtn" class="icon-sq-btn" type="button" aria-pressed="false" aria-label="Toggle Starlight dark mode" title="Starlight Night Mode"></button>
         <button id="soundToggleBtn" class="icon-sq-btn" type="button" aria-pressed="true" aria-label="Toggle Bibble sound effects"></button>
         <button id="topAvatarBtn" class="icon-sq-btn hidden" type="button" aria-label="Account"></button>
       </div>
@@ -66,7 +67,7 @@
     <div id="authAlertInner" class="alert-banner" role="alert"></div>
   </div>
 
-  <!-- APP SHELL: Left Sidebar (Desktop >=1024px) | Main Center Column (720px) | Right Docked Chat (Desktop) -->
+  <!-- APP SHELL: Left Sidebar (Desktop >=1024px) | Main Center Column (780px) | Floating Bibble Chat -->
   <div class="app-shell">
     <!-- PRIMARY NAVIGATION (Bottom Tab Bar on Mobile, Left Sidebar on Desktop >=1024px) -->
     <nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
@@ -105,9 +106,9 @@
         <!-- Dismissible Install App Card (hidden once installed or dismissed) -->
         <div id="homeInstallCard" class="surface-card install-banner hidden">
           <div class="row-gap-12">
-            <img src="/icons/icon-192.png" alt="Bibble App Icon" class="install-thumb" />
+            <img src="/icons/icon-192.png" alt="StudyBibble Icon" class="install-thumb" />
             <div class="min-w-0 flex-1">
-              <div class="card-title">Install Bibble's BET App</div>
+              <div class="card-title">Install StudyBibble</div>
               <div class="caption">Home screen icon · Fullscreen · Works offline</div>
             </div>
           </div>
@@ -173,7 +174,7 @@
             <button class="module-tile" data-nav="tools" type="button">
               <span class="icon-tile tint-mint" data-ico="calculator"></span>
               <span class="card-title">Chem Eng Tools</span>
-              <span class="caption">11 instant solvers</span>
+              <span class="caption">12 solvers &amp; Periodic</span>
             </button>
             <button class="module-tile" data-nav="upload" type="button">
               <span class="icon-tile tint-blush" data-ico="upload"></span>
@@ -196,6 +197,21 @@
               <span class="caption">89 guides &amp; labs</span>
             </button>
           </div>
+        </div>
+
+        <!-- Upcoming Exam & Lab Deadlines Countdown -->
+        <div class="surface-card stack-12">
+          <div class="section-row">
+            <div class="row-gap-8">
+              <span class="icon-tile tint-blush" data-ico="calendar"></span>
+              <div>
+                <div class="card-title">Upcoming exams &amp; labs</div>
+                <div class="caption">Stay ahead of quiz &amp; report dates</div>
+              </div>
+            </div>
+            <button id="homeAddExamBtn" class="btn-secondary btn-sm" type="button">+ Add</button>
+          </div>
+          <div id="homeExamList" class="stack-8"></div>
         </div>
 
         <!-- Dynamic Study Feed -->
@@ -645,13 +661,14 @@
         <!-- Unified Search -->
         <div class="search-field">
           <span data-ico="search"></span>
-          <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators or formulas..." aria-label="Search calculators and formulas" />
+          <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators, elements, or formulas..." aria-label="Search calculators, elements, and formulas" />
         </div>
 
-        <!-- Segment: Calculators | Formula Bank -->
+        <!-- Segment: Calculators | Periodic Table | Formulas -->
         <div class="seg-control" role="tablist" aria-label="Toolbox views">
-          <button class="seg-btn is-active" data-toolseg="calcs" type="button">Calculators (11)</button>
-          <button class="seg-btn" data-toolseg="formulas" type="button">Formula Bank</button>
+          <button class="seg-btn is-active" data-toolseg="calcs" type="button">Calculators (12)</button>
+          <button class="seg-btn" data-toolseg="periodic" type="button">Periodic Table</button>
+          <button class="seg-btn" data-toolseg="formulas" type="button">Formulas</button>
         </div>
 
         <!-- Calculators Segment -->
@@ -678,6 +695,13 @@
             <h2 class="section-title">More calculators</h2>
             <div id="moreCalcGrid" class="grid-2-fixed"></div>
           </div>
+        </div>
+
+        <!-- Interactive 118-Element Periodic Table Segment -->
+        <div id="tools-seg-periodic" class="stack-12 hidden">
+          <div id="periodicCatChips" class="chip-scroller" aria-label="Filter elements by category"></div>
+          <div id="periodicDetailCard" class="surface-card stack-12"></div>
+          <div id="periodicGrid" class="periodic-grid"></div>
         </div>
 
         <!-- Formula Bank Segment -->
@@ -799,6 +823,50 @@
           <div id="scoreChartWrap" class="chart-wrap"></div>
         </div>
 
+        <!-- Bibble Chat History (Synced locally & Firestore when signed in) -->
+        <div class="surface-card stack-12">
+          <div class="section-row">
+            <div class="row-gap-8">
+              <span class="icon-tile tint-lilac" data-ico="history"></span>
+              <div>
+                <h2 class="section-title">Bibble chat history</h2>
+                <div id="progChatCount" class="caption">0 saved study chats</div>
+              </div>
+            </div>
+            <button id="progOpenChatBtn" class="btn-secondary btn-sm" type="button">Ask Bibble</button>
+          </div>
+          <div id="progChatHistoryList" class="stack-8"></div>
+        </div>
+
+        <!-- Saved Bibble AI Flashcards -->
+        <div class="surface-card stack-12">
+          <div class="section-row">
+            <div class="row-gap-8">
+              <span class="icon-tile tint-mint" data-ico="bookmarkPlus"></span>
+              <div>
+                <h2 class="section-title">Saved Bibble flashcards</h2>
+                <div id="progAiCardCount" class="caption">0 saved from chat</div>
+              </div>
+            </div>
+          </div>
+          <div id="progAiCardsList" class="stack-8"></div>
+        </div>
+
+        <!-- Upcoming Exams & Lab Deadlines -->
+        <div class="surface-card stack-12">
+          <div class="section-row">
+            <div class="row-gap-8">
+              <span class="icon-tile tint-blush" data-ico="calendar"></span>
+              <div>
+                <h2 class="section-title">Exam &amp; lab countdown</h2>
+                <div class="caption">Track upcoming quizzes, midterms &amp; lab reports</div>
+              </div>
+            </div>
+            <button id="progAddExamBtn" class="btn-secondary btn-sm" type="button">+ Add</button>
+          </div>
+          <div id="progExamsList" class="stack-8"></div>
+        </div>
+
         <!-- Badges Earned -->
         <div class="section-block">
           <h2 class="section-title">Badges earned</h2>
@@ -810,7 +878,7 @@
           <div class="row-gap-12 min-w-0">
             <span class="icon-tile tint-lilac" data-ico="smartphone"></span>
             <div class="min-w-0">
-              <div class="card-title">Install Bibble App</div>
+              <div class="card-title">Install StudyBibble</div>
               <div class="caption">Add to iPhone, Android, or Desktop</div>
             </div>
           </div>
@@ -819,7 +887,7 @@
       </section>
     </main>
 
-    <!-- TALK TO BIBBLE (Full-Height Bottom Sheet on Mobile, Docked Right Panel on Desktop >=1024px) -->
+    <!-- TALK TO BIBBLE (Full-Height Bottom Sheet on Mobile, Floating Window on Desktop >=1024px) -->
     <aside id="talkSheet" class="talk-sheet" aria-label="Talk to Bibble">
       <div class="talk-sheet-header">
         <div class="row-gap-10 min-w-0">
@@ -835,10 +903,20 @@
           </div>
         </div>
         <div class="row-gap-2">
+          <button id="chatHistoryBtn" class="icon-sq-btn" type="button" aria-label="Chat history" title="Chat history"></button>
           <button id="chatClearBtn" class="icon-sq-btn" type="button" aria-label="Start new chat" title="New chat"></button>
           <button id="chatSoundBtn" class="icon-sq-btn" type="button" aria-label="Toggle sound effects"></button>
           <button id="closeTalkBtn" class="icon-sq-btn" type="button" aria-label="Close chat" title="Close (Esc)"></button>
         </div>
+      </div>
+
+      <!-- Collapsible Bibble Chat History Drawer -->
+      <div id="chatHistoryDrawer" class="chat-history-drawer hidden">
+        <div class="row-between">
+          <span class="overline">SAVED STUDY CHATS</span>
+          <button id="chatHistoryNewBtn" class="link-btn" type="button">+ New chat</button>
+        </div>
+        <div id="chatHistoryList" class="chat-history-list"></div>
       </div>
 
       <div id="chatLog" class="chat-log"></div>
@@ -859,12 +937,51 @@
     </aside>
   </div>
 
+  <!-- ADD EXAM / LAB DEADLINE MODAL -->
+  <div id="examModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="examModalTitle">
+    <div class="bottom-sheet-card">
+      <div class="section-row">
+        <div>
+          <div class="overline">STUDY PLANNER</div>
+          <h2 id="examModalTitle" class="section-title">Add exam or lab deadline</h2>
+        </div>
+        <button id="closeExamModal" class="icon-sq-btn" type="button" aria-label="Close deadline form"></button>
+      </div>
+      <form id="examForm" class="stack-12">
+        <div class="field-group">
+          <label class="field-label" for="examTitleInput">Title</label>
+          <input id="examTitleInput" class="bet-input" type="text" placeholder="e.g. ACHE1A Titration Midterm" required maxlength="80" />
+        </div>
+        <div class="grid-2-inputs">
+          <div class="field-group">
+            <label class="field-label" for="examSubjSelect">Subject</label>
+            <select id="examSubjSelect" class="bet-select"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="examTypeSelect">Type</label>
+            <select id="examTypeSelect" class="bet-select">
+              <option value="Exam">Exam</option>
+              <option value="Quiz">Quiz</option>
+              <option value="Lab Report">Lab Report</option>
+              <option value="Assignment">Assignment</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="examDateInput">Due date</label>
+          <input id="examDateInput" class="bet-input" type="date" required />
+        </div>
+        <button class="btn-primary" type="submit">Save countdown</button>
+      </form>
+    </div>
+  </div>
+
   <!-- CAMERA CAPTURE MODAL (Desktop Webcam; phones open native rear camera directly) -->
   <div id="cameraModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cameraModalTitle">
     <div class="bottom-sheet-card">
       <div class="section-row">
         <div>
-          <div class="overline">BIBBLE CAMERA</div>
+          <div class="overline">STUDYBIBBLE CAMERA</div>
           <h2 id="cameraModalTitle" class="section-title">Snap a problem or notes</h2>
         </div>
         <button id="closeCameraModal" class="icon-sq-btn" type="button" aria-label="Close camera"></button>
@@ -879,12 +996,12 @@
     </div>
   </div>
 
-  <!-- FLOATING 56px 3D BIBBLE BUTTON (Mobile/Tablet <1024px) -->
+  <!-- FLOATING 56px 3D BIBBLE BUTTON (Mobile/Tablet <1024px & Desktop >=1024px) -->
   <button id="fabBibbleBtn" class="fab-bibble" type="button" aria-label="Open Talk to Bibble">
     <img id="fabBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="Talk to Bibble" />
   </button>
 
-  <!-- TALK SHEET BACKDROP (Mobile) -->
+  <!-- TALK SHEET BACKDROP -->
   <div id="talkBackdrop" class="sheet-backdrop hidden"></div>
 
   <!-- FOCUS TIMER BOTTOM SHEET -->
@@ -913,9 +1030,9 @@
     <div class="bottom-sheet-card">
       <div class="section-row">
         <div class="row-gap-12 min-w-0">
-          <img src="/icons/icon-192.png" alt="Bibble BET App Icon" class="install-thumb" />
+          <img src="/icons/icon-192.png" alt="StudyBibble Icon" class="install-thumb" />
           <div class="min-w-0">
-            <h2 id="installModalTitle" class="section-title">Install Bibble's BET App</h2>
+            <h2 id="installModalTitle" class="section-title">Install StudyBibble</h2>
             <div class="caption">Home screen icon · Fullscreen · Works offline</div>
           </div>
         </div>

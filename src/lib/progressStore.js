@@ -16,6 +16,7 @@ function todayKey(offsetDays = 0) {
 const DEFAULT_STATE = {
   term: 'second',
   soundOn: true,
+  theme: 'light', // 'light' | 'dark'
   installDismissed: false,
   activityDays: [], // ['2026-12-20', ...]
   masteredCards: [], // ['ACHE1A-T#0', ...]
@@ -26,6 +27,10 @@ const DEFAULT_STATE = {
   questProgress: {}, // { '2026-12-20': 1..4 }
   dismissedFeed: [], // ['feed-id', ...]
   localAttempts: [], // [{ subjectCode, sourceTitle, score, total, createdAt }]
+  chatSessions: [], // [{ id, title, term, messages: [{role,text,mood}], createdAt, updatedAt }]
+  aiFlashcards: [], // [{ id, q, a, subj, createdAt }]
+  exams: [], // [{ id, title, subj, date, type }]
+  chatQuestionsCount: 0,
   calcRuns: 0,
 };
 
@@ -37,6 +42,7 @@ export function loadProgress() {
     return {
       ...DEFAULT_STATE,
       ...parsed,
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
       activityDays: Array.isArray(parsed.activityDays) ? parsed.activityDays : [],
       masteredCards: Array.isArray(parsed.masteredCards) ? parsed.masteredCards : [],
       savedResources: Array.isArray(parsed.savedResources) ? parsed.savedResources : [],
@@ -44,6 +50,9 @@ export function loadProgress() {
       reportedLinks: Array.isArray(parsed.reportedLinks) ? parsed.reportedLinks : [],
       dismissedFeed: Array.isArray(parsed.dismissedFeed) ? parsed.dismissedFeed : [],
       localAttempts: Array.isArray(parsed.localAttempts) ? parsed.localAttempts : [],
+      chatSessions: Array.isArray(parsed.chatSessions) ? parsed.chatSessions : [],
+      aiFlashcards: Array.isArray(parsed.aiFlashcards) ? parsed.aiFlashcards : [],
+      exams: Array.isArray(parsed.exams) ? parsed.exams : [],
       completedQuests: parsed.completedQuests && typeof parsed.completedQuests === 'object' ? parsed.completedQuests : {},
       questProgress: parsed.questProgress && typeof parsed.questProgress === 'object' ? parsed.questProgress : {},
     };
@@ -135,19 +144,19 @@ export function computeBadges(state, totalAttemptsCount) {
       earned: questsDone >= 1,
     },
     {
-      id: 'lab-explorer',
-      name: 'Lab Explorer',
-      desc: 'Save or finish 3 resources',
-      icon: 'compass',
-      tint: 'tint-mint',
-      earned: (state.savedResources.length + state.doneResources.length) >= 3,
+      id: 'bibble-bestie',
+      name: 'Bibble Bestie',
+      desc: 'Ask Bibble 5+ questions',
+      icon: 'messageCircle',
+      tint: 'tint-blush',
+      earned: (state.chatQuestionsCount || 0) >= 5 || (state.chatSessions || []).length >= 2,
     },
     {
       id: 'streak-7',
       name: '7-Day Streak',
       desc: 'Study 7 days in a row',
       icon: 'flame',
-      tint: 'tint-blush',
+      tint: 'tint-mint',
       earned: streak >= 7,
     },
   ];

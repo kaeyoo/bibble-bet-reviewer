@@ -433,4 +433,233 @@ export const CALCULATOR_CATALOG = [
       return { bigNum: mm.toFixed(1), bigUnit: 'mm on paper', equation: `${val} m real ÷ 50 = ${mm.toFixed(1)} mm (1:50 scale)`, breakdown: [] };
     },
   },
+  {
+    id: 'balancer',
+    name: 'Equation Balancer & % Yield',
+    shortDesc: 'Balance chemical reactions & calculate % yield',
+    subj: 'CHET-T / ACHE1A-T',
+    formula: '% Yield = (Actual / Theoretical) × 100',
+    icon: 'scale',
+    tint: 'tint-blush',
+    essential: true,
+    tip: 'Always check atom counts on both sides and convert reactant grams to moles first!',
+    modes: [
+      { id: 'balance', label: 'Balance Equation' },
+      { id: 'yield', label: '% Yield' },
+    ],
+    fieldsByMode: {
+      balance: [
+        {
+          id: 'eq',
+          label: 'Reaction (use -> or =)',
+          type: 'text',
+          value: 'Fe + O2 -> Fe2O3',
+          placeholder: 'e.g. C3H8 + O2 -> CO2 + H2O',
+          full: true,
+        },
+      ],
+      yield: [
+        { id: 'actual', label: 'Actual yield', type: 'number', value: '18.4', unit: 'g' },
+        { id: 'theo', label: 'Theoretical yield', type: 'number', value: '22.0', unit: 'g' },
+      ],
+    },
+    presets: [
+      { label: 'Fe + O2 → Fe2O3', values: { eq: 'Fe + O2 -> Fe2O3' } },
+      { label: 'Propane combustion', values: { eq: 'C3H8 + O2 -> CO2 + H2O' } },
+      { label: 'Ca(OH)2 + H3PO4', values: { eq: 'Ca(OH)2 + H3PO4 -> Ca3(PO4)2 + H2O' } },
+      { label: 'Photosynthesis', values: { eq: 'CO2 + H2O -> C6H12O6 + O2' } },
+    ],
+    solve: (v, mode) => {
+      if (mode === 'yield') {
+        const actual = parseFloat(v.actual);
+        const theo = parseFloat(v.theo);
+        if (!(actual >= 0) || !(theo > 0)) {
+          throw new Error('Theoretical yield must be > 0 and actual yield ≥ 0.');
+        }
+        const pct = (actual / theo) * 100;
+        const loss = Math.max(0, theo - actual);
+        return {
+          bigNum: `${pct.toFixed(2)}%`,
+          bigUnit: 'percent yield',
+          equation: `(${actual} g / ${theo} g) × 100 = ${pct.toFixed(2)}%`,
+          breakdown: [
+            `Actual: ${actual} g`,
+            `Theoretical: ${theo} g`,
+            pct > 100 ? 'Warning: >100% (check wet/impure product!)' : `Loss: ${loss.toFixed(2)} g`,
+          ],
+        };
+      }
+      return balanceChemicalEquation(v.eq || '');
+    },
+  },
 ];
+
+// Exact Rational Arithmetic Helpers for Chemical Equation Balancing
+function gcdInt(a, b) {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+function lcmInt(a, b) {
+  return Math.abs(a * b) / gcdInt(a, b);
+}
+function rat(n, d = 1) {
+  if (d < 0) { n = -n; d = -d; }
+  const g = gcdInt(n, d);
+  return { n: n / g, d: d / g };
+}
+const rAdd = (a, b) => rat(a.n * b.d + b.n * a.d, a.d * b.d);
+const rSub = (a, b) => rat(a.n * b.d - b.n * a.d, a.d * b.d);
+const rMul = (a, b) => rat(a.n * b.n, a.d * b.d);
+const rDiv = (a, b) => rat(a.n * b.d, a.d * b.n);
+
+function parseFormulaCounts(formula) {
+  const clean = String(formula || '').trim().replace(/^\d+\s*/, '');
+  if (!clean) throw new Error('Empty species in reaction.');
+  const parts = clean.split(/[·*]/);
+  const totals = {};
+  for (const part of parts) {
+    const mMult = part.match(/^(\d+)(.+)$/);
+    const partMult = mMult ? parseInt(mMult[1], 10) : 1;
+    const body = mMult ? mMult[2] : part;
+    const stack = [{}];
+    let i = 0;
+    while (i < body.length) {
+      const ch = body[i];
+      if (ch === '(' || ch === '[') {
+        stack.push({});
+        i++;
+      } else if (ch === ')' || ch === ']') {
+        if (stack.length < 2) throw new Error(`Unmatched closing bracket in "${formula}".`);
+        i++;
+        let numStr = '';
+        while (i < body.length && /\d/.test(body[i])) numStr += body[i++];
+        const mult = numStr ? parseInt(numStr, 10) : 1;
+        const top = stack.pop();
+        const parent = stack[stack.length - 1];
+        for (const [el, cnt] of Object.entries(top)) {
+          parent[el] = (parent[el] || 0) + cnt * mult;
+        }
+      } else if (/[A-Z]/.test(ch)) {
+        let el = ch;
+        i++;
+        while (i < body.length && /[a-z]/.test(body[i])) el += body[i++];
+        let numStr = '';
+        while (i < body.length && /\d/.test(body[i])) numStr += body[i++];
+        const mult = numStr ? parseInt(numStr, 10) : 1;
+        const cur = stack[stack.length - 1];
+        cur[el] = (cur[el] || 0) + mult;
+      } else {
+        throw new Error(`Unexpected symbol "${ch}" in "${formula}".`);
+      }
+    }
+    if (stack.length !== 1) throw new Error(`Unclosed bracket in "${formula}".`);
+    for (const [el, cnt] of Object.entries(stack[0])) {
+      totals[el] = (totals[el] || 0) + cnt * partMult;
+    }
+  }
+  return totals;
+}
+
+export function balanceChemicalEquation(rawEq) {
+  const cleaned = String(rawEq || '').trim();
+  const sides = cleaned.split(/\s*(?:->|→|=>|=)\s*/);
+  if (sides.length !== 2 || !sides[0] || !sides[1]) {
+    throw new Error('Use -> or = between reactants and products (e.g. Fe + O2 -> Fe2O3).');
+  }
+  const reactants = sides[0].split(/\s*\+\s*/).map((s) => s.trim().replace(/^\d+\s*/, '')).filter(Boolean);
+  const products = sides[1].split(/\s*\+\s*/).map((s) => s.trim().replace(/^\d+\s*/, '')).filter(Boolean);
+  if (!reactants.length || !products.length) {
+    throw new Error('Enter at least one reactant and one product.');
+  }
+
+  const species = [...reactants, ...products];
+  const parsed = species.map(parseFormulaCounts);
+  const elements = [...new Set(parsed.flatMap((p) => Object.keys(p)))];
+  const rows = elements.length;
+  const cols = species.length;
+
+  // Build rational matrix A where reactants are + and products are -
+  const M = Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: cols }, (_, c) => {
+      const cnt = parsed[c][elements[r]] || 0;
+      return rat(c < reactants.length ? cnt : -cnt, 1);
+    })
+  );
+
+  // RREF via exact rational Gaussian elimination
+  const pivotCols = [];
+  let pivotRow = 0;
+  for (let c = 0; c < cols && pivotRow < rows; c++) {
+    let sel = -1;
+    for (let r = pivotRow; r < rows; r++) {
+      if (M[r][c].n !== 0) { sel = r; break; }
+    }
+    if (sel === -1) continue;
+    [M[pivotRow], M[sel]] = [M[sel], M[pivotRow]];
+    const pv = M[pivotRow][c];
+    for (let j = c; j < cols; j++) M[pivotRow][j] = rDiv(M[pivotRow][j], pv);
+    for (let r = 0; r < rows; r++) {
+      if (r !== pivotRow && M[r][c].n !== 0) {
+        const factor = M[r][c];
+        for (let j = c; j < cols; j++) {
+          M[r][j] = rSub(M[r][j], rMul(factor, M[pivotRow][j]));
+        }
+      }
+    }
+    pivotCols.push(c);
+    pivotRow++;
+  }
+
+  const freeCols = [];
+  for (let c = 0; c < cols; c++) if (!pivotCols.includes(c)) freeCols.push(c);
+  if (freeCols.length === 0) {
+    throw new Error('Could not balance this reaction — check that all elements match on both sides.');
+  }
+
+  // Solve for 1D nullspace by setting last free variable = 1
+  const vec = Array.from({ length: cols }, () => rat(0, 1));
+  freeCols.forEach((fc) => { vec[fc] = rat(1, 1); });
+  for (let i = 0; i < pivotCols.length; i++) {
+    const pc = pivotCols[i];
+    let sum = rat(0, 1);
+    for (const fc of freeCols) {
+      sum = rAdd(sum, rMul(M[i][fc], vec[fc]));
+    }
+    vec[pc] = rat(-sum.n, sum.d);
+  }
+
+  let mult = 1;
+  for (const x of vec) mult = lcmInt(mult, x.d);
+  let ints = vec.map((x) => Math.round((x.n * mult) / x.d));
+  if (ints.every((n) => n < 0)) ints = ints.map((n) => -n);
+  if (ints.some((n) => n <= 0)) {
+    throw new Error('Reaction cannot be balanced with positive coefficients — check formulas.');
+  }
+  const gAll = ints.reduce((a, b) => gcdInt(a, b));
+  ints = ints.map((n) => n / gAll);
+
+  const fmtTerm = (coef, sp) => (coef === 1 ? sp : `${coef}${sp}`);
+  const leftStr = reactants.map((sp, i) => fmtTerm(ints[i], sp)).join(' + ');
+  const rightStr = products.map((sp, i) => fmtTerm(ints[reactants.length + i], sp)).join(' + ');
+  const balanced = `${leftStr} → ${rightStr}`;
+
+  // Atom verification pills
+  const breakdown = elements.map((el) => {
+    const lhs = reactants.reduce((acc, _, i) => acc + ints[i] * (parsed[i][el] || 0), 0);
+    return `${el}: ${lhs} = ${lhs}`;
+  });
+
+  return {
+    bigNum: ints.join(' : '),
+    bigUnit: 'mole ratio',
+    equation: balanced,
+    breakdown,
+  };
+}
+

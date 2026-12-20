@@ -152,12 +152,38 @@ service cloud.firestore {
       allow delete: if isDocOwner();
     }
 
+    function isValidChatSession(data) {
+      return hasRequiredFields([
+          'ownerId', 'title', 'term', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'title', 'term', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.title, 140)
+        && isValidTerm(data.term)
+        && data.messages is list && data.messages.size() >= 1 && data.messages.size() <= 40
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt >= data.createdAt;
+    }
+
     match /quizAttempts/{attemptId} {
       allow get, list: if isDocOwner();
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
         && isValidQuizAttempt(request.resource.data);
       allow update: if false;
+      allow delete: if isDocOwner();
+    }
+
+    match /chatSessions/{sessionId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidChatSession(request.resource.data);
+      allow update: if isDocOwner()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidChatSession(request.resource.data);
       allow delete: if isDocOwner();
     }
 

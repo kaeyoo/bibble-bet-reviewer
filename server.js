@@ -63,7 +63,7 @@ app.post('/api/chat', async (req, res) => {
     const uploadedHints = String(ctxInfo.uploadedSummary || '').slice(0, 1800);
 
     const systemText = [
-      "You are Bibble, a playful, super-helpful, brilliant AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot, built inside Bibble's BET Reviewer for TUP Chemical Engineering Technology students.",
+      "You are Bibble, a playful, super-helpful, brilliant AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot, built inside StudyBibble for TUP Chemical Engineering Technology students.",
       'Like Gemini AI, you can answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English questions, study tips, attached PDFs/DOCX/notes/images, or everyday general knowledge.',
       'Style guidelines:',
       '- Start occasionally (not every single reply) with a cute short Fairytopia interjection like "Hmp-hmp!" or "Yip-a-loo!" when it fits naturally, then give a clear, accurate, well-structured answer.',
@@ -223,5 +223,5 @@ app.get('*', (_req, res) => {
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`Bibble's BET Reviewer running at http://localhost:${PORT}`);
+  console.log(`StudyBibble running at http://localhost:${PORT}`);
 });

@@ -13,6 +13,7 @@ import { generateStudyPacket } from './lib/reviewerGenerator.js';
 import { computeMolarMass } from './lib/molarMass.js';
 import { playBibbleEffect } from './lib/bibbleVoice.js';
 import { CALCULATOR_CATALOG } from './lib/calculators.js';
+import { PERIODIC_ELEMENTS, ELEMENT_CATEGORIES } from './data/periodicTable.js';
 import {
   iconSvg,
   subjectIcon,
@@ -35,6 +36,7 @@ import {
   subscribeAuth,
   subscribeUserCollection,
   createUserDoc,
+  setUserDoc,
   removeUserDoc,
   getStandaloneUrl,
 } from './firebase.js';
@@ -47,6 +49,7 @@ const progress = loadProgress();
 let currentUser = null;
 let currentTerm = ['first', 'second', 'third'].includes(progress.term) ? progress.term : 'second';
 let soundOn = progress.soundOn !== false;
+let themeMode = progress.theme === 'dark' ? 'dark' : 'light';
 
 let currentScreen = 'home';
 let previousScreen = 'home';
@@ -65,9 +68,11 @@ let uploadedFileName = '';
 
 let savedReviewers = [];
 let savedAttempts = [];
+let cloudChatSessions = [];
 let unsubResources = null;
 let unsubReviewers = null;
 let unsubAttempts = null;
+let unsubChats = null;
 
 // Practice quiz state
 let activeDeckKey = 'all';
@@ -91,9 +96,11 @@ let resTypeFilter = 'all';
 let resSearchQuery = '';
 let simReturnScreen = 'resources';
 
-// Formula filter state
+// Formula & Periodic Table filter state
 let formulaTermFilter = 'current';
 let toolsSearchQuery = '';
+let periodicCatFilter = 'all';
+let selectedElementZ = 6;
 
 const masteredSet = new Set(progress.masteredCards || []);
 
@@ -231,12 +238,38 @@ function hydrateStaticIcons() {
   document.getElementById('closeTimerModal').innerHTML = iconSvg('x', 20);
   document.getElementById('closeInstallModal').innerHTML = iconSvg('x', 20);
   document.getElementById('closeCameraModal').innerHTML = iconSvg('x', 20);
+  document.getElementById('closeExamModal').innerHTML = iconSvg('x', 20);
+  document.getElementById('chatHistoryBtn').innerHTML = iconSvg('history', 18);
   document.getElementById('chatClearBtn').innerHTML = iconSvg('refresh', 18);
   document.getElementById('chatAttachBtn').innerHTML = iconSvg('paperclip', 18);
   document.getElementById('chatCameraBtn').innerHTML = iconSvg('camera', 18);
   document.getElementById('chatSendBtn').innerHTML = iconSvg('send', 19);
   syncSoundButtons();
+  applyTheme(themeMode, false);
 }
+
+function applyTheme(mode, notify = true) {
+  themeMode = mode === 'dark' ? 'dark' : 'light';
+  document.body.classList.toggle('theme-dark', themeMode === 'dark');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', themeMode === 'dark' ? '#1A0F2E' : '#FDF6FF');
+  const btn = document.getElementById('themeToggleBtn');
+  if (btn) {
+    btn.innerHTML = iconSvg(themeMode === 'dark' ? 'sun' : 'moon', 20);
+    btn.setAttribute('aria-pressed', String(themeMode === 'dark'));
+    btn.title = themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Starlight Night Mode';
+  }
+  progress.theme = themeMode;
+  saveProgress(progress);
+  if (notify) {
+    playFx(themeMode === 'dark' ? 'sparkle' : 'hmp');
+    showToast(themeMode === 'dark' ? 'Starlight Night Mode on' : 'Light Mode on');
+  }
+}
+
+document.getElementById('themeToggleBtn').addEventListener('click', () => {
+  applyTheme(themeMode === 'dark' ? 'light' : 'dark', true);
+});
 
 function syncSoundButtons() {
   const ico = iconSvg(soundOn ? 'volume2' : 'volumeX', 20);
@@ -465,6 +498,7 @@ subscribeAuth((user) => {
   if (unsubResources) { unsubResources(); unsubResources = null; }
   if (unsubReviewers) { unsubReviewers(); unsubReviewers = null; }
   if (unsubAttempts) { unsubAttempts(); unsubAttempts = null; }
+  if (unsubChats) { unsubChats(); unsubChats = null; }
 
   if (user) {
     clearAuthBanner();
@@ -496,14 +530,25 @@ subscribeAuth((user) => {
       },
       () => {}
     );
+    unsubChats = subscribeUserCollection(
+      'chatSessions',
+      user.uid,
+      (docs) => {
+        cloudChatSessions = docs;
+        renderChatHistoryViews();
+      },
+      () => {}
+    );
   } else {
     savedReviewers = [];
     savedAttempts = [];
+    cloudChatSessions = [];
     authBtn.classList.remove('hidden');
     userChip.classList.add('hidden');
     document.getElementById('uploadSaveHint').textContent = 'Sign in with Google on save to sync reviewers across devices.';
     document.getElementById('progressSub').textContent = 'Saved locally · Sign in to sync scores across devices';
     renderSavedLibrary();
+    renderChatHistoryViews();
   }
 });
 
@@ -540,7 +585,7 @@ function applyTerm(termKey, notify = true) {
 termSelect.addEventListener('change', (e) => applyTerm(e.target.value, true));
 
 // =========================================================================
-// 6. HOME SCREEN, DAILY QUEST & STUDY FEED
+// 6. HOME SCREEN, DAILY QUEST, EXAM COUNTDOWN & STUDY FEED
 // =========================================================================
 function getTodayQuest() {
   const list = DAILY_QUESTS[currentTerm] || DAILY_QUESTS.second;
@@ -554,14 +599,140 @@ function renderQuestRing(pct) {
   const offset = circ * (1 - pct / 100);
   return `
     <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r="${r}" fill="none" stroke="#F3E8FF" stroke-width="4.5" />
-      <circle cx="22" cy="22" r="${r}" fill="none" stroke="${pct >= 100 ? '#16A37A' : '#D6337D'}" stroke-width="4.5"
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--bg-lilac)" stroke-width="4.5" />
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="${pct >= 100 ? 'var(--pass-edge)' : 'var(--accent-berry)'}" stroke-width="4.5"
         stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
         stroke-linecap="round" transform="rotate(-90 22 22)" />
-      <text x="22" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="#2A1740">${pct}%</text>
+      <text x="22" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink-plum)">${pct}%</text>
     </svg>
   `;
 }
+
+// Exam & Lab Deadline Countdown
+function populateExamSubjects() {
+  const sel = document.getElementById('examSubjSelect');
+  if (!sel) return;
+  sel.innerHTML = '';
+  ['first', 'second', 'third'].forEach((tKey) => {
+    const grp = document.createElement('optgroup');
+    grp.label = CURRICULUM[tKey].name;
+    CURRICULUM[tKey].subjects.forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = s.code;
+      opt.textContent = `${s.code} · ${s.short}`;
+      if (tKey === currentTerm && grp.children.length === 0) opt.selected = true;
+      grp.appendChild(opt);
+    });
+    sel.appendChild(grp);
+  });
+  const gen = document.createElement('option');
+  gen.value = 'General';
+  gen.textContent = 'General / Other';
+  sel.appendChild(gen);
+}
+
+function formatCountdown(dateStr) {
+  if (!dateStr) return { label: '—', cls: '' };
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const target = new Date(y, (m || 1) - 1, d || 1);
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((target - todayMid) / 86400000);
+  if (diffDays < 0) return { label: `${Math.abs(diffDays)}d ago`, cls: 'is-past', diffDays };
+  if (diffDays === 0) return { label: 'Today!', cls: 'is-today', diffDays };
+  if (diffDays === 1) return { label: 'Tomorrow!', cls: 'is-soon', diffDays };
+  if (diffDays <= 4) return { label: `${diffDays} days left`, cls: 'is-soon', diffDays };
+  return { label: `${diffDays} days left`, cls: '', diffDays };
+}
+
+function renderExamListInto(wrap, items, emptyText) {
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  if (!items.length) {
+    wrap.innerHTML = `<div class="caption">${emptyText}</div>`;
+    return;
+  }
+  items.forEach((ex) => {
+    const cd = formatCountdown(ex.date);
+    const row = document.createElement('div');
+    row.className = 'exam-row';
+    const niceDate = ex.date
+      ? new Date(`${ex.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      : '';
+    row.innerHTML = `
+      <div class="min-w-0 flex-1">
+        <div class="history-title">${escapeHtmlStr(ex.title)}</div>
+        <div class="caption">${escapeHtmlStr(ex.subj)} · ${escapeHtmlStr(ex.type || 'Exam')}${niceDate ? ` · ${niceDate}` : ''}</div>
+      </div>
+      <span class="countdown-pill ${cd.cls}">${cd.label}</span>
+    `;
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'row-icon-del';
+    delBtn.setAttribute('aria-label', 'Delete deadline');
+    delBtn.innerHTML = iconSvg('trash', 15);
+    delBtn.addEventListener('click', () => {
+      progress.exams = (progress.exams || []).filter((x) => x.id !== ex.id);
+      saveProgress(progress);
+      playFx('tap');
+      renderExamsViews();
+      showToast('Deadline removed');
+    });
+    row.appendChild(delBtn);
+    wrap.appendChild(row);
+  });
+}
+
+function renderExamsViews() {
+  const sorted = [...(progress.exams || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  const upcoming = sorted.filter((ex) => formatCountdown(ex.date).diffDays >= 0);
+  renderExamListInto(
+    document.getElementById('homeExamList'),
+    (upcoming.length ? upcoming : sorted).slice(0, 3),
+    'No deadlines added yet — tap + Add to track your next quiz, midterm, or lab report.'
+  );
+  renderExamListInto(
+    document.getElementById('progExamsList'),
+    sorted,
+    'No exams or lab deadlines scheduled yet.'
+  );
+}
+
+const examModal = document.getElementById('examModal');
+function openExamModal() {
+  populateExamSubjects();
+  const def = new Date();
+  def.setDate(def.getDate() + 7);
+  const iso = `${def.getFullYear()}-${String(def.getMonth() + 1).padStart(2, '0')}-${String(def.getDate()).padStart(2, '0')}`;
+  document.getElementById('examTitleInput').value = '';
+  document.getElementById('examDateInput').value = iso;
+  examModal.classList.remove('hidden');
+  playFx('tap');
+  setTimeout(() => document.getElementById('examTitleInput')?.focus(), 80);
+}
+document.getElementById('homeAddExamBtn').addEventListener('click', openExamModal);
+document.getElementById('progAddExamBtn').addEventListener('click', openExamModal);
+document.getElementById('closeExamModal').addEventListener('click', () => examModal.classList.add('hidden'));
+examModal.addEventListener('click', (e) => {
+  if (e.target === examModal) examModal.classList.add('hidden');
+});
+document.getElementById('examForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const title = document.getElementById('examTitleInput').value.trim();
+  const subj = document.getElementById('examSubjSelect').value;
+  const type = document.getElementById('examTypeSelect').value;
+  const date = document.getElementById('examDateInput').value;
+  if (!title || !date) return;
+  progress.exams = [
+    { id: `ex_${Date.now()}`, title: title.slice(0, 80), subj, type, date },
+    ...(progress.exams || []),
+  ].slice(0, 30);
+  saveProgress(progress);
+  examModal.classList.add('hidden');
+  playFx('berry');
+  renderExamsViews();
+  showToast('Countdown saved!');
+});
 
 function renderHome() {
   const data = CURRICULUM[currentTerm];
@@ -592,6 +763,7 @@ function renderHome() {
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   document.getElementById('homeInstallCard').classList.toggle('hidden', isStandalone || Boolean(progress.installDismissed));
 
+  renderExamsViews();
   renderStudyFeed();
 }
 
@@ -1886,14 +2058,16 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
 });
 
 // =========================================================================
-// 10. TOOLS (11 CALCULATORS + FORMULA BANK + CALCULATOR SUB-SCREEN)
+// 10. TOOLS (12 CALCULATORS + 118-ELEMENT PERIODIC TABLE + FORMULA BANK)
 // =========================================================================
 function setToolsSegment(seg) {
   document.querySelectorAll('#screen-tools .seg-btn').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.toolseg === seg);
   });
   document.getElementById('tools-seg-calcs').classList.toggle('hidden', seg !== 'calcs');
+  document.getElementById('tools-seg-periodic').classList.toggle('hidden', seg !== 'periodic');
   document.getElementById('tools-seg-formulas').classList.toggle('hidden', seg !== 'formulas');
+  if (seg === 'periodic') renderPeriodicTable();
   if (seg === 'formulas') renderFormulaBank();
 }
 
@@ -1907,6 +2081,7 @@ document.querySelectorAll('#screen-tools .seg-btn').forEach((b) => {
 document.getElementById('toolsSearch').addEventListener('input', (e) => {
   toolsSearchQuery = e.target.value;
   renderToolsScreen();
+  renderPeriodicTable();
   renderFormulaBank();
 });
 
@@ -1961,7 +2136,107 @@ function renderToolsScreen() {
     moreWrap.appendChild(tile);
   });
 
+  renderPeriodicTable();
   renderFormulaBank();
+}
+
+function renderPeriodicTable() {
+  const chipWrap = document.getElementById('periodicCatChips');
+  const detailWrap = document.getElementById('periodicDetailCard');
+  const grid = document.getElementById('periodicGrid');
+  if (!chipWrap || !detailWrap || !grid) return;
+
+  chipWrap.innerHTML = '';
+  const cats = [
+    { key: 'all', label: `All (${PERIODIC_ELEMENTS.length})` },
+    ...Object.entries(ELEMENT_CATEGORIES).map(([k, v]) => ({ key: k, label: v.short })),
+  ];
+  cats.forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `filter-chip ${periodicCatFilter === c.key ? 'is-active' : ''}`;
+    b.textContent = c.label;
+    b.addEventListener('click', () => {
+      periodicCatFilter = c.key;
+      playFx('tap');
+      renderPeriodicTable();
+    });
+    chipWrap.appendChild(b);
+  });
+
+  const q = toolsSearchQuery.trim().toLowerCase();
+  const filtered = PERIODIC_ELEMENTS.filter((el) => {
+    if (periodicCatFilter !== 'all' && el.category !== periodicCatFilter) return false;
+    if (q) {
+      const catLabel = ELEMENT_CATEGORIES[el.category]?.label || '';
+      const hay = `${el.z} ${el.symbol} ${el.name} ${catLabel} ${el.phase}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  let activeEl = filtered.find((e) => e.z === selectedElementZ) || filtered[0] || PERIODIC_ELEMENTS[5];
+  if (activeEl) selectedElementZ = activeEl.z;
+
+  const catInfo = ELEMENT_CATEGORIES[activeEl.category] || { label: activeEl.category, cls: '' };
+  detailWrap.innerHTML = `
+    <div class="row-gap-12">
+      <div class="el-detail-tile ${catInfo.cls}">
+        <span class="el-z" style="align-self:center;padding:0;">${activeEl.z}</span>
+        <span class="el-detail-sym">${activeEl.symbol}</span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="overline">${catInfo.label} · PERIOD ${activeEl.period}${activeEl.group ? ` · GROUP ${activeEl.group}` : ''}</div>
+        <div class="section-title">${activeEl.name} (${activeEl.symbol})</div>
+        <div class="caption font-mono">${activeEl.mass} g/mol · ${activeEl.phase}</div>
+      </div>
+    </div>
+    <div class="el-meta-pills">
+      <span class="chip-soft font-mono">e⁻: ${activeEl.config}</span>
+      <span class="chip-soft">Z = ${activeEl.z}</span>
+      <span class="chip-soft">Phase: ${activeEl.phase}</span>
+    </div>
+    <div class="row-gap-8">
+      <button id="elUseMolarBtn" class="btn-secondary btn-sm" type="button">${iconSvg('calculator', 15)}<span>Use in Molar Mass</span></button>
+      <button id="elAskBibbleBtn" class="outline-chip-btn btn-sm" type="button">${iconSvg('sparkles', 15)}<span>Ask Bibble</span></button>
+    </div>
+  `;
+
+  detailWrap.querySelector('#elUseMolarBtn').addEventListener('click', () => {
+    playFx('berry');
+    openCalculator('molar', true, { formula: activeEl.symbol });
+  });
+  detailWrap.querySelector('#elAskBibbleBtn').addEventListener('click', () => {
+    openTalkSheet();
+    solveBibblePrompt(
+      `Give me a concise ChemE study summary for ${activeEl.name} (${activeEl.symbol}, Z=${activeEl.z}, atomic mass ${activeEl.mass} g/mol): key properties, common lab compounds, and industrial uses.`
+    );
+  });
+
+  grid.innerHTML = '';
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="caption" style="grid-column:1/-1;">No elements match your search.</div>';
+    return;
+  }
+
+  filtered.forEach((el) => {
+    const info = ELEMENT_CATEGORIES[el.category] || { cls: '' };
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = `el-tile ${info.cls} ${el.z === activeEl.z ? 'is-selected' : ''}`;
+    tile.innerHTML = `
+      <span class="el-z">${el.z}</span>
+      <span class="el-sym">${el.symbol}</span>
+      <span class="el-name">${el.name}</span>
+      <span class="el-mass font-mono">${el.mass}</span>
+    `;
+    tile.addEventListener('click', () => {
+      selectedElementZ = el.z;
+      playFx('tap');
+      renderPeriodicTable();
+    });
+    grid.appendChild(tile);
+  });
 }
 
 function renderFormulaBank() {
@@ -2025,7 +2300,7 @@ function renderFormulaBank() {
   });
 }
 
-function openCalculator(calcId, pushHash = true) {
+function openCalculator(calcId, pushHash = true, prefillValues = null) {
   const calc = CALCULATOR_CATALOG.find((c) => c.id === calcId) || CALCULATOR_CATALOG[0];
   activeCalcId = calc.id;
   activeCalcMode = calc.modes ? calc.modes[0].id : null;
@@ -2035,12 +2310,12 @@ function openCalculator(calcId, pushHash = true) {
   document.getElementById('calcScreenTitle').textContent = calc.name;
   document.getElementById('calcTipText').textContent = calc.tip;
 
-  renderCalculatorForm(calc);
+  renderCalculatorForm(calc, prefillValues);
   runActiveCalculator(calc, true);
   navigateTo('calc-detail', { hash: `#calc/${calc.id}`, pushHash });
 }
 
-function renderCalculatorForm(calc) {
+function renderCalculatorForm(calc, prefillValues = null) {
   const wrap = document.getElementById('calcFormContainer');
   wrap.innerHTML = '';
 
@@ -2072,11 +2347,13 @@ function renderCalculatorForm(calc) {
     group.className = 'field-group';
     if (f.full) group.style.gridColumn = '1 / -1';
     const inpId = `calc-in-${f.id}`;
+    const initVal = prefillValues && prefillValues[f.id] !== undefined ? prefillValues[f.id] : f.value;
+    const unitTag = f.unit ? `<span class="input-unit-tag">${f.unit}</span>` : '';
     group.innerHTML = `
       <label for="${inpId}" class="field-label">${f.label}</label>
       <div class="input-with-unit">
-        <input id="${inpId}" data-field="${f.id}" type="${f.type}" step="any" value="${f.value}" placeholder="${f.placeholder || ''}" class="bet-input ${f.type === 'number' || calc.id === 'molar' ? 'font-mono' : ''}" />
-        <span class="input-unit-tag">${f.unit}</span>
+        <input id="${inpId}" data-field="${f.id}" type="${f.type}" step="any" value="${escapeHtmlStr(initVal)}" placeholder="${escapeHtmlStr(f.placeholder || '')}" class="bet-input ${f.type === 'number' || calc.id === 'molar' || calc.id === 'balancer' ? 'font-mono' : ''}" ${!f.unit ? 'style="padding-right:14px;"' : ''} />
+        ${unitTag}
       </div>
     `;
     group.querySelector('input').addEventListener('input', () => runActiveCalculator(calc, true));
@@ -2084,17 +2361,26 @@ function renderCalculatorForm(calc) {
   });
   wrap.appendChild(grid);
 
-  if (calc.presets) {
+  const showPresets = calc.presets && (!calc.modes || activeCalcMode === calc.modes[0].id);
+  if (showPresets) {
     const row = document.createElement('div');
     row.className = 'chip-scroller';
     calc.presets.forEach((p) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'filter-chip';
-      b.textContent = p;
+      const isObj = typeof p === 'object' && p !== null;
+      b.textContent = isObj ? p.label : p;
       b.addEventListener('click', () => {
-        const inp = wrap.querySelector('[data-field="formula"]');
-        if (inp) inp.value = p;
+        if (isObj && p.values) {
+          Object.entries(p.values).forEach(([k, v]) => {
+            const inp = wrap.querySelector(`[data-field="${k}"]`);
+            if (inp) inp.value = v;
+          });
+        } else {
+          const inp = wrap.querySelector('[data-field="formula"]') || wrap.querySelector('[data-field="eq"]');
+          if (inp) inp.value = p;
+        }
         runActiveCalculator(calc, false);
       });
       row.appendChild(b);
@@ -2119,7 +2405,10 @@ function runActiveCalculator(calc, silent = false) {
 
   try {
     const res = calc.solve(values, activeCalcMode);
-    document.getElementById('calcBigNum').textContent = res.bigNum;
+    const bigNumEl = document.getElementById('calcBigNum');
+    bigNumEl.textContent = res.bigNum;
+    bigNumEl.style.fontSize = String(res.bigNum || '').length > 14 ? '22px' : '';
+    bigNumEl.style.lineHeight = String(res.bigNum || '').length > 14 ? '28px' : '';
     document.getElementById('calcBigUnit').textContent = res.bigUnit;
     document.getElementById('calcSubstEq').textContent = res.equation;
     const bd = document.getElementById('calcBreakdownRow');
@@ -2138,7 +2427,10 @@ function runActiveCalculator(calc, silent = false) {
       playFx('chatter', rc);
     }
   } catch (err) {
-    document.getElementById('calcBigNum').textContent = 'Check input';
+    const bigNumEl = document.getElementById('calcBigNum');
+    bigNumEl.textContent = 'Check input';
+    bigNumEl.style.fontSize = '';
+    bigNumEl.style.lineHeight = '';
     document.getElementById('calcBigUnit').textContent = '';
     document.getElementById('calcSubstEq').textContent = err.message;
     document.getElementById('calcBreakdownRow').innerHTML = '';
@@ -2154,8 +2446,59 @@ document.getElementById('calcCopyResultBtn').addEventListener('click', () => {
 });
 
 // =========================================================================
-// 11. PROGRESS TAB (CALENDAR, BARS, SVG CHART, BADGES)
+// 11. PROGRESS TAB (CALENDAR, BARS, SVG CHART, CHAT HISTORY, AI CARDS, EXAMS, BADGES)
 // =========================================================================
+function renderSavedAiCards() {
+  const list = document.getElementById('progAiCardsList');
+  const cnt = document.getElementById('progAiCardCount');
+  if (!list || !cnt) return;
+  const cards = progress.aiFlashcards || [];
+  cnt.textContent = `${cards.length} saved from chat`;
+  list.innerHTML = '';
+  if (!cards.length) {
+    list.innerHTML = '<div class="caption">Tap "Save card" under any Bibble AI reply to turn explanations into quick flashcards.</div>';
+    return;
+  }
+  cards.forEach((c) => {
+    const row = document.createElement('div');
+    row.className = 'ai-card-row';
+
+    const mainBtn = document.createElement('button');
+    mainBtn.type = 'button';
+    mainBtn.className = 'ai-card-main';
+    const meta = document.createElement('div');
+    meta.className = 'overline';
+    meta.textContent = `${c.subj || 'ChemE'} · Tap to flip`;
+    const qDiv = document.createElement('div');
+    qDiv.className = 'ai-card-q';
+    qDiv.textContent = c.q;
+    const aDiv = document.createElement('div');
+    aDiv.className = 'ai-card-a hidden';
+    aDiv.innerHTML = formatChatMarkdown(c.a);
+    mainBtn.append(meta, qDiv, aDiv);
+    mainBtn.addEventListener('click', () => {
+      aDiv.classList.toggle('hidden');
+      playFx(aDiv.classList.contains('hidden') ? 'tap' : 'hmp');
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'row-icon-del';
+    delBtn.setAttribute('aria-label', 'Delete saved flashcard');
+    delBtn.innerHTML = iconSvg('trash', 15);
+    delBtn.addEventListener('click', () => {
+      progress.aiFlashcards = (progress.aiFlashcards || []).filter((x) => x.id !== c.id);
+      saveProgress(progress);
+      playFx('tap');
+      renderSavedAiCards();
+      showToast('Flashcard removed');
+    });
+
+    row.append(mainBtn, delBtn);
+    list.appendChild(row);
+  });
+}
+
 function renderProgressScreen() {
   const attempts = getAllAttempts();
   document.getElementById('statMastered').textContent = String(masteredSet.size);
@@ -2209,6 +2552,11 @@ function renderProgressScreen() {
   // Quiz score history SVG line chart
   renderScoreChart(attempts);
 
+  // StudyBibble v3 Progress Modules: Chat History, Saved AI Flashcards, Exam Countdown
+  renderChatHistoryViews();
+  renderSavedAiCards();
+  renderExamsViews();
+
   // Badges
   const badges = computeBadges(progress, attempts.length);
   const badgeWrap = document.getElementById('badgesGrid');
@@ -2247,10 +2595,10 @@ function renderScoreChart(attempts) {
   const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
   wrap.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="120" role="img" aria-label="Quiz score percentage trend">
-      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#E1CEFA" stroke-width="1" />
-      <line x1="${pad}" y1="${H / 2}" x2="${W - pad}" y2="${H / 2}" stroke="#F3E8FF" stroke-width="1" stroke-dasharray="4 4" />
-      <polyline fill="none" stroke="#D6337D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
-      ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#D6337D" stroke="#FFFFFF" stroke-width="1.5"><title>${p.pct}%</title></circle>`).join('')}
+      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="var(--border-soft)" stroke-width="1" />
+      <line x1="${pad}" y1="${H / 2}" x2="${W - pad}" y2="${H / 2}" stroke="var(--bg-lilac)" stroke-width="1" stroke-dasharray="4 4" />
+      <polyline fill="none" stroke="var(--accent-berry)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+      ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="var(--accent-berry)" stroke="var(--bg-surface)" stroke-width="1.5"><title>${p.pct}%</title></circle>`).join('')}
     </svg>
   `;
 }
@@ -2260,6 +2608,7 @@ document.getElementById('progDrillBtn').addEventListener('click', () => {
   buildQuizDeckPool();
   navigateTo('practice');
 });
+document.getElementById('progOpenChatBtn').addEventListener('click', () => openTalkSheet());
 
 // =========================================================================
 // 12. TALK TO BIBBLE (GEMINI AI INSIDE BIBBLE'S WINDOW + FAIRYTOPIA VOICES)
@@ -2272,6 +2621,191 @@ let serverGeminiReady = false;
 let chatHistory = [];
 let chatBusy = false;
 let activeCameraStream = null;
+let activeChatId = `chat_${Date.now()}`;
+let activeChatCreatedAt = Date.now();
+let lastUserPromptText = '';
+
+function formatChatTime(ts) {
+  if (!ts) return '';
+  try {
+    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function getMergedChatSessions() {
+  const map = new Map();
+  [...(cloudChatSessions || []), ...(progress.chatSessions || [])].forEach((s) => {
+    if (!s || !s.id || !Array.isArray(s.messages) || !s.messages.length) return;
+    const prev = map.get(s.id);
+    if (!prev || (s.updatedAt || 0) >= (prev.updatedAt || 0)) {
+      map.set(s.id, s);
+    }
+  });
+  return [...map.values()].sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+}
+
+function persistActiveChatSession(incrementCount = false) {
+  const compactMsgs = chatHistory
+    .filter((m) => m && (m.role === 'user' || m.role === 'model') && String(m.text || '').trim())
+    .slice(-40)
+    .map((m) => ({
+      role: m.role,
+      text: String(m.text || '').slice(0, 2500),
+      mood: m.mood || 'welcome',
+    }));
+  if (!compactMsgs.some((m) => m.role === 'user') || !compactMsgs.some((m) => m.role === 'model')) return;
+
+  const firstUser = compactMsgs.find((m) => m.role === 'user')?.text || 'Bibble study chat';
+  const cleanTitle = firstUser.replace(/^\[Attached [^\]]+\]\s*/i, '').trim().slice(0, 64) || 'Bibble study chat';
+  const now = Math.max(Date.now(), activeChatCreatedAt);
+  const termVal = ['first', 'second', 'third'].includes(currentTerm) ? currentTerm : 'custom';
+
+  const session = {
+    id: activeChatId,
+    title: cleanTitle,
+    term: termVal,
+    messages: compactMsgs,
+    createdAt: activeChatCreatedAt,
+    updatedAt: now,
+  };
+
+  progress.chatSessions = [
+    session,
+    ...(progress.chatSessions || []).filter((s) => s.id !== activeChatId),
+  ].slice(0, 25);
+  if (incrementCount) {
+    progress.chatQuestionsCount = (progress.chatQuestionsCount || 0) + 1;
+  }
+  saveProgress(progress);
+
+  if (currentUser) {
+    setUserDoc('chatSessions', activeChatId, {
+      ownerId: currentUser.uid,
+      title: session.title,
+      term: session.term,
+      messages: session.messages,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    }).catch(() => {});
+  }
+
+  renderChatHistoryViews();
+}
+
+function deleteChatSession(sessionId) {
+  progress.chatSessions = (progress.chatSessions || []).filter((s) => s.id !== sessionId);
+  cloudChatSessions = (cloudChatSessions || []).filter((s) => s.id !== sessionId);
+  saveProgress(progress);
+  if (currentUser) {
+    removeUserDoc('chatSessions', sessionId).catch(() => {});
+  }
+  if (activeChatId === sessionId) {
+    startFreshChat(true);
+  } else {
+    renderChatHistoryViews();
+  }
+  playFx('tap');
+  showToast('Chat deleted');
+}
+
+function loadChatSession(session) {
+  if (!session || !Array.isArray(session.messages)) return;
+  activeChatId = session.id;
+  activeChatCreatedAt = session.createdAt || Date.now();
+  chatHistory = session.messages.map((m) => ({
+    role: m.role === 'model' ? 'model' : 'user',
+    text: String(m.text || ''),
+    mood: m.mood || 'welcome',
+  }));
+  chatLog.innerHTML = '';
+  let prevUserQ = '';
+  chatHistory.forEach((m) => {
+    if (m.role === 'user') {
+      prevUserQ = m.text;
+      appendChat('user', m.text, 'welcome', { silent: true });
+    } else {
+      appendChat('bibble', m.text, m.mood || 'welcome', { silent: true, questionText: prevUserQ });
+    }
+  });
+  lastUserPromptText = prevUserQ;
+  document.getElementById('chatHistoryDrawer')?.classList.add('hidden');
+  renderChatHistoryViews();
+  openTalkSheet();
+  showToast('Resumed study chat');
+}
+
+function renderChatHistoryListInto(wrap, sessions, emptyMsg) {
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  if (!sessions.length) {
+    wrap.innerHTML = `<div class="caption">${emptyMsg}</div>`;
+    return;
+  }
+  sessions.forEach((s) => {
+    const row = document.createElement('div');
+    row.className = `history-row ${s.id === activeChatId ? 'is-active' : ''}`;
+
+    const mainBtn = document.createElement('button');
+    mainBtn.type = 'button';
+    mainBtn.className = 'history-row-main';
+    const msgPairs = Math.max(1, Math.ceil((s.messages?.length || 2) / 2));
+    mainBtn.innerHTML = `
+      <div class="history-title">${escapeHtmlStr(s.title || 'Bibble study chat')}</div>
+      <div class="caption">${msgPairs} Q&amp;A · ${formatChatTime(s.updatedAt || s.createdAt)}</div>
+    `;
+    mainBtn.addEventListener('click', () => loadChatSession(s));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'row-icon-del';
+    delBtn.setAttribute('aria-label', 'Delete chat session');
+    delBtn.innerHTML = iconSvg('trash', 15);
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteChatSession(s.id);
+    });
+
+    row.append(mainBtn, delBtn);
+    wrap.appendChild(row);
+  });
+}
+
+function renderChatHistoryViews() {
+  const sessions = getMergedChatSessions();
+  const cnt = document.getElementById('progChatCount');
+  if (cnt) {
+    cnt.textContent = `${sessions.length} saved study chat${sessions.length === 1 ? '' : 's'}${currentUser ? ' · Cloud synced' : ''}`;
+  }
+  renderChatHistoryListInto(
+    document.getElementById('chatHistoryList'),
+    sessions.slice(0, 15),
+    'Your conversations with Bibble auto-save here.'
+  );
+  renderChatHistoryListInto(
+    document.getElementById('progChatHistoryList'),
+    sessions.slice(0, 12),
+    'Ask Bibble a question to save your first study chat here.'
+  );
+}
+
+function startFreshChat(withSound = false) {
+  activeChatId = `chat_${Date.now()}`;
+  activeChatCreatedAt = Date.now();
+  chatHistory = [];
+  lastUserPromptText = '';
+  chatLog.innerHTML = '';
+  document.getElementById('chatHistoryDrawer')?.classList.add('hidden');
+  if (withSound) playFx('giggle');
+  appendChat(
+    'bibble',
+    'Hmp-hmp! Fresh lab notebook ready! Ask me **anything** — ChemE problems, calculus, physics, AutoCAD, attach a file, or snap a photo!',
+    'welcome',
+    { silent: true, isGreeting: true }
+  );
+  renderChatHistoryViews();
+}
 
 function stopCameraStream() {
   if (activeCameraStream) {
@@ -2331,10 +2865,21 @@ document.getElementById('closeTalkBtn').addEventListener('click', () => {
 });
 talkBackdrop.addEventListener('click', closeTalkSheet);
 
+document.getElementById('chatHistoryBtn').addEventListener('click', () => {
+  const drawer = document.getElementById('chatHistoryDrawer');
+  const willOpen = drawer.classList.contains('hidden');
+  drawer.classList.toggle('hidden');
+  if (willOpen) renderChatHistoryViews();
+  playFx('tap');
+});
+document.getElementById('chatHistoryNewBtn').addEventListener('click', () => startFreshChat(true));
+
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!document.getElementById('cameraModal')?.classList.contains('hidden')) {
     stopCameraStream();
+  } else if (!document.getElementById('examModal')?.classList.contains('hidden')) {
+    document.getElementById('examModal').classList.add('hidden');
   } else if (talkSheet.classList.contains('is-open')) {
     playFx('tap');
     closeTalkSheet();
@@ -2357,17 +2902,7 @@ document.getElementById('chatAvatarPokeBtn').addEventListener('click', (e) => {
 });
 
 // Reset conversation ("New chat")
-document.getElementById('chatClearBtn').addEventListener('click', () => {
-  chatHistory = [];
-  chatLog.innerHTML = '';
-  playFx('giggle');
-  appendChat(
-    'bibble',
-    'Hmp-hmp! Fresh lab notebook ready! Ask me **anything** — ChemE problems, calculus, physics, AutoCAD, attach a file, or snap a photo!',
-    'welcome',
-    { silent: true }
-  );
-});
+document.getElementById('chatClearBtn').addEventListener('click', () => startFreshChat(true));
 
 // Safe Markdown + Chemistry/Math LaTeX formatter (escapes all HTML first)
 function escapeHtmlStr(str) {
@@ -2805,6 +3340,10 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
     document.getElementById('fabBibbleImg').src = SPRITES[moodKey] || SPRITES.welcome;
     if (!opts.silent) hopElement(document.getElementById('chatAvatarPokeBtn'));
   }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'chat-bubble-wrap';
+
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble';
   if (sender === 'user') {
@@ -2829,10 +3368,64 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
     const txtDiv = document.createElement('div');
     txtDiv.textContent = text;
     bubble.appendChild(txtDiv);
+    wrap.appendChild(bubble);
   } else {
     bubble.innerHTML = formatChatMarkdown(text);
+    wrap.appendChild(bubble);
+
+    if (!opts.isGreeting && !opts.noActions) {
+      const actions = document.createElement('div');
+      actions.className = 'chat-reply-actions';
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'chat-mini-btn';
+      copyBtn.innerHTML = `${iconSvg('copy', 12)}<span>Copy</span>`;
+      copyBtn.addEventListener('click', () => {
+        const plain = bubble.innerText || text;
+        if (navigator.clipboard) navigator.clipboard.writeText(plain).catch(() => {});
+        playFx('tap');
+        showToast("Copied Bibble's reply!");
+      });
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'chat-mini-btn';
+      const promptQ = opts.questionText || lastUserPromptText || 'Bibble study note';
+      const alreadySaved = (progress.aiFlashcards || []).some((c) => c.a === text.slice(0, 1200));
+      if (alreadySaved) {
+        saveBtn.classList.add('is-saved');
+        saveBtn.innerHTML = `${iconSvg('check', 12)}<span>Saved</span>`;
+      } else {
+        saveBtn.innerHTML = `${iconSvg('bookmarkPlus', 12)}<span>Save card</span>`;
+      }
+      saveBtn.addEventListener('click', () => {
+        if (saveBtn.classList.contains('is-saved')) {
+          showToast('Already in Saved Bibble flashcards!');
+          return;
+        }
+        const cardObj = {
+          id: `aic_${Date.now()}`,
+          q: String(promptQ).replace(/^\[Attached [^\]]+\]\s*/i, '').trim().slice(0, 180) || 'Bibble study note',
+          a: String(text || '').slice(0, 1200),
+          subj: activeSubject?.code || CURRICULUM[currentTerm]?.name || 'ChemE',
+          createdAt: Date.now(),
+        };
+        progress.aiFlashcards = [cardObj, ...(progress.aiFlashcards || [])].slice(0, 50);
+        saveProgress(progress);
+        saveBtn.classList.add('is-saved');
+        saveBtn.innerHTML = `${iconSvg('check', 12)}<span>Saved</span>`;
+        playFx('berry', saveBtn);
+        renderSavedAiCards();
+        showToast('Saved to Progress → Bibble flashcards!');
+      });
+
+      actions.append(copyBtn, saveBtn);
+      wrap.appendChild(actions);
+    }
   }
-  row.appendChild(bubble);
+
+  row.appendChild(wrap);
   chatLog.appendChild(row);
   chatLog.scrollTop = chatLog.scrollHeight;
   if (sender !== 'user' && !opts.silent) {
@@ -2881,52 +3474,6 @@ function detectReplyMood(replyText) {
   if (/break|rest|sleep|hydrate|tired/.test(lower)) return { sprite: 'sleepy', fx: 'sleepy' };
   if (/formula|step 1|calculate|equation|molar|integral|derivative/.test(lower)) return { sprite: 'thinking', fx: 'sparkle' };
   return { sprite: 'welcome', fx: 'sparkle' };
-}
-
-async function callGeminiDirectBrowser(apiKey, history, ctx) {
-  const systemText = [
-    "You are Bibble, a playful, brilliant AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot inside Bibble's BET Reviewer for TUP Chemical Engineering Technology students.",
-    'Like Gemini AI, answer ANY question the user asks—Chemical Engineering, chemistry, math, calculus, physics, AutoCAD, essays, coding, Tagalog/Taglish/English, attached files/images, or general knowledge.',
-    'Format chemical formulas and math with clean Unicode (6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, H⁺, ×, Δ, °C) instead of raw LaTeX ($...$, $$, \\text{}, \\rightarrow).',
-    'Keep answers clear, accurate, concise, and mobile-friendly with step-by-step formulas/units when doing STEM math. Occasionally open with a short cute interjection like "Hmp-hmp!" or "Yip-a-loo!".',
-    `Current context: Term = ${ctx.term}${ctx.activeSubject ? `, Active Subject = ${ctx.activeSubject}` : ''}.`,
-    ctx.uploadedSummary ? `Student uploaded notes:\n${ctx.uploadedSummary}` : '',
-  ].filter(Boolean).join('\n');
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_CLIENT}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemText }] },
-      contents: history.slice(-16).map((m) => {
-        const parts = [];
-        if (m.attachment?.kind === 'image' && m.attachment.base64) {
-          parts.push({
-            inlineData: {
-              mimeType: m.attachment.mimeType === 'image/jpg' ? 'image/jpeg' : m.attachment.mimeType,
-              data: m.attachment.base64,
-            },
-          });
-        } else if (m.attachment?.kind === 'text' && m.attachment.text) {
-          parts.push({
-            text: `[Attached file: ${m.attachment.name}]\n${m.attachment.text.slice(0, 28000)}\n[End of attached file]`,
-          });
-        }
-        if (m.text) parts.push({ text: m.text });
-        return {
-          role: m.role === 'model' ? 'model' : 'user',
-          parts,
-        };
-      }),
-      generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || `Gemini returned ${res.status}`);
-  const reply = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
-  if (!reply) throw new Error('Empty reply from Gemini.');
-  return reply;
 }
 
 function tryLocalBibbleSolver(raw) {
@@ -3043,18 +3590,19 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
     renderChatAttachmentPreview();
   }
 
+  lastUserPromptText = trimmed;
   appendChat('user', trimmed, 'welcome', { attachment: att });
   recordActivityToday(progress);
 
   // Instant app-navigation commands (only when no file is attached)
   if (!att && (q === 'upload' || q.includes('open upload') || q.includes('upload notes'))) {
-    appendChat('bibble', 'Opening **Upload & Study**! Drop a PDF, DOCX or notes to generate flashcards and a quiz.', 'celebrate', { fxKey: 'berry' });
+    appendChat('bibble', 'Opening **Upload & Study**! Drop a PDF, DOCX or notes to generate flashcards and a quiz.', 'celebrate', { fxKey: 'berry', noActions: true });
     closeTalkSheet();
     navigateTo('upload');
     return;
   }
   if (!att && (q === 'quiz me' || q === 'quiz me!' || q.includes('open quiz'))) {
-    appendChat('bibble', 'Yip-a-loo! Opening **Practice** quizzes for your term right now!', 'celebrate');
+    appendChat('bibble', 'Yip-a-loo! Opening **Practice** quizzes for your term right now!', 'celebrate', { noActions: true });
     closeTalkSheet();
     navigateTo('practice');
     return;
@@ -3093,9 +3641,10 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
       if (apiAtt?.kind === 'image') {
         chatHistory[chatHistory.length - 1] = { role: 'user', text: `[Attached image: ${apiAtt.name}] ${trimmed}` };
       }
-      chatHistory.push({ role: 'model', text: reply });
       const { sprite, fx } = detectReplyMood(reply);
-      appendChat('bibble', reply, sprite, { fxKey: fx });
+      chatHistory.push({ role: 'model', text: reply, mood: sprite });
+      appendChat('bibble', reply, sprite, { fxKey: fx, questionText: trimmed });
+      persistActiveChatSession(true);
       chatBusy = false;
       sendBtn.disabled = false;
       return;
@@ -3105,11 +3654,14 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
       sendBtn.disabled = false;
       const localFallback = !att ? tryLocalBibbleSolver(trimmed) : null;
       if (localFallback) {
-        appendChat('bibble', localFallback.text, localFallback.mood);
+        chatHistory.push({ role: 'model', text: localFallback.text, mood: localFallback.mood });
+        appendChat('bibble', localFallback.text, localFallback.mood, { questionText: trimmed });
+        persistActiveChatSession(true);
         return;
       }
       appendChat('bibble', `Hmp-hmp! Bibble hit a snag: ${err.message}. Please try again in a moment!`, 'panic', {
         fxKey: 'side_eye',
+        noActions: true,
       });
       return;
     }
@@ -3117,21 +3669,20 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
 
   // Offline fallback: if a text file was attached, summarize key concepts locally!
   if (att?.kind === 'text' && att.text) {
-    const pkt = generateStudyPacket(att.name, currentTerm, 'CHAT', att.text);
+    const pkt = generateStudyPacket({ title: att.name, subjectCode: 'CHAT', content: att.text });
     const concepts = (pkt.keyConcepts || []).slice(0, 5).map((c) => `- **${c.term}:** ${c.definition}`).join('\n');
-    appendChat(
-      'bibble',
-      `### ${att.name}\n${pkt.summary}${concepts ? `\n\n${concepts}` : ''}`,
-      'celebrate',
-      { fxKey: 'berry' }
-    );
+    const summaryText = `### ${att.name}\n${pkt.summary}${concepts ? `\n\n${concepts}` : ''}`;
+    chatHistory.push({ role: 'model', text: summaryText, mood: 'celebrate' });
+    appendChat('bibble', summaryText, 'celebrate', { fxKey: 'berry', questionText: trimmed });
+    persistActiveChatSession(true);
     return;
   }
 
   const localHit = tryLocalBibbleSolver(trimmed);
   if (localHit) {
-    chatHistory.push({ role: 'model', text: localHit.text });
-    appendChat('bibble', localHit.text, localHit.mood);
+    chatHistory.push({ role: 'model', text: localHit.text, mood: localHit.mood });
+    appendChat('bibble', localHit.text, localHit.mood, { questionText: trimmed });
+    persistActiveChatSession(true);
     return;
   }
 
@@ -3139,7 +3690,7 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
     'bibble',
     'Hmp-hmp! You look offline right now—ask me for molar mass (`H2SO4`), weak acid `pH`, projectile range, `IHD`, quadratics, or any of your 19 BET subjects!',
     'thinking',
-    { fxKey: 'chatter' }
+    { fxKey: 'chatter', noActions: true }
   );
 }
 
@@ -3257,7 +3808,7 @@ async function openInstallFlow() {
     if (choice?.outcome === 'accepted') {
       document.getElementById('homeInstallCard').classList.add('hidden');
       playFx('celebrate');
-      showToast('Installing Bibble BET App!');
+      showToast('Installing StudyBibble!');
     }
     return;
   }
@@ -3276,7 +3827,7 @@ window.addEventListener('appinstalled', () => {
   installModal.classList.add('hidden');
   document.getElementById('homeInstallCard').classList.add('hidden');
   playFx('celebrate');
-  showToast('Bibble BET App installed!');
+  showToast('StudyBibble installed!');
 });
 
 document.getElementById('homeInstallBtn').addEventListener('click', openInstallFlow);
@@ -3305,11 +3856,14 @@ hydrateStaticIcons();
 populateUploadSubjects();
 renderQuickChips();
 renderSavedLibrary();
+renderChatHistoryViews();
+renderSavedAiCards();
+renderExamsViews();
 appendChat(
   'bibble',
-  'Hmp-hmp! I\'m **Bibble**, your fluffy BET ChemE study buddy! Ask me **anything** — molar mass, weak acid `pH`, calculus, Taglish explanations, attach a file/photo, or tap my face for Fairytopia voices!',
+  'Hmp-hmp! Welcome to **StudyBibble**! Ask me **anything** — molar mass, balanced equations, weak acid `pH`, calculus, Taglish explanations, attach a file/photo, or tap my face for Fairytopia voices!',
   'welcome',
-  { silent: true }
+  { silent: true, isGreeting: true }
 );
 checkGeminiServerStatus();
 updatePomoUI();
