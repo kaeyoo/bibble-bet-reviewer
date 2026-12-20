@@ -16,7 +16,7 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ### Changed
 - Upload & Study reads PDF (`pdfjs-dist`) and DOCX (`mammoth`) files in the browser (`src/lib/extractText.js`) instead of calling the server's `/api/extract-resource`, so the app needs no server. The PDF and DOCX libraries load only when a file is picked.
-- Firebase Hosting builds use the project's default Firestore database, the one included in the free Spark plan. Cloud Run builds keep `bibble-bet-db`.
+- Firebase Hosting builds use the existing `bibble-bet-db` Firestore database (free under the project's AI shared quota), and `firebase deploy` sends `firestore.rules` to that database.
 
 ### Fixed
 - Firestore rules now accept First Term (`term: 'first'`) uploads, reviewers and quiz attempts; they were rejected before.
