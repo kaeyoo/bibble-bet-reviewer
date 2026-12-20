@@ -2692,50 +2692,145 @@ button, input, select, textarea, a {
    REPLY ACTIONS, SAVED AI FLASHCARDS & EXAM COUNTDOWN
    ========================================================================== */
 
-/* Starlight Night Mode (Fairytopia Deep Plum Dark Palette) */
+/* Starlight Night Mode — The Same Fairytopia Meadow at Night */
 body.theme-dark {
-  --bg-nav: #1A0F2E;
-  --bg-stage: #2D1B4D;
-  --bg-surface: #211338;
-  --bg-lilac: #2C1B47;
-  --bg-soft: #140B22;
-  --accent-berry: #F04B96;
-  --accent-berry-deep: #B81E65;
-  --accent-blush: #3F1937;
-  --accent-blush-edge: #6E2B5A;
-  --bibble-mint: #5FB6C9;
+  --bibble-orchid: #E08AE6;
+  --bibble-orchid-deep: #C572D1;
+  --bibble-hair: #DF88E1;
+  --bibble-orchid-mist: #31234F;
+  --bibble-aqua: #7CC3D1;
+  --bibble-aqua-ink: #8CD2E0;
+  --bibble-aqua-mist: #1D3542;
+  --sky-blush: #140E26;
+  --sky-pink: #1B1233;
+  --meadow: #2A4237;
+  --meadow-deep: #7BD4A6;
+  --fairy-glow: #F7D060;
+  --ink: #F5EEFF;
+  --ink-muted: #B7A6D6;
+  --line: #3A2C59;
+  --surface: #221A3A;
+  --shadow-soft: 0 2px 10px rgba(8, 5, 18, 0.42);
+
+  --bg-nav: var(--surface);
+  --bg-stage: var(--bibble-aqua-mist);
+  --bg-surface: var(--surface);
+  --bg-lilac: var(--bibble-orchid-mist);
+  --bg-soft: #1B1330;
+  --accent-berry: var(--bibble-orchid);
+  --accent-berry-deep: #8E3AA3;
+  --accent-blush: var(--bibble-orchid-mist);
+  --accent-blush-edge: #533B7D;
+  --bibble-mint: var(--bibble-aqua);
   --doodle: #7F63BA;
-  --ink-plum: #F7F0FF;
-  --ink-body: #E2D4F7;
-  --ink-muted: #AD98CE;
-  --border-soft: #382459;
-  --border-chip: #4A3173;
-  --pass-bg: #12332A;
-  --pass-ink: #6EE7B7;
-  --pass-edge: #10B981;
-  --error-bg: #3D172B;
-  --error-ink: #FCA5C6;
-  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.34);
+  --ink-plum: var(--ink);
+  --ink-body: #E3D7F7;
+  --border-soft: var(--line);
+  --border-chip: var(--line);
+  --pass-bg: #18342A;
+  --pass-ink: #7BD4A6;
+  --pass-edge: #4E9B76;
+  --error-bg: #3D1C35;
+  --error-ink: #F9A8D4;
+  --card-shadow: var(--shadow-soft);
+  background: linear-gradient(180deg, #1B1233 0%, #140E26 60%) fixed #140E26;
   color-scheme: dark;
 }
+body.theme-dark .meadow {
+  background-image: url('/bg/meadow-night.svg');
+  opacity: 0.7;
+}
+body.theme-dark .sidebar-meadow {
+  background-image: url('/bg/meadow-night.svg');
+  opacity: 0.55;
+}
+body.theme-dark .sky-sp {
+  color: #F3E9FF !important;
+  opacity: 0.5;
+}
+body.theme-dark .berry-hero-card,
+body.theme-dark .berry-result-card {
+  background: linear-gradient(135deg, #8E3AA3 0%, #4E2A7A 100%);
+}
+body.theme-dark .hero-aqua-glow {
+  background: radial-gradient(circle, rgba(124, 195, 209, 0.42), transparent 65%);
+}
+body.theme-dark .top-bar {
+  background: rgba(27, 18, 51, 0.86);
+}
 body.theme-dark .sticky-action-bar {
-  background: rgba(20, 11, 34, 0.94);
+  background: rgba(20, 14, 38, 0.94);
+}
+body.theme-dark .btn-primary,
+body.theme-dark .chat-send-btn,
+body.theme-dark .chat-row.is-user .chat-bubble,
+body.theme-dark .filter-chip.is-active,
+body.theme-dark .cal-day.is-active,
+body.theme-dark .countdown-pill.is-today {
+  background: #8E3AA3;
+  border-color: #8E3AA3;
+  color: #FFFFFF;
+}
+body.theme-dark .btn-primary:hover {
+  background: #782E8C;
+}
+body.theme-dark .tab-btn:hover {
+  background: rgba(49, 35, 79, 0.65);
+  color: #F5EEFF;
+}
+body.theme-dark .tab-btn.is-active {
+  background: #31234F;
+}
+body.theme-dark .tab-btn.is-active .tab-ico {
+  color: #E08AE6;
+}
+body.theme-dark .tab-btn.is-active .tab-lbl {
+  color: #F5EEFF;
+}
+body.theme-dark .seg-control {
+  background: #1B1330;
+}
+body.theme-dark .seg-btn.is-active {
+  background: #2C214A;
+  color: #F5EEFF;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
 }
 body.theme-dark .term-chip-select {
-  background: var(--bg-lilac)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23F7F0FF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")
+  background: var(--bg-soft)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23F5EEFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")
     no-repeat right 11px center;
 }
-body.theme-dark .tint-blush,
+body.theme-dark .icon-tile.tint-lilac,
+body.theme-dark .icon-tile.tint-doodle {
+  background: #31234F;
+  color: #E08AE6;
+}
+body.theme-dark .icon-tile.tint-mint {
+  background: #1D3542;
+  color: #7CC3D1;
+}
+body.theme-dark .icon-tile.tint-rose,
+body.theme-dark .icon-tile.tint-blush {
+  background: #3D1F3C;
+  color: #F5A3CF;
+}
 body.theme-dark .btn-secondary,
 body.theme-dark .streak-chip,
 body.theme-dark .icon-pill-btn.is-running,
 body.theme-dark .chat-ai-badge:not(.is-live),
 body.theme-dark .chat-inline-action {
-  color: #FFC4E1;
+  background: #31234F;
+  color: #F3C4F7;
+}
+body.theme-dark .btn-secondary:hover {
+  background: #3E2D63;
+}
+body.theme-dark .chat-row.is-bibble .chat-bubble {
+  background: #1D3542;
+  color: #F5EEFF;
 }
 body.theme-dark .chat-md-heading {
-  color: #FF8CC2;
+  color: #E08AE6;
 }
 body.theme-dark .chat-bubble code {
   background: rgba(255, 255, 255, 0.12);
@@ -2743,23 +2838,23 @@ body.theme-dark .chat-bubble code {
 body.theme-dark .chat-attach-remove {
   background: rgba(255, 255, 255, 0.16);
 }
-body.theme-dark .tint-mint {
-  background: rgba(95, 182, 201, 0.22);
-  color: #9EE5F2;
-}
-body.theme-dark .tint-doodle {
-  background: rgba(127, 99, 186, 0.28);
-  color: #E3D6FF;
+body.theme-dark .fab-bibble {
+  border-color: #221A3A;
+  background: radial-gradient(circle at 35% 30%, #A34EB8, #4E2A7A);
+  box-shadow: 0 0 0 2px #7CC3D1, 0 10px 26px rgba(0, 0, 0, 0.48);
 }
 body.theme-dark .btn-yellow {
-  color: #2A1740;
+  color: #2A1F4A;
 }
 body.theme-dark .app-toast {
-  background: #F7F0FF;
-  color: #1A0F2E;
+  background: #F5EEFF;
+  color: #1B1233;
 }
-body.theme-dark .seg-btn.is-active {
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+body.theme-dark .module-tile:hover,
+body.theme-dark .list-row-card:hover,
+body.theme-dark .subject-tile:hover,
+body.theme-dark .answer-row:hover {
+  border-color: #6B4F9E;
 }
 
 /* Interactive 118-Element Periodic Table */
