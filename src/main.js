@@ -2266,7 +2266,7 @@ const talkSheet = document.getElementById('talkSheet');
 const talkBackdrop = document.getElementById('talkBackdrop');
 const chatLog = document.getElementById('chatLog');
 const GEMINI_KEY_STORAGE = 'bibble_gemini_user_key_v1';
-const GEMINI_MODEL_CLIENT = 'gemini-2.5-flash';
+const GEMINI_MODEL_CLIENT = 'gemini-3.5-flash-lite';
 
 let serverGeminiReady = false;
 let chatHistory = [];
@@ -2287,7 +2287,7 @@ function updateAiStatusBadge() {
   if (serverGeminiReady || hasUserKey) {
     badge.textContent = 'GEMINI';
     badge.classList.add('is-live');
-    status.textContent = serverGeminiReady ? 'Gemini 2.5 Flash · Ask anything' : 'Personal Gemini Key · Live';
+    status.textContent = serverGeminiReady ? 'Gemini AI · Ask anything' : 'Personal Gemini Key · Live';
   } else {
     badge.textContent = 'AI';
     badge.classList.remove('is-live');

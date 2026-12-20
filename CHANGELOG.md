@@ -12,6 +12,15 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [2.2.1] - 2026-12-20
+
+### Fixed
+- Upgraded **Talk to Bibble** Gemini AI backend (`server.js`) and client (`src/main.js`) from deprecated `gemini-2.5-flash` to **`gemini-3.5-flash-lite`** with automatic fallback to `gemini-flash-latest` / `gemini-flash-lite-latest`.
+- Activated `GEMINI_API_KEY` on Cloud Run (`bibble-bet-reviewer`) so every user on `https://bibble-cheme-hub.cloud.run` gets instant Gemini AI answers inside the floating Bibble window.
+- Bumped Service Worker cache (`public/sw.js`) to `bibble-bet-app-v2.2.1`.
+
+---
+
 ## [2.2.0] - 2026-12-20
 
 ### Added

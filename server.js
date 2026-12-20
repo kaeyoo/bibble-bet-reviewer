@@ -29,7 +29,11 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Gemini AI Chat status (checks if server-side GEMINI_API_KEY is configured)
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const GEMINI_FALLBACK_MODELS = [GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(
+  (v, i, a) => a.indexOf(v) === i
+);
+
 app.get('/api/chat/status', (_req, res) => {
   res.json({
     configured: Boolean(process.env.GEMINI_API_KEY),
@@ -77,44 +81,48 @@ app.post('/api/chat', async (req, res) => {
       parts: [{ text: String(m.text || '').slice(0, 6000) }],
     }));
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      GEMINI_MODEL
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    let lastStatus = 502;
+    let lastErr = 'Could not reach Gemini AI right now.';
 
-    const upstream = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemText }] },
-        contents,
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 1024,
-        },
-      }),
-    });
+    for (const modelName of GEMINI_FALLBACK_MODELS) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        modelName
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      const msg = data?.error?.message || `Gemini API returned ${upstream.status}`;
-      return res.status(upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502).json({
-        error: msg,
+      const upstream = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemText }] },
+          contents,
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 1024,
+          },
+        }),
       });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (upstream.ok) {
+        const reply = (data?.candidates?.[0]?.content?.parts || [])
+          .map((p) => p.text || '')
+          .join('')
+          .trim();
+        if (reply) {
+          return res.json({ ok: true, reply, model: modelName });
+        }
+      }
+
+      lastStatus = upstream.status;
+      lastErr = data?.error?.message || `Gemini API returned ${upstream.status}`;
+      // Retry next fallback only on model availability / rate-limit / server issues
+      if (upstream.status !== 404 && upstream.status !== 400 && upstream.status !== 429 && upstream.status < 500) {
+        break;
+      }
     }
 
-    const reply = (data?.candidates?.[0]?.content?.parts || [])
-      .map((p) => p.text || '')
-      .join('')
-      .trim();
-
-    if (!reply) {
-      return res.status(502).json({ error: 'Bibble received an empty response. Please try asking again!' });
-    }
-
-    return res.json({
-      ok: true,
-      reply,
-      model: GEMINI_MODEL,
+    return res.status(lastStatus >= 400 && lastStatus < 500 ? lastStatus : 502).json({
+      error: lastErr,
     });
   } catch (err) {
     console.error('Gemini chat error:', err);
