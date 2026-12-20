@@ -69,6 +69,68 @@ html, body {
   line-height: 22px;
   -webkit-font-smoothing: antialiased;
 }
+body {
+  background: linear-gradient(180deg, var(--sky-pink) 0%, var(--sky-blush) 38%) fixed var(--sky-blush);
+  min-height: 100dvh;
+}
+
+/* Decorative Fairytopia Morning Meadow & Top-Right Sparkles */
+.meadow {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 120px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+  background: url('/bg/meadow.svg') center bottom / cover no-repeat;
+}
+@media (min-width: 1024px) {
+  .meadow {
+    height: 22vh;
+    max-height: 220px;
+  }
+}
+
+.sidebar-meadow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 80px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+  background: url('/bg/meadow.svg') left bottom / cover no-repeat;
+}
+
+.sky-sparkles {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 280px;
+  height: 200px;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.sky-sp {
+  position: absolute;
+  opacity: 0.4;
+  animation: fairy-twinkle 6s ease-in-out infinite;
+}
+.sky-sp.sp1 { top: 22px; right: 34px; width: 10px; height: 10px; color: var(--bibble-hair); animation-delay: 0s; }
+.sky-sp.sp2 { top: 54px; right: 92px; width: 7px; height: 7px; color: var(--bibble-aqua); animation-delay: 1.3s; }
+.sky-sp.sp3 { top: 30px; right: 156px; width: 8px; height: 8px; color: var(--bibble-hair); animation-delay: 2.5s; }
+.sky-sp.sp4 { top: 88px; right: 48px; width: 6px; height: 6px; color: var(--bibble-aqua); animation-delay: 3.4s; }
+.sky-sp.sp5 { top: 112px; right: 128px; width: 9px; height: 9px; color: var(--bibble-hair); animation-delay: 4.2s; }
+.sky-sp.sp6 { top: 68px; right: 208px; width: 7px; height: 7px; color: var(--bibble-aqua); animation-delay: 0.8s; }
+
+@keyframes fairy-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.5; }
+}
 
 button, input, select, textarea, a {
   font-family: inherit;

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 240" width="1600" height="240" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <!-- Soft moonlit 5-petal night blossoms matching the morning meadow layout -->
+    <g id="nfl-orchid">
+      <circle cx="0" cy="-4.5" r="3.2" fill="#8C59A8" />
+      <circle cx="4.3" cy="-1.4" r="3.2" fill="#8C59A8" />
+      <circle cx="2.6" cy="3.6" r="3.2" fill="#8C59A8" />
+      <circle cx="-2.6" cy="3.6" r="3.2" fill="#8C59A8" />
+      <circle cx="-4.3" cy="-1.4" r="3.2" fill="#8C59A8" />
+      <circle cx="0" cy="0" r="2.1" fill="#E3C978" />
+    </g>
+    <g id="nfl-aqua">
+      <circle cx="0" cy="-4.5" r="3.2" fill="#528A99" />
+      <circle cx="4.3" cy="-1.4" r="3.2" fill="#528A99" />
+      <circle cx="2.6" cy="3.6" r="3.2" fill="#528A99" />
+      <circle cx="-2.6" cy="3.6" r="3.2" fill="#528A99" />
+      <circle cx="-4.3" cy="-1.4" r="3.2" fill="#528A99" />
+      <circle cx="0" cy="0" r="2.1" fill="#E3C978" />
+    </g>
+  </defs>
+
+  <!-- Far night hill (#1F2C3A) -->
+  <path d="M0 112 C210 56 440 62 690 108 C940 154 1180 54 1420 82 C1500 92 1560 108 1600 118 L1600 240 L0 240 Z" fill="#1F2C3A" />
+
+  <!-- Middle night hill (#22362F) -->
+  <path d="M0 148 C260 98 520 126 800 142 C1070 158 1310 92 1600 132 L1600 240 L0 240 Z" fill="#22362F" />
+
+  <!-- Near night hill (#2A4237) -->
+  <path d="M0 176 C220 150 470 184 740 166 C1010 148 1280 186 1600 158 L1600 240 L0 240 Z" fill="#2A4237" />
+
+  <!-- Subtle moonlit blossoms in the exact same meadow positions -->
+  <use href="#nfl-orchid" transform="translate(118 200) scale(0.95)" opacity="0.7" />
+  <use href="#nfl-aqua" transform="translate(274 188) scale(0.85)" opacity="0.65" />
+  <use href="#nfl-orchid" transform="translate(432 212) scale(0.9)" opacity="0.7" />
+  <use href="#nfl-aqua" transform="translate(598 196) scale(0.8)" opacity="0.65" />
+  <use href="#nfl-orchid" transform="translate(766 190) scale(0.95)" opacity="0.7" />
+  <use href="#nfl-aqua" transform="translate(938 206) scale(0.85)" opacity="0.65" />
+  <use href="#nfl-orchid" transform="translate(1110 186) scale(0.9)" opacity="0.7" />
+  <use href="#nfl-aqua" transform="translate(1264 210) scale(0.85)" opacity="0.65" />
+  <use href="#nfl-orchid" transform="translate(1412 194) scale(0.95)" opacity="0.7" />
+  <use href="#nfl-aqua" transform="translate(1528 182) scale(0.8)" opacity="0.65" />
+</svg>
