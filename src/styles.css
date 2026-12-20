@@ -2293,6 +2293,288 @@ button, input, select, textarea, a {
 }
 
 /* ==========================================================================
+   BIBBLE IN FAIRYTOPIA: COMPONENT POLISH (Section 4 Spec)
+   ========================================================================== */
+
+/* Sentence-case Kickers (13px, --bibble-orchid, .02em, no wide-tracked capitals) */
+.overline {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--bibble-orchid);
+}
+.hero-kicker {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Top Bar: White Pills (36px tall, --line border) & 40px Circular Icon Buttons */
+.dept-pill {
+  height: 36px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.top-bar .icon-pill-btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.top-bar .icon-pill-btn:hover {
+  background: var(--bibble-orchid-mist);
+  border-color: #E3B9EA;
+}
+.top-bar .icon-pill-btn.is-running {
+  background: var(--bibble-orchid-mist);
+  border-color: var(--bibble-orchid);
+  color: var(--bibble-orchid-deep);
+}
+.top-bar .icon-sq-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--ink);
+}
+.top-bar .icon-sq-btn:hover {
+  background: var(--bibble-orchid-mist);
+  color: var(--bibble-orchid);
+}
+@media (max-width: 1023px) {
+  .top-bar .icon-sq-btn,
+  .top-bar .icon-pill-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Sidebar Nav States: Idle, Hover (60% orchid-mist), Active (orchid-mist pill, orchid icon, orchid-deep 800 label), Focus (3px aqua ring) */
+@media (min-width: 1024px) {
+  .tab-btn {
+    color: var(--ink-muted);
+    background: transparent;
+  }
+  .tab-btn:hover {
+    background: rgba(247, 230, 248, 0.6);
+    color: var(--ink);
+  }
+  .tab-btn.is-active {
+    background: var(--bibble-orchid-mist);
+  }
+  .tab-btn.is-active .tab-ico {
+    color: var(--bibble-orchid);
+  }
+  .tab-btn.is-active .tab-lbl {
+    color: var(--bibble-orchid-deep);
+    font-weight: 800;
+  }
+  .tab-btn:focus-visible {
+    outline: 3px solid var(--bibble-aqua);
+    outline-offset: 2px;
+  }
+}
+
+/* Hero "Talk to Bibble" Card: Orchid Gradient, 24px Radius, Aqua Glow & Faint White Sparkles */
+.berry-hero-card {
+  background: linear-gradient(135deg, #B347C4 0%, var(--bibble-orchid-deep) 100%);
+  border-radius: 24px;
+  box-shadow: var(--shadow-soft);
+}
+@media (min-width: 1024px) {
+  .berry-hero-card:not(.berry-compact) {
+    min-height: 180px;
+    padding: 26px 168px 26px 28px;
+  }
+  .berry-hero-card:not(.berry-compact) .hero-bibble-btn {
+    right: 12px;
+    bottom: 6px;
+    width: 146px;
+    height: 146px;
+  }
+  .berry-hero-card:not(.berry-compact) .hero-bibble-img {
+    width: 146px;
+    height: 146px;
+  }
+}
+.hero-aqua-glow {
+  position: absolute;
+  right: -14px;
+  bottom: -24px;
+  width: 210px;
+  height: 210px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(143, 201, 212, 0.55), transparent 65%);
+  pointer-events: none;
+}
+.hero-spark {
+  position: absolute;
+  color: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+  animation: fairy-twinkle 6s ease-in-out infinite;
+}
+.hero-spark.hs1 { top: 22px; right: 132px; width: 12px; height: 12px; animation-delay: 0s; }
+.hero-spark.hs2 { top: 54px; right: 18px; width: 9px; height: 9px; animation-delay: 1.6s; }
+.hero-spark.hs3 { bottom: 32px; right: 142px; width: 8px; height: 8px; animation-delay: 3.1s; }
+.hero-spark.hs4 { top: 26px; right: 64px; width: 7px; height: 7px; animation-delay: 4.4s; }
+.berry-result-card {
+  background: linear-gradient(135deg, #B347C4 0%, var(--bibble-orchid-deep) 100%);
+  border-radius: 24px;
+}
+
+/* Module Cards & Cycling 44px Pastel Icon Tiles */
+.module-tile {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  transition: transform 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+.module-tile:hover {
+  transform: translateY(-2px);
+  border-color: #E3B9EA;
+}
+.module-tile .icon-tile {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.icon-tile.tint-lilac {
+  background: var(--bibble-orchid-mist);
+  color: var(--bibble-orchid);
+}
+.icon-tile.tint-mint {
+  background: var(--bibble-aqua-mist);
+  color: var(--bibble-aqua-ink);
+}
+.icon-tile.tint-rose,
+.icon-tile.tint-blush {
+  background: #FDE8EF;
+  color: #9E2656;
+}
+.icon-tile.tint-doodle {
+  background: var(--bibble-orchid-mist);
+  color: var(--bibble-orchid-deep);
+}
+
+/* List Rows (Tools, Subjects, Practice): Crisp White Cards, 64px min-height */
+.list-row-card {
+  min-height: 64px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+.list-row-card:hover {
+  border-color: #E3B9EA;
+}
+.subject-tile,
+.answer-row,
+.flashcard-card,
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-soft);
+}
+.subject-tile:hover,
+.answer-row:hover {
+  border-color: #E3B9EA;
+}
+
+/* Segmented Tabs (Calculators / Periodic Table / Formulas) */
+.seg-control {
+  background: var(--bibble-orchid-mist);
+  border-radius: 14px;
+}
+.seg-btn.is-active {
+  background: var(--surface);
+  color: var(--bibble-orchid-deep);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Inputs & Search: White, 48px tall, --line border, Orchid border + 3px Aqua 40% focus ring */
+.bet-input,
+.bet-select,
+.search-field {
+  min-height: 48px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.bet-textarea {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.bet-input:focus,
+.bet-textarea:focus,
+.bet-select:focus,
+.search-field:focus-within {
+  outline: none;
+  border-color: var(--bibble-orchid);
+  box-shadow: 0 0 0 3px rgba(143, 201, 212, 0.4);
+  background: var(--surface);
+}
+
+/* Talk Sheet: White 24px top radius, Bibble avatar on Aqua Glow, Orchid user / Aqua-Mist Bibble bubbles */
+.talk-sheet {
+  background: var(--surface);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+}
+.chat-avatar-poke {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: radial-gradient(circle, rgba(143, 201, 212, 0.62) 0%, var(--bibble-aqua-mist) 75%);
+}
+.chat-avatar-poke img {
+  width: 34px;
+  height: 34px;
+}
+.chat-row.is-bibble .chat-bubble {
+  background: var(--bibble-aqua-mist);
+  color: var(--ink);
+}
+.chat-row.is-user .chat-bubble {
+  background: var(--bibble-orchid);
+  color: #FFFFFF;
+}
+
+/* Floating Bibble FAB: 64px circle, 3px white ring, 2px aqua outer ring & soft orchid shadow */
+.fab-bibble {
+  width: 64px;
+  height: 64px;
+  border: 3px solid #FFFFFF;
+  background: radial-gradient(circle at 35% 30%, #C662D6, var(--bibble-orchid-deep));
+  box-shadow: 0 0 0 2px var(--bibble-aqua), 0 10px 24px rgba(166, 61, 184, 0.28);
+  animation: none;
+}
+.fab-bibble::after {
+  display: none;
+}
+.fab-bibble img {
+  width: 50px;
+  height: 50px;
+}
+
+/* ==========================================================================
    STUDYBIBBLE v3.0: STARLIGHT NIGHT MODE, PERIODIC TABLE, CHAT HISTORY,
    REPLY ACTIONS, SAVED AI FLASHCARDS & EXAM COUNTDOWN
    ========================================================================== */

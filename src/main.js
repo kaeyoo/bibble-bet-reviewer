@@ -597,13 +597,15 @@ function renderQuestRing(pct) {
   const r = 18;
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - pct / 100);
+  const done = pct >= 100;
   return `
     <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--bg-lilac)" stroke-width="4.5" />
-      <circle cx="22" cy="22" r="${r}" fill="none" stroke="${pct >= 100 ? 'var(--pass-edge)' : 'var(--accent-berry)'}" stroke-width="4.5"
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--bibble-aqua-mist)" stroke-width="4.5" />
+      <circle cx="22" cy="22" r="${r}" fill="none" stroke="${done ? 'var(--meadow-deep)' : 'var(--bibble-aqua)'}" stroke-width="4.5"
         stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
         stroke-linecap="round" transform="rotate(-90 22 22)" />
-      <text x="22" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink-plum)">${pct}%</text>
+      <text x="22" y="26" text-anchor="middle" font-size="11" font-weight="800" fill="${done ? 'var(--meadow-deep)' : 'var(--ink)'}">${pct}%</text>
+      ${done ? '<path d="M36 4L37.2 7.2L40.4 8.4L37.2 9.6L36 12.8L34.8 9.6L31.6 8.4L34.8 7.2Z" fill="var(--fairy-glow)" />' : ''}
     </svg>
   `;
 }

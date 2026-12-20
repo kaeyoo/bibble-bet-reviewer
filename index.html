@@ -138,45 +138,37 @@
       <!-- ==================== 1. HOME SCREEN ==================== -->
       <section id="screen-home" class="screen">
         <header class="page-head">
-          <div class="overline">YOUR CHEM ENG STUDY BUDDY</div>
+          <div class="overline">Your Chem Eng study buddy</div>
           <h1 class="page-title">Hi, lab fairy!</h1>
           <p id="homeSubtitle" class="page-sub">Second Term · 6 subjects ready</p>
         </header>
 
         <!-- Dismissible Install App Card (hidden once installed or dismissed) -->
         <div id="homeInstallCard" class="surface-card install-banner hidden">
-          <div class="row-gap-12">
+          <div class="install-banner-info">
             <img src="/icons/icon-192.png" alt="StudyBibble Icon" class="install-thumb" />
             <div class="min-w-0 flex-1">
               <div class="card-title">Install StudyBibble</div>
               <div class="caption">Home screen icon · Fullscreen · Works offline</div>
             </div>
           </div>
-          <div class="row-gap-8">
+          <div class="install-banner-actions">
             <button id="homeInstallBtn" class="btn-secondary btn-sm" type="button">Install</button>
             <button id="homeInstallDismiss" class="icon-ghost-btn" type="button" aria-label="Dismiss install card"></button>
           </div>
         </div>
 
-        <!-- Talk to Bibble Berry Hero Card -->
+        <!-- Talk to Bibble Orchid Hero Card -->
         <div class="berry-hero-card">
           <div class="chem-hero-stage" aria-hidden="true">
-            <span class="chem-bubble b1"></span>
-            <span class="chem-bubble b2"></span>
-            <span class="chem-bubble b3"></span>
-            <span class="chem-bubble b4"></span>
-            <span class="chem-bubble b5"></span>
-            <svg class="chem-hex-svg hex1" viewBox="0 0 64 64" fill="none">
-              <polygon points="32,6 54,19 54,45 32,58 10,45 10,19" stroke="currentColor" stroke-width="2.2" />
-              <circle cx="32" cy="32" r="13" stroke="currentColor" stroke-width="1.8" stroke-dasharray="5 4" />
-            </svg>
-            <svg class="chem-flask-svg" viewBox="0 0 64 64" fill="none">
-              <path d="M24 10h16M27 10v14L14 48a5 5 0 0 0 4.3 7.5h27.4A5 5 0 0 0 50 48L37 24V10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M19 41h26" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 3" />
-            </svg>
+            <span class="hero-aqua-glow"></span>
+            <svg class="hero-spark hs1" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0L9.6 6.4L16 8L9.6 9.6L8 16L6.4 9.6L0 8L6.4 6.4Z" /></svg>
+            <svg class="hero-spark hs2" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0L9.6 6.4L16 8L9.6 9.6L8 16L6.4 9.6L0 8L6.4 6.4Z" /></svg>
+            <svg class="hero-spark hs3" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0L9.6 6.4L16 8L9.6 9.6L8 16L6.4 9.6L0 8L6.4 6.4Z" /></svg>
+            <svg class="hero-spark hs4" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0L9.6 6.4L16 8L9.6 9.6L8 16L6.4 9.6L0 8L6.4 6.4Z" /></svg>
           </div>
           <div class="berry-hero-copy">
-            <div class="hero-kicker">BIBBLE'S CORNER</div>
+            <div class="hero-kicker">Bibble's corner</div>
             <h2 class="hero-card-title">Talk to Bibble</h2>
             <p id="homeHeroSub" class="hero-card-sub">Ask anything — ChemE, math &amp; beyond.</p>
             <button id="homeTalkBtn" class="btn-yellow" type="button">
@@ -194,7 +186,7 @@
           <div class="quest-banner-left">
             <div id="homeQuestRing" class="quest-ring"></div>
             <div class="min-w-0 flex-1">
-              <div class="overline">DAILY QUEST · 5 MIN</div>
+              <div class="overline">Daily quest · 5 min</div>
               <div id="homeQuestTitle" class="card-title">Acid–Base Buffers &amp; Dilutions</div>
               <div id="homeQuestMeta" class="caption">Step 1 of 4 · Tap to start</div>
             </div>
@@ -217,22 +209,22 @@
               <span class="caption">12 solvers &amp; Periodic</span>
             </button>
             <button class="module-tile" data-nav="upload" type="button">
-              <span class="icon-tile tint-blush" data-ico="upload"></span>
+              <span class="icon-tile tint-rose" data-ico="upload"></span>
               <span class="card-title">Upload &amp; Study</span>
               <span class="caption">PDF/DOCX to quiz</span>
             </button>
             <button class="module-tile" data-nav="practice" type="button">
-              <span class="icon-tile tint-doodle" data-ico="zap"></span>
+              <span class="icon-tile tint-lilac" data-ico="zap"></span>
               <span class="card-title">Practice</span>
               <span class="caption">Decks &amp; missed drill</span>
             </button>
             <button class="module-tile" data-nav="formulas" type="button">
-              <span class="icon-tile tint-lilac" data-ico="sigma"></span>
+              <span class="icon-tile tint-mint" data-ico="sigma"></span>
               <span class="card-title">Formulas</span>
               <span class="caption">Equations &amp; CAD</span>
             </button>
             <button class="module-tile" data-nav="resources" type="button">
-              <span class="icon-tile tint-mint" data-ico="link"></span>
+              <span class="icon-tile tint-rose" data-ico="link"></span>
               <span class="card-title">Resources</span>
               <span class="caption">89 guides &amp; labs</span>
             </button>
@@ -287,7 +279,7 @@
         </div>
 
         <div class="page-head">
-          <div id="questSubjOverline" class="overline">DAILY QUEST · ACHE1A-T</div>
+          <div id="questSubjOverline" class="overline">Daily quest · ACHE1A-T</div>
           <h1 id="questTopicTitle" class="page-title">Acid–Base Buffers &amp; Dilutions</h1>
         </div>
 
@@ -297,7 +289,7 @@
         <div id="questStep1" class="stack-12">
           <div class="berry-hero-card berry-compact">
             <div class="berry-hero-copy">
-              <div class="hero-kicker">BIBBLE'S RULE</div>
+              <div class="hero-kicker">Bibble's rule</div>
               <h2 id="questRuleTitle" class="hero-card-title">Henderson–Hasselbalch Equation</h2>
               <div id="questRuleEq" class="quest-eq font-mono"></div>
               <p id="questRuleExplain" class="hero-card-sub"></p>
@@ -309,7 +301,7 @@
         <!-- Step 2: Worked Example + Flow Diagram -->
         <div id="questStep2" class="stack-12 hidden">
           <div class="surface-card stack-12">
-            <div class="overline">WORKED EXAMPLE</div>
+            <div class="overline">Worked example</div>
             <h2 id="questExTitle" class="section-title"></h2>
             <p id="questExIntro" class="body-text"></p>
             <div id="questFlowDiagram" class="flow-diagram"></div>
@@ -338,7 +330,7 @@
           <div id="questQuizBox" class="stack-12"></div>
           <div id="questDoneBox" class="surface-card center-card hidden">
             <img src="/sprites/bibble_celebrate_berries.png" alt="Bibble celebrating" class="mascot-lg" />
-            <div class="overline">DAILY QUEST COMPLETE</div>
+            <div class="overline">Daily quest complete</div>
             <h2 class="section-title">Yip-a-loo! Streak extended!</h2>
             <p id="questDoneSummary" class="body-text"></p>
           </div>
@@ -352,7 +344,7 @@
       <!-- ==================== 2. SUBJECTS SCREEN ==================== -->
       <section id="screen-subjects" class="screen hidden">
         <header class="page-head">
-          <div class="overline">YOUR STUDY LIBRARY</div>
+          <div class="overline">Your study library</div>
           <h1 id="subjectsTitle" class="page-title">Second Term Subjects</h1>
           <p id="subjectsMeta" class="page-sub">SY 2627 · 16 Units (+3 NSTP)</p>
         </header>
@@ -384,7 +376,7 @@
         <!-- My Subjects Berry Card -->
         <div class="berry-hero-card berry-compact">
           <div class="berry-hero-copy">
-            <div class="hero-kicker">MY SUBJECTS</div>
+            <div class="hero-kicker">My subjects</div>
             <h2 class="hero-card-title">Upload &amp; custom decks</h2>
             <p class="hero-card-sub">Turn any lecture PDF, DOCX or notes into flashcards and quizzes.</p>
             <button class="btn-yellow" data-nav="upload" type="button">
@@ -422,7 +414,7 @@
         <!-- Notes & Worked Examples -->
         <div id="subpanel-notes" class="stack-12">
           <div class="surface-card stack-8">
-            <div class="overline">KEY TOPICS</div>
+            <div class="overline">Key topics</div>
             <ul id="detailNotesList" class="clean-list"></ul>
           </div>
           <div class="section-block">
@@ -492,7 +484,7 @@
         </div>
 
         <header class="page-head">
-          <div class="overline">UPLOAD &amp; STUDY STUDIO</div>
+          <div class="overline">Upload &amp; study studio</div>
           <h1 class="page-title">Plant a handout</h1>
           <p class="page-sub">Turn any PDF, DOCX, TXT or MD file into flashcards and a practice quiz.</p>
         </header>
@@ -564,12 +556,12 @@
         </div>
 
         <header class="page-head">
-          <div class="overline">GENERATED REVIEWER</div>
+          <div class="overline">Generated reviewer</div>
           <h1 id="revTitle" class="page-title"></h1>
         </header>
 
         <div class="surface-card stack-8">
-          <div class="overline">STUDY SUMMARY</div>
+          <div class="overline">Study summary</div>
           <p id="revSummary" class="body-text"></p>
         </div>
 
@@ -613,7 +605,7 @@
         </div>
 
         <header class="page-head">
-          <div class="overline">INTERACTIVE STUDY LIBRARY</div>
+          <div class="overline">Interactive study library</div>
           <h1 class="page-title">Resources &amp; Labs</h1>
           <p class="page-sub">Open textbooks, videos, PhET simulations, practice sets &amp; cheat sheets.</p>
         </header>
@@ -646,7 +638,7 @@
           </a>
         </div>
         <div class="page-head">
-          <div class="overline">INTERACTIVE SIMULATION</div>
+          <div class="overline">Interactive simulation</div>
           <h1 id="simTitle" class="page-title">PhET Simulation</h1>
         </div>
         <div class="surface-card sim-frame-wrap">
@@ -657,7 +649,7 @@
       <!-- ==================== 3. PRACTICE (QUIZZES) SCREEN ==================== -->
       <section id="screen-practice" class="screen hidden">
         <header class="page-head">
-          <div class="overline">ACTIVE RECALL</div>
+          <div class="overline">Active recall</div>
           <h1 class="page-title">Practice</h1>
         </header>
 
@@ -694,7 +686,7 @@
       <!-- ==================== 4. TOOLS (CALCULATORS + FORMULAS) SCREEN ==================== -->
       <section id="screen-tools" class="screen hidden">
         <header class="page-head">
-          <div class="overline">BIBBLE'S TOOLBOX</div>
+          <div class="overline">Bibble's toolbox</div>
           <h1 class="page-title">BET Engineering &amp; Lab Calculators</h1>
         </header>
 
@@ -716,7 +708,7 @@
           <!-- Quick Tool Berry Card: Unit Converter -->
           <button class="berry-hero-card berry-compact berry-clickable" data-open-calc="units" type="button">
             <div class="berry-hero-copy">
-              <div class="hero-kicker">QUICK TOOL</div>
+              <div class="hero-kicker">Quick tool</div>
               <h2 class="hero-card-title">Unit &amp; CAD Converter</h2>
               <p class="hero-card-sub">Convert °C ↔ K, atm ↔ kPa, mm ↔ in, CAD 1:50 &amp; heart rate zones.</p>
               <span class="btn-yellow inline-cta"><span>Open converter</span><span data-ico="arrowRight"></span></span>
@@ -777,7 +769,7 @@
             <ellipse cx="60" cy="60" rx="46" ry="18" stroke="currentColor" stroke-width="1.6" transform="rotate(-30 60 60)" />
             <ellipse cx="60" cy="60" rx="46" ry="18" stroke="currentColor" stroke-width="1.6" transform="rotate(90 60 60)" />
           </svg>
-          <div class="hero-kicker">COMPUTED RESULT</div>
+          <div class="hero-kicker">Computed result</div>
           <div class="result-big-row">
             <span id="calcBigNum" class="result-big-num font-mono">60.052</span>
             <span id="calcBigUnit" class="result-big-unit">g/mol</span>
@@ -806,7 +798,7 @@
       <!-- ==================== 5. PROGRESS SCREEN (NEW) ==================== -->
       <section id="screen-progress" class="screen hidden">
         <header class="page-head">
-          <div class="overline">YOUR STUDY STATS</div>
+          <div class="overline">Your study stats</div>
           <h1 class="page-title">Progress</h1>
           <p id="progressSub" class="page-sub">Synced locally · Sign in to back up scores across devices</p>
         </header>
@@ -955,7 +947,7 @@
     <!-- Collapsible Bibble Chat History Drawer -->
     <div id="chatHistoryDrawer" class="chat-history-drawer hidden">
       <div class="row-between">
-        <span class="overline">SAVED STUDY CHATS</span>
+        <span class="overline">Saved study chats</span>
         <button id="chatHistoryNewBtn" class="link-btn" type="button">+ New chat</button>
       </div>
       <div id="chatHistoryList" class="chat-history-list"></div>
@@ -983,7 +975,7 @@
     <div class="bottom-sheet-card">
       <div class="section-row">
         <div>
-          <div class="overline">STUDY PLANNER</div>
+          <div class="overline">Study planner</div>
           <h2 id="examModalTitle" class="section-title">Add exam or lab deadline</h2>
         </div>
         <button id="closeExamModal" class="icon-sq-btn" type="button" aria-label="Close deadline form"></button>
@@ -1022,7 +1014,7 @@
     <div class="bottom-sheet-card">
       <div class="section-row">
         <div>
-          <div class="overline">STUDYBIBBLE CAMERA</div>
+          <div class="overline">StudyBibble camera</div>
           <h2 id="cameraModalTitle" class="section-title">Snap a problem or notes</h2>
         </div>
         <button id="closeCameraModal" class="icon-sq-btn" type="button" aria-label="Close camera"></button>
@@ -1050,7 +1042,7 @@
     <div class="bottom-sheet-card">
       <div class="section-row">
         <div>
-          <div id="pomoLabel" class="overline">FOCUS TIMER</div>
+          <div id="pomoLabel" class="overline">Focus timer</div>
           <h2 id="timerModalTitle" class="section-title">Study sprint</h2>
         </div>
         <button id="closeTimerModal" class="icon-sq-btn" type="button" aria-label="Close timer"></button>
