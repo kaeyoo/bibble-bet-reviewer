@@ -10,16 +10,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 _Add upcoming features, fixes, or study-pack updates here before tagging the next release._
 
+---
+
+## [2.1.0] - 2026-12-20
+
 ### Added
 - **Free Firebase Hosting setup:** `firebase.json` (serves `dist/`, SPA rewrite, `sw.js` no-cache, long-cache `/assets`), `npm run build:firebase` and `npm run deploy:firebase`. Deploy steps are in the README.
-- `npm run check-links` script for `scripts/check-links.mjs`.
+- `npm run check-links` script for `scripts/check-links.mjs` (verified `81/81` links HTTP 200).
 
 ### Changed
 - Upload & Study reads PDF (`pdfjs-dist`) and DOCX (`mammoth`) files in the browser (`src/lib/extractText.js`) instead of calling the server's `/api/extract-resource`, so the app needs no server. The PDF and DOCX libraries load only when a file is picked.
 - Firebase Hosting builds use the existing `bibble-bet-db` Firestore database (free under the project's AI shared quota), and `firebase deploy` sends `firestore.rules` to that database.
+- Bumped Service Worker cache (`public/sw.js`) to `bibble-bet-app-v2.1`.
 
 ### Fixed
-- Firestore rules now accept First Term (`term: 'first'`) uploads, reviewers and quiz attempts; they were rejected before.
+- Firestore rules now accept First Term (`term: 'first'`) uploads, reviewers and quiz attempts; deployed live to `bibble-bet-db`.
 - Floating Bibble button no longer covers quiz answers, calculator results or sticky action buttons: it hides on Practice and sub-screens on phones, and a **Talk** icon in the top bar opens the chat from every screen.
 - Tab screens get extra bottom space so the last card scrolls clear of the floating Bibble button.
 - Resource cards: the "Report broken link" flag sits in the card corner instead of wrapping onto its own row.
