@@ -10,6 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 _Add upcoming features, fixes, or study-pack updates here before tagging the next release._
 
+### Added
+- **Free Firebase Hosting setup:** `firebase.json` (serves `dist/`, SPA rewrite, `sw.js` no-cache, long-cache `/assets`), `npm run build:firebase` and `npm run deploy:firebase`. Deploy steps are in the README.
+- `npm run check-links` script for `scripts/check-links.mjs`.
+
+### Changed
+- Upload & Study reads PDF (`pdfjs-dist`) and DOCX (`mammoth`) files in the browser (`src/lib/extractText.js`) instead of calling the server's `/api/extract-resource`, so the app needs no server. The PDF and DOCX libraries load only when a file is picked.
+- Firebase Hosting builds use the project's default Firestore database, the one included in the free Spark plan. Cloud Run builds keep `bibble-bet-db`.
+
+### Fixed
+- Firestore rules now accept First Term (`term: 'first'`) uploads, reviewers and quiz attempts; they were rejected before.
+
 ---
 
 ## [2.0.0] - 2026-12-20

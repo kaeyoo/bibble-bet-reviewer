@@ -6,14 +6,18 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "node server.js"
+    "start": "node server.js",
+    "build:firebase": "vite build --mode firebase",
+    "deploy:firebase": "npm run build:firebase && npx firebase-tools@latest deploy --only hosting,firestore:rules",
+    "check-links": "node scripts/check-links.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",
     "firebase": "^11.4.0",
     "mammoth": "^1.8.0",
     "multer": "^1.4.5-lts.1",
-    "pdf-parse": "^1.1.1"
+    "pdf-parse": "^1.1.1",
+    "pdfjs-dist": "^4.10.38"
   },
   "devDependencies": {
     "vite": "^6.2.0"

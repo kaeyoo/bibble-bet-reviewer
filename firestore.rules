@@ -3,7 +3,7 @@ rules_version = '2';
 // Assumed Data Model:
 // 1. Collection resources (ID: auto-ID)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
-//    - term: string (required, enum: 'second' | 'third' | 'custom')
+//    - term: string (required, enum: 'first' | 'second' | 'third' | 'custom')
 //    - subjectCode: string (required, size 1..40)
 //    - subjectTitle: string (required, size 1..140)
 //    - title: string (required, size 1..160)
@@ -15,7 +15,7 @@ rules_version = '2';
 // 2. Collection reviewers (ID: auto-ID)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
 //    - resourceId: string (required, immutable, exists in resources owned by caller, size 1..128)
-//    - term: string (required, enum: 'second' | 'third' | 'custom')
+//    - term: string (required, enum: 'first' | 'second' | 'third' | 'custom')
 //    - subjectCode: string (required, size 1..40)
 //    - title: string (required, size 1..160)
 //    - summary: string (required, size 1..3000)
@@ -60,7 +60,7 @@ service cloud.firestore {
     }
 
     function isValidTerm(term) {
-      return term is string && (term == 'second' || term == 'third' || term == 'custom');
+      return term is string && (term == 'first' || term == 'second' || term == 'third' || term == 'custom');
     }
 
     function isNonEmptyString(val, maxLen) {
