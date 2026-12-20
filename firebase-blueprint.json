@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "SubjectResource": {
+      "title": "Subject Resource",
+      "description": "An uploaded or pasted study resource (notes, PDF/DOCX extract, handout) belonging to a student for a specific BET or custom subject.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the resource owner.",
+          "maxLength": 128
+        },
+        "term": {
+          "type": "string",
+          "description": "Academic term bucket (second, third, or custom).",
+          "enum": ["second", "third", "custom"]
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Short subject code (e.g. ACHE1A-T, MATH1-T, or custom).",
+          "maxLength": 40
+        },
+        "subjectTitle": {
+          "type": "string",
+          "description": "Full subject title.",
+          "maxLength": 140
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the study material or uploaded file.",
+          "maxLength": 160
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original uploaded filename if uploaded from disk.",
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "description": "Plain-text study notes or extracted document text.",
+          "maxLength": 40000
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Creation epoch timestamp in milliseconds."
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Last update epoch timestamp in milliseconds."
+        }
+      },
+      "required": [
+        "ownerId",
+        "term",
+        "subjectCode",
+        "subjectTitle",
+        "title",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GeneratedReviewer": {
+      "title": "Generated Reviewer",
+      "description": "A Bibble-generated reviewer packet (summary, key concepts, flip flashcards, and practice quiz) built from a student's uploaded subject resource.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reviewer owner.",
+          "maxLength": 128
+        },
+        "resourceId": {
+          "type": "string",
+          "description": "ID of the source SubjectResource document.",
+          "maxLength": 128
+        },
+        "term": {
+          "type": "string",
+          "description": "Academic term bucket (second, third, or custom).",
+          "enum": ["second", "third", "custom"]
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Subject code for grouping and filtering.",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "description": "Reviewer title.",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise study overview extracted from the source material.",
+          "maxLength": 3000
+        },
+        "keyConcepts": {
+          "type": "array",
+          "description": "Extracted concept-definition study pairs (up to 30)."
+        },
+        "flashcards": {
+          "type": "array",
+          "description": "Generated Q&A flip flashcards (up to 30)."
+        },
+        "quizQuestions": {
+          "type": "array",
+          "description": "Generated multiple-choice quiz questions (up to 25)."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Creation epoch timestamp in milliseconds."
+        }
+      },
+      "required": [
+        "ownerId",
+        "resourceId",
+        "term",
+        "subjectCode",
+        "title",
+        "summary",
+        "keyConcepts",
+        "flashcards",
+        "quizQuestions",
+        "createdAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "Quiz Attempt",
+      "description": "Saved practice quiz attempt score for tracking study progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student.",
+          "maxLength": 128
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Subject code tested.",
+          "maxLength": 40
+        },
+        "sourceTitle": {
+          "type": "string",
+          "description": "Title of the quiz or custom reviewer tested.",
+          "maxLength": 160
+        },
+        "score": {
+          "type": "number",
+          "description": "Number of correct answers."
+        },
+        "total": {
+          "type": "number",
+          "description": "Total questions answered."
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Attempt epoch timestamp in milliseconds."
+        }
+      },
+      "required": [
+        "ownerId",
+        "subjectCode",
+        "sourceTitle",
+        "score",
+        "total",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/resources/{resourceId}": {
+      "schema": "SubjectResource",
+      "description": "User-owned uploaded subject resources and study notes."
+    },
+    "/reviewers/{reviewerId}": {
+      "schema": "GeneratedReviewer",
+      "description": "User-owned generated reviewers, flashcards, and custom quizzes."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": "QuizAttempt",
+      "description": "User-owned saved quiz scores and study streaks."
+    }
+  }
+}

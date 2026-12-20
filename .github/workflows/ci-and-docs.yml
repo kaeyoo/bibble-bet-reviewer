@@ -1,0 +1,58 @@
+name: Build & Update Docs Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build production bundle & verify server syntax
+        run: |
+          npm run build
+          node --check server.js
+
+      - name: Verify DOM IDs & PWA assets
+        run: |
+          node -e "
+            const fs = require('fs');
+            const html = fs.readFileSync('index.html', 'utf8');
+            const js = fs.readFileSync('src/main.js', 'utf8');
+            const ids = [...new Set([...js.matchAll(/getElementById\(['\"]([^'\"]+)['\"]\)/g)].map(m => m[1]))];
+            const missing = ids.filter(id => !html.includes('id=\"' + id + '\"'));
+            const manifest = JSON.parse(fs.readFileSync('dist/manifest.webmanifest', 'utf8'));
+            const iconsOk = manifest.icons.every(ic => fs.existsSync('dist' + ic.src));
+            const swOk = fs.existsSync('dist/sw.js');
+            if (missing.length || !iconsOk || !swOk) {
+              console.error({ missing, iconsOk, swOk });
+              process.exit(1);
+            }
+            console.log('Verified', ids.length, 'DOM IDs, PWA icons, and Service Worker.');
+          "
+
+      - name: Check CHANGELOG.md updated on Pull Requests
+        if: github.event_name == 'pull_request'
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -qE '^(src/|index\.html|server\.js|public/|firestore\.rules)'; then
+            if ! echo "$CHANGED" | grep -q '^CHANGELOG\.md$'; then
+              echo "::warning::App files changed without updating CHANGELOG.md. Please document this update under [Unreleased] in CHANGELOG.md!"
+            fi
+          fi
