@@ -209,7 +209,47 @@ function needsLiveSearch(rawMessages) {
   );
 }
 
-// Gemini AI Chat proxy for "Talk to Bibble" (fast for quick questions, deep for complex STEM, live Google Search for current events)
+async function fetchLiveWebSnippet(query) {
+  const clean = String(query || '').trim().slice(0, 140);
+  if (!clean) return '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+      clean
+    )}&srlimit=2&utf8=1&format=json`;
+    const sr = await fetch(searchUrl, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'StudyBibble/4.2 (educational-study-app)' },
+    });
+    if (!sr.ok) return '';
+    const sdata = await sr.json().catch(() => ({}));
+    const hits = sdata?.query?.search || [];
+    if (!hits.length) return '';
+
+    const topTitle = hits[0].title;
+    const extUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=1200&titles=${encodeURIComponent(
+      topTitle
+    )}&redirects=1&format=json`;
+    const er = await fetch(extUrl, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'StudyBibble/4.2 (educational-study-app)' },
+    });
+    if (!er.ok) return '';
+    const edata = await er.json().catch(() => ({}));
+    const pages = edata?.query?.pages || {};
+    const firstPage = Object.values(pages)[0];
+    const extract = String(firstPage?.extract || '').trim();
+    if (!extract) return '';
+    return `[Live Wikipedia reference for "${firstPage.title}"]:\n${extract.slice(0, 1200)}`;
+  } catch {
+    return '';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Gemini AI Chat proxy for "Talk to Bibble" (fast for quick questions, deep for complex STEM, live web lookup for current events)
 app.post('/api/chat', async (req, res) => {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -233,6 +273,9 @@ app.post('/api/chat', async (req, res) => {
       month: 'long',
       day: 'numeric',
     });
+    const lastUserText = String(rawMessages[rawMessages.length - 1]?.text || '');
+    const liveWebRef = useSearch ? await fetchLiveWebSnippet(lastUserText) : '';
+
     const ctxInfo = req.body?.context || {};
     const termLabel = String(ctxInfo.term || 'TUP BET').slice(0, 60);
     const activeSubj = ctxInfo.activeSubject ? String(ctxInfo.activeSubject).slice(0, 120) : '';
@@ -241,7 +284,7 @@ app.post('/api/chat', async (req, res) => {
 
     const systemText = [
       'You are Bibble, a super-intelligent, playful, deeply knowledgeable AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot, built inside StudyBibble for Chemical Engineering Technology (BET) university students.',
-      `Today's date is ${todayStr}. Always answer using up-to-date facts as of today (use Google Search results when available for recent events, releases, and news).`,
+      `Today's date is ${todayStr}. Always answer accurately relative to today's date, and trust any [Live Wikipedia reference] provided below over older training memory.`,
       'You can answer ANY question — from quick definitions and current events to complex multi-step Chemical Engineering, chemistry, calculus, physics, AutoCAD, programming, essays, lab reports, attached PDFs/DOCX/images, or everyday topics.',
       'Built-in StudyBibble chat tools available: Word (.docx) to PDF, PDF to Word (.docx), Photo to PDF, and Export Reply to PDF via the Tools icon.',
       complex
@@ -250,6 +293,7 @@ app.post('/api/chat', async (req, res) => {
       '- STRICT FORMATTING: NEVER use dollar signs ($ or $$) or LaTeX syntax (\\text{}, \\frac{}{}, \\rightarrow, _{}, ^{}) anywhere. Always write plain readable Unicode formulas (e.g., O₂, 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, pH = -log[H⁺], V₁M₁ = V₂M₂, ×, ÷, Δ, ±, °C).',
       '- Match the user language naturally (English, Filipino, or Taglish).',
       `Context:${studentName ? ` Student = ${studentName},` : ''} Term = ${termLabel}${activeSubj ? `, Subject = ${activeSubj}` : ''}.`,
+      liveWebRef ? liveWebRef : '',
       uploadedHints ? `Student notes:\n${uploadedHints}` : '',
     ]
       .filter(Boolean)
@@ -288,7 +332,7 @@ app.post('/api/chat', async (req, res) => {
     let lastStatus = 502;
     let lastErr = 'Could not reach Gemini AI right now.';
 
-    const callModel = async (modelName, enableSearch) => {
+    for (const modelName of orderedModels) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         modelName
       )}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -301,58 +345,43 @@ app.post('/api/chat', async (req, res) => {
         genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
-      const payload = {
-        systemInstruction: { parts: [{ text: systemText }] },
-        contents,
-        generationConfig: genConfig,
-      };
-      if (enableSearch) {
-        payload.tools = [{ google_search: {} }];
-      }
-
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), complex || enableSearch ? 25000 : 10000);
+      const timer = setTimeout(() => controller.abort(), complex ? 25000 : 12000);
+      let upstream;
       try {
-        const upstream = await fetch(endpoint, {
+        upstream = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText }] },
+            contents,
+            generationConfig: genConfig,
+          }),
         });
-        clearTimeout(timer);
-        const data = await upstream.json().catch(() => ({}));
-        return { ok: upstream.ok, status: upstream.status, data };
       } catch (fetchErr) {
         clearTimeout(timer);
-        return {
-          ok: false,
-          status: 504,
-          data: { error: { message: fetchErr?.name === 'AbortError' ? 'AI response timed out.' : 'Network error reaching Gemini AI.' } },
-        };
+        lastStatus = 504;
+        lastErr = fetchErr?.name === 'AbortError' ? 'AI response timed out.' : 'Network error reaching Gemini AI.';
+        continue;
       }
-    };
+      clearTimeout(timer);
 
-    for (const modelName of orderedModels) {
-      let attempt = await callModel(modelName, useSearch);
-      // If a model rejects google_search tool with 400, retry cleanly without tool
-      if (!attempt.ok && useSearch && attempt.status === 400) {
-        attempt = await callModel(modelName, false);
-      }
-
-      if (attempt.ok) {
-        const reply = (attempt.data?.candidates?.[0]?.content?.parts || [])
+      const data = await upstream.json().catch(() => ({}));
+      if (upstream.ok) {
+        const reply = (data?.candidates?.[0]?.content?.parts || [])
           .map((p) => p.text || '')
           .join('')
           .trim();
         if (reply) {
           lastHealthyModel = modelName;
-          return res.json({ ok: true, reply, model: modelName, grounded: useSearch });
+          return res.json({ ok: true, reply, model: modelName, grounded: Boolean(liveWebRef) });
         }
       }
 
-      lastStatus = attempt.status;
-      lastErr = attempt.data?.error?.message || `Gemini API returned ${attempt.status}`;
-      if (attempt.status !== 404 && attempt.status !== 400 && attempt.status !== 429 && attempt.status < 500) {
+      lastStatus = upstream.status;
+      lastErr = data?.error?.message || `Gemini API returned ${upstream.status}`;
+      if (upstream.status !== 404 && upstream.status !== 400 && upstream.status !== 429 && upstream.status < 500) {
         break;
       }
     }
