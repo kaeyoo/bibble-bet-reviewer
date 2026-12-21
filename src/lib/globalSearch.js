@@ -1,0 +1,717 @@
+/**
+ * Part H: Global Search Bar & Typo-Tolerant Fuzzy Search Engine.
+ * - Always visible in desktop top bar (up to 720px wide, 48px tall) & full width under mobile top bar.
+ * - Ctrl+K / Cmd+K and '/' focus from anywhere.
+ * - Type filter chips + Term & Subject dropdown filters synced to #termSelect.
+ * - Searches subjects, notes/handouts, uploaded notes & flashcards, formulas, calculators,
+ *   elements (name/symbol/Z), resources, lab experiments, and app screens.
+ */
+
+import { CURRICULUM, FORMULAS, ALL_RESOURCES, SPRITES } from '../data/curriculum.js';
+import { SUBJECT_PACKS } from '../data/subjectHandouts.js';
+import { CALCULATOR_CATALOG } from './calculators.js';
+import { PERIODIC_ELEMENTS, ELEMENT_CATEGORIES } from '../data/periodicTable.js';
+import { iconSvg } from './icons.js';
+import { saveProgress } from './progressStore.js';
+
+export const LAB_EXPERIMENT_INDEX = [
+  { id: 'safety', title: 'Lab safety & equipment tour', subj: 'ACHE1A-T', term: 'second', desc: 'PPE check, identify 15 lab items, spot bench hazards' },
+  { id: 'standard', title: 'Preparing a standard solution', subj: 'ACHE1A-T', term: 'second', desc: 'Weigh KHP by difference on analytical balance, dissolve & dilute to mark' },
+  { id: 'titration', title: 'Acid–base titration', subj: 'ACHE1A-T', term: 'second', desc: 'Rinse & fill burette, pipette analyte, phenolphthalein endpoint, 3 trials + %RSD' },
+  { id: 'beer', title: 'Serial dilution & Beer–Lambert', subj: 'ACHE1A-T', term: 'second', desc: 'Pipette standards, blank UV-Vis spectrophotometer, calibration curve' },
+  { id: 'buffer', title: 'Buffer preparation & pH meter', subj: 'ACHE1A-T', term: 'second', desc: 'Calibrate pH 4/7/10 electrode, make acetate buffer, test acid/base resistance' },
+  { id: 'projectile', title: 'Projectile launcher (Physics)', subj: 'PHYSTECH-T', term: 'second', desc: 'Set launch angle & speed, measure range, compare with Projectile calculator' },
+];
+
+const TYPE_META = [
+  { key: 'all', label: 'All', icon: 'search' },
+  { key: 'subject', label: 'Subjects', icon: 'bookOpen' },
+  { key: 'note', label: 'Notes', icon: 'fileText' },
+  { key: 'card', label: 'Cards', icon: 'zap' },
+  { key: 'formula', label: 'Formulas', icon: 'sigma' },
+  { key: 'calculator', label: 'Calculators', icon: 'calculator' },
+  { key: 'element', label: 'Elements', icon: 'atom' },
+  { key: 'experiment', label: 'Experiments', icon: 'flask' },
+];
+
+const TERM_NAMES = {
+  first: 'First Term',
+  second: 'Second Term',
+  third: 'Third Term',
+  all: 'All terms',
+};
+
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function norm(s) {
+  return String(s || '').toLowerCase().trim();
+}
+
+// Typo-tolerant fuzzy score (exact > prefix > substring > subsequence / 1-edit typo)
+function fuzzyScore(query, text, boostText = '') {
+  const q = norm(query);
+  if (!q) return 1;
+  const hay = norm(text);
+  const boost = norm(boostText);
+
+  if (boost === q || hay === q) return 120;
+  if (boost.startsWith(q)) return 98;
+  if (hay.startsWith(q)) return 86;
+  if (boost.includes(q)) return 76;
+  if (hay.includes(q)) return 64;
+
+  // Multi-word AND match
+  const words = q.split(/\s+/).filter(Boolean);
+  if (words.length > 1 && words.every((w) => hay.includes(w) || boost.includes(w))) {
+    return 58;
+  }
+
+  // Ordered subsequence or small edit-distance match on tokens
+  const tokens = `${boost} ${hay}`.split(/[^a-z0-9]+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (tok.startsWith(q.slice(0, 3)) && Math.abs(tok.length - q.length) <= 2) {
+      let diff = 0;
+      const len = Math.min(tok.length, q.length);
+      for (let i = 0; i < len; i++) {
+        if (tok[i] !== q[i]) diff++;
+      }
+      if (diff <= 1 && q.length >= 3) return 48;
+    }
+  }
+
+  // Subsequence check
+  let qi = 0;
+  for (let i = 0; i < hay.length && qi < q.length; i++) {
+    if (hay[i] === q[qi]) qi++;
+  }
+  if (qi === q.length && q.length >= 3) return 32;
+  return 0;
+}
+
+export function createGlobalSearchController({
+  getProgress,
+  getCurrentTerm,
+  getUserReviewers,
+  playFx,
+  onSelectResult,
+}) {
+  let indexCache = null;
+  let isOpen = false;
+  let typeFilter = 'all';
+  let termFilter = getCurrentTerm() || 'second';
+  let subjFilter = 'all';
+  let activeIdx = 0;
+  let currentMatches = [];
+
+  const host = document.getElementById('globalSearchHost');
+  const bar = document.getElementById('globalSearchBar');
+  const input = document.getElementById('globalSearchInput');
+  const panel = document.getElementById('globalSearchPanel');
+  const clearBtn = document.getElementById('globalSearchClearBtn');
+  const closeMobBtn = document.getElementById('globalSearchCloseMob');
+  const typeChipsWrap = document.getElementById('globalSearchTypeChips');
+  const termSelect = document.getElementById('globalSearchTermFilter');
+  const subjSelect = document.getElementById('globalSearchSubjFilter');
+  const resetBtn = document.getElementById('globalSearchResetFilters');
+  const activeChipsWrap = document.getElementById('globalSearchActiveChips');
+  const resultsWrap = document.getElementById('globalSearchResults');
+
+  // Restore last-used filters if stored
+  const initProgress = getProgress();
+  if (initProgress?.lastVisited?.searchTerm) {
+    termFilter = initProgress.lastVisited.searchTerm;
+  }
+  if (initProgress?.lastVisited?.searchSubject) {
+    subjFilter = initProgress.lastVisited.searchSubject;
+  }
+
+  function invalidateIndex() {
+    indexCache = null;
+  }
+
+  function buildIndex() {
+    if (indexCache) return indexCache;
+    const items = [];
+    const progress = getProgress();
+
+    // 1. Subjects + built-in notes + handouts + cards
+    for (const [tk, termData] of Object.entries(CURRICULUM)) {
+      (termData.subjects || []).forEach((s) => {
+        items.push({
+          type: 'subject',
+          id: `subj:${s.code}`,
+          title: s.title,
+          short: s.short,
+          sub: `${s.code} · ${s.units}`,
+          term: tk,
+          subj: s.code,
+          keywords: `${s.code} ${s.short} ${s.title} ${(s.notes || []).join(' ')}`,
+          payload: { kind: 'subject', code: s.code, term: tk },
+        });
+        (s.notes || []).forEach((note, i) => {
+          items.push({
+            type: 'note',
+            id: `note:${s.code}:${i}`,
+            title: note.split(':')[0].trim(),
+            sub: note,
+            term: tk,
+            subj: s.code,
+            keywords: `${s.code} ${s.short} ${note}`,
+            payload: { kind: 'subject', code: s.code, term: tk },
+          });
+        });
+        (s.cards || []).forEach((c, i) => {
+          items.push({
+            type: 'card',
+            id: `card:${s.code}#${i}`,
+            title: c.q,
+            sub: c.a,
+            term: tk,
+            subj: s.code,
+            keywords: `${s.code} ${s.short} ${c.q} ${c.a}`,
+            payload: { kind: 'flashcard', subj: s.code },
+          });
+        });
+      });
+    }
+
+    // Subject pack handouts
+    for (const [code, pack] of Object.entries(SUBJECT_PACKS || {})) {
+      let tk = 'second';
+      for (const [k, td] of Object.entries(CURRICULUM)) {
+        if ((td.subjects || []).some((s) => s.code === code)) tk = k;
+      }
+      (pack.handouts || []).forEach((h, i) => {
+        items.push({
+          type: 'note',
+          id: `handout:${code}:${i}`,
+          title: h.title,
+          sub: `Handout · ${code}`,
+          term: tk,
+          subj: code,
+          keywords: `${code} ${h.title} ${(h.content || '').slice(0, 300)}`,
+          payload: { kind: 'subject', code, term: tk, subtab: 'files' },
+        });
+      });
+    }
+
+    // Uploaded user reviewers & cards
+    (getUserReviewers() || []).forEach((rev) => {
+      const code = rev.subjectCode || 'CUSTOM';
+      const tk = rev.term || 'all';
+      items.push({
+        type: 'note',
+        id: `rev:${rev.id}`,
+        title: rev.title || 'Uploaded notes',
+        sub: rev.summary || 'My uploaded reviewer',
+        term: tk,
+        subj: code,
+        keywords: `${code} ${rev.title} ${rev.summary || ''}`,
+        payload: { kind: 'reviewer', reviewer: rev },
+      });
+      (rev.flashcards || []).forEach((c, i) => {
+        items.push({
+          type: 'card',
+          id: `revcard:${rev.id}#${i}`,
+          title: c.q || c.front,
+          sub: c.a || c.back,
+          term: tk,
+          subj: code,
+          keywords: `${code} ${rev.title} ${c.q || ''} ${c.a || ''}`,
+          payload: { kind: 'flashcard', subj: code },
+        });
+      });
+    });
+
+    // AI chat saved flashcards
+    (progress.aiFlashcards || []).forEach((c) => {
+      items.push({
+        type: 'card',
+        id: `aicard:${c.id}`,
+        title: c.q,
+        sub: c.a,
+        term: 'all',
+        subj: c.subj || 'Bibble Chat',
+        keywords: `${c.subj || ''} ${c.q} ${c.a}`,
+        payload: { kind: 'flashcard', subj: c.subj || 'ALL' },
+      });
+    });
+
+    // Formulas
+    for (const [tk, list] of Object.entries(FORMULAS || {})) {
+      (list || []).forEach((f, i) => {
+        items.push({
+          type: 'formula',
+          id: `form:${tk}:${i}`,
+          title: `${f.name} — ${f.eq}`,
+          sub: `${f.subj || ''} · ${f.desc || ''}`,
+          term: tk,
+          subj: f.subj || '',
+          keywords: `${f.name} ${f.eq} ${f.subj || ''} ${f.desc || ''}`,
+          payload: { kind: 'formula', term: tk, query: f.name },
+        });
+      });
+    }
+
+    // Calculators (no subject/term restriction when All subjects)
+    CALCULATOR_CATALOG.forEach((c) => {
+      items.push({
+        type: 'calculator',
+        id: `calc:${c.id}`,
+        title: c.title,
+        sub: `${c.formula} · ${c.sub}`,
+        term: '',
+        subj: '',
+        keywords: `${c.title} ${c.formula} ${c.sub} ${c.subj}`,
+        payload: { kind: 'calculator', id: c.id },
+      });
+    });
+
+    // 118 Elements
+    PERIODIC_ELEMENTS.forEach((el) => {
+      const cat = ELEMENT_CATEGORIES[el.category]?.label || el.category;
+      items.push({
+        type: 'element',
+        id: `el:${el.z}`,
+        title: `${el.name} (${el.symbol}) · Z = ${el.z}`,
+        sub: `${cat} · ${el.mass} g/mol · ${el.phase}`,
+        term: '',
+        subj: '',
+        keywords: `${el.z} ${el.symbol} ${el.name} ${cat} ${el.phase}`,
+        payload: { kind: 'element', z: el.z },
+      });
+    });
+
+    // Virtual Lab Experiments
+    LAB_EXPERIMENT_INDEX.forEach((exp) => {
+      items.push({
+        type: 'experiment',
+        id: `exp:${exp.id}`,
+        title: exp.title,
+        sub: exp.desc,
+        term: exp.term,
+        subj: exp.subj,
+        keywords: `${exp.title} ${exp.desc} ${exp.subj} 3d lab virtual`,
+        payload: { kind: 'experiment', id: exp.id },
+      });
+    });
+
+    // Resources (89 curated)
+    (ALL_RESOURCES || []).forEach((r, i) => {
+      items.push({
+        type: 'note',
+        id: `res:${i}`,
+        title: r.title,
+        sub: `${r.type} · ${r.subject}`,
+        term: '',
+        subj: r.subject || '',
+        keywords: `${r.title} ${r.type} ${r.subject} ${r.desc || ''}`,
+        payload: { kind: 'resource', resource: r },
+      });
+    });
+
+    // App screens
+    [
+      { title: 'Home (Today)', sub: 'Daily quest, due cards, continue', screen: 'home' },
+      { title: 'Library', sub: 'Subjects, my notes & 89 resources', screen: 'library' },
+      { title: 'Practice', sub: 'Quiz, smart flashcards, missed drill, mock exam', screen: 'practice' },
+      { title: 'Lab', sub: '3D Virtual Lab, 12 calculators, periodic table, formulas', screen: 'lab' },
+      { title: 'Dashboard', sub: 'Bibble level, 12-week heatmap, mastery, exams, badges', screen: 'dashboard' },
+    ].forEach((sc) => {
+      items.push({
+        type: 'subject',
+        id: `screen:${sc.screen}`,
+        title: sc.title,
+        sub: sc.sub,
+        term: '',
+        subj: '',
+        keywords: `${sc.title} ${sc.sub}`,
+        payload: { kind: 'screen', screen: sc.screen },
+      });
+    });
+
+    indexCache = items;
+    return items;
+  }
+
+  function populateSubjectDropdown() {
+    if (!subjSelect) return;
+    const prev = subjFilter;
+    const opts = [{ code: 'all', label: 'All subjects' }];
+    const terms = termFilter === 'all' ? Object.keys(CURRICULUM) : [termFilter];
+    const seen = new Set();
+    terms.forEach((tk) => {
+      (CURRICULUM[tk]?.subjects || []).forEach((s) => {
+        if (!seen.has(s.code)) {
+          seen.add(s.code);
+          opts.push({ code: s.code, label: `${s.code} ${s.short}` });
+        }
+      });
+    });
+    (getUserReviewers() || []).forEach((rev) => {
+      const code = rev.subjectCode;
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        opts.push({ code, label: `${code} (My notes)` });
+      }
+    });
+    subjSelect.innerHTML = opts
+      .map((o) => `<option value="${esc(o.code)}">${esc(o.label)}</option>`)
+      .join('');
+    if (opts.some((o) => o.code === prev)) {
+      subjSelect.value = prev;
+    } else {
+      subjFilter = 'all';
+      subjSelect.value = 'all';
+    }
+  }
+
+  function saveFilterPrefs() {
+    const p = getProgress();
+    if (!p.lastVisited) p.lastVisited = {};
+    p.lastVisited.searchTerm = termFilter;
+    p.lastVisited.searchSubject = subjFilter;
+    saveProgress(p);
+  }
+
+  function renderActiveInlineChips() {
+    if (!activeChipsWrap || !resetBtn) return;
+    const chips = [];
+    if (termFilter !== 'all') {
+      chips.push(
+        `<button type="button" class="gsearch-active-chip" data-clear="term">${esc(TERM_NAMES[termFilter] || termFilter)} ×</button>`
+      );
+    }
+    if (subjFilter !== 'all') {
+      chips.push(
+        `<button type="button" class="gsearch-active-chip" data-clear="subj">${esc(subjFilter)} ×</button>`
+      );
+    }
+    activeChipsWrap.innerHTML = chips.join('');
+    const hasCustomFilter = termFilter !== 'all' || subjFilter !== 'all' || typeFilter !== 'all';
+    resetBtn.classList.toggle('hidden', !hasCustomFilter);
+
+    activeChipsWrap.querySelectorAll('[data-clear]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (b.dataset.clear === 'term') {
+          termFilter = 'all';
+          if (termSelect) termSelect.value = 'all';
+          populateSubjectDropdown();
+        } else if (b.dataset.clear === 'subj') {
+          subjFilter = 'all';
+          if (subjSelect) subjSelect.value = 'all';
+        }
+        saveFilterPrefs();
+        renderActiveInlineChips();
+        renderResults();
+      });
+    });
+  }
+
+  function renderTypeChips() {
+    if (!typeChipsWrap) return;
+    typeChipsWrap.innerHTML = TYPE_META.map(
+      (t) =>
+        `<button type="button" class="filter-chip ${typeFilter === t.key ? 'is-active' : ''}" data-gtype="${t.key}">${t.label}</button>`
+    ).join('');
+    typeChipsWrap.querySelectorAll('[data-gtype]').forEach((b) => {
+      b.addEventListener('click', () => {
+        typeFilter = b.dataset.gtype;
+        playFx('tap');
+        renderTypeChips();
+        renderActiveInlineChips();
+        renderResults();
+      });
+    });
+  }
+
+  function recordRecentSearch(q) {
+    const clean = q.trim();
+    if (clean.length < 2) return;
+    const p = getProgress();
+    const list = [clean, ...(p.recentSearches || []).filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
+    p.recentSearches = list;
+    saveProgress(p);
+  }
+
+  function renderResults() {
+    if (!resultsWrap || !input) return;
+    const q = input.value.trim();
+    if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+    const all = buildIndex();
+    const hasNarrowFilter = subjFilter !== 'all' || typeFilter !== 'all';
+
+    // Empty query + default filters -> show Bibble telescope empty state + recent searches + example queries
+    if (!q && !hasNarrowFilter) {
+      currentMatches = [];
+      const recent = getProgress()?.recentSearches || [];
+      const examples = ['Dy', 'titration', 'molar mass', 'Beer', 'Calculus'];
+      resultsWrap.innerHTML = `
+        <div class="gsearch-empty">
+          <img src="${SPRITES.telescope || SPRITES.magnifier}" alt="" class="gsearch-empty-img" />
+          <div class="card-title">Search anything in StudyBibble</div>
+          <p class="caption">Try an element symbol, formula, calculator, subject, flashcard, or 3D lab.</p>
+          ${
+            recent.length
+              ? `<div class="gsearch-suggest-row"><span class="caption">Recent:</span>${recent
+                  .map((r) => `<button type="button" class="outline-chip-btn btn-sm" data-gsug="${esc(r)}">${esc(r)}</button>`)
+                  .join('')}</div>`
+              : ''
+          }
+          <div class="gsearch-suggest-row">
+            <span class="caption">Examples:</span>
+            ${examples.map((ex) => `<button type="button" class="filter-chip" data-gsug="${ex}">${ex}</button>`).join('')}
+          </div>
+        </div>
+      `;
+      resultsWrap.querySelectorAll('[data-gsug]').forEach((b) => {
+        b.addEventListener('click', () => {
+          input.value = b.dataset.gsug;
+          input.focus();
+          renderResults();
+        });
+      });
+      return;
+    }
+
+    // Filter + score
+    const scored = [];
+    for (const item of all) {
+      if (typeFilter !== 'all' && item.type !== typeFilter) continue;
+      // Term filter: items with no term (elements, general calculators, screens) stay visible under All subjects
+      if (termFilter !== 'all' && item.term && item.term !== 'all' && item.term !== termFilter) continue;
+      // Subject filter: hides non-matching items including general ones when a specific subject is picked
+      if (subjFilter !== 'all') {
+        if (!item.subj || item.subj.toUpperCase() !== subjFilter.toUpperCase()) continue;
+      }
+
+      const sc = q ? fuzzyScore(q, `${item.title} ${item.sub} ${item.keywords}`, item.title) : 50;
+      if (sc > 0) scored.push({ item, score: sc });
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    currentMatches = scored.slice(0, 32).map((s) => s.item);
+    activeIdx = 0;
+
+    if (!currentMatches.length) {
+      resultsWrap.innerHTML = `
+        <div class="gsearch-empty">
+          <img src="${SPRITES.telescope || SPRITES.magnifier}" alt="" class="gsearch-empty-img" />
+          <div class="card-title">No matches under current filters</div>
+          <p class="caption">Try broadening Term or Subject filters to search everything.</p>
+          <button id="gsearchBroadenBtn" class="btn-secondary btn-sm" type="button">Search all terms and subjects</button>
+        </div>
+      `;
+      resultsWrap.querySelector('#gsearchBroadenBtn')?.addEventListener('click', () => {
+        termFilter = 'all';
+        subjFilter = 'all';
+        typeFilter = 'all';
+        if (termSelect) termSelect.value = 'all';
+        populateSubjectDropdown();
+        renderTypeChips();
+        renderActiveInlineChips();
+        renderResults();
+      });
+      return;
+    }
+
+    // Group matches by type
+    const groups = new Map();
+    currentMatches.forEach((m, idx) => {
+      if (!groups.has(m.type)) groups.set(m.type, []);
+      groups.get(m.type).push({ item: m, flatIdx: idx });
+    });
+
+    const typeLabelMap = Object.fromEntries(TYPE_META.map((t) => [t.key, t]));
+    let html = '';
+    for (const [type, list] of groups.entries()) {
+      const meta = typeLabelMap[type] || { label: type, icon: 'search' };
+      html += `<div class="gsearch-group-hdr">${esc(meta.label)}</div>`;
+      list.forEach(({ item, flatIdx }) => {
+        const tag = [item.subj, item.term && TERM_NAMES[item.term] ? TERM_NAMES[item.term] : '']
+          .filter(Boolean)
+          .join(' · ');
+        html += `
+          <button type="button" class="gsearch-res ${flatIdx === activeIdx ? 'is-active' : ''}" role="option" aria-selected="${flatIdx === activeIdx}" data-gidx="${flatIdx}">
+            <span class="gsearch-res-ico">${iconSvg(meta.icon, 16)}</span>
+            <span class="min-w-0 flex-1">
+              <span class="gsearch-res-title">${esc(item.title)}</span>
+              <span class="gsearch-res-sub">${esc(item.sub)}</span>
+            </span>
+            ${tag ? `<span class="gsearch-res-tag">${esc(tag)}</span>` : ''}
+          </button>
+        `;
+      });
+    }
+    resultsWrap.innerHTML = html;
+
+    resultsWrap.querySelectorAll('[data-gidx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.gidx, 10);
+        pickResult(idx);
+      });
+    });
+  }
+
+  function pickResult(idx) {
+    const item = currentMatches[idx];
+    if (!item) return;
+    if (input?.value) recordRecentSearch(input.value);
+    playFx('tap');
+    close();
+    if (onSelectResult) onSelectResult(item);
+  }
+
+  function highlightActive() {
+    if (!resultsWrap) return;
+    resultsWrap.querySelectorAll('[data-gidx]').forEach((el) => {
+      const isAct = parseInt(el.dataset.gidx, 10) === activeIdx;
+      el.classList.toggle('is-active', isAct);
+      el.setAttribute('aria-selected', String(isAct));
+      if (isAct) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function open() {
+    if (!panel || !bar) return;
+    isOpen = true;
+    bar.classList.add('is-focused');
+    bar.setAttribute('aria-expanded', 'true');
+    panel.classList.remove('hidden');
+    host?.classList.add('is-open');
+    populateSubjectDropdown();
+    if (termSelect) termSelect.value = termFilter;
+    renderTypeChips();
+    renderActiveInlineChips();
+    renderResults();
+  }
+
+  function close() {
+    if (!panel || !bar) return;
+    isOpen = false;
+    bar.classList.remove('is-focused');
+    bar.setAttribute('aria-expanded', 'false');
+    panel.classList.add('hidden');
+    host?.classList.remove('is-open');
+  }
+
+  function syncTermFromPicker(nextTerm) {
+    termFilter = nextTerm || 'second';
+    subjFilter = 'all';
+    if (termSelect) termSelect.value = termFilter;
+    populateSubjectDropdown();
+    renderActiveInlineChips();
+    if (isOpen) renderResults();
+  }
+
+  // Event listeners
+  if (input) {
+    input.addEventListener('focus', () => open());
+    input.addEventListener('input', () => {
+      if (!isOpen) open();
+      renderResults();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIdx = (activeIdx + 1) % currentMatches.length;
+          highlightActive();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIdx = (activeIdx - 1 + currentMatches.length) % currentMatches.length;
+          highlightActive();
+        }
+      } else if (e.key === 'Enter') {
+        if (currentMatches.length) {
+          e.preventDefault();
+          pickResult(activeIdx);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+        input.blur();
+      }
+    });
+  }
+
+  clearBtn?.addEventListener('click', () => {
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    renderResults();
+  });
+
+  closeMobBtn?.addEventListener('click', () => {
+    close();
+    input?.blur();
+  });
+
+  termSelect?.addEventListener('change', () => {
+    termFilter = termSelect.value;
+    subjFilter = 'all';
+    populateSubjectDropdown();
+    saveFilterPrefs();
+    renderActiveInlineChips();
+    renderResults();
+  });
+
+  subjSelect?.addEventListener('change', () => {
+    subjFilter = subjSelect.value;
+    saveFilterPrefs();
+    renderActiveInlineChips();
+    renderResults();
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    termFilter = 'all';
+    subjFilter = 'all';
+    typeFilter = 'all';
+    if (termSelect) termSelect.value = 'all';
+    populateSubjectDropdown();
+    saveFilterPrefs();
+    renderTypeChips();
+    renderActiveInlineChips();
+    renderResults();
+  });
+
+  // Click outside closes desktop dropdown
+  document.addEventListener('click', (e) => {
+    if (!isOpen) return;
+    if (host && !host.contains(e.target)) {
+      close();
+    }
+  });
+
+  // Global keyboard shortcuts: Ctrl+K, Cmd+K, and '/'
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target?.tagName || '').toLowerCase();
+    const editing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      input?.focus();
+      open();
+    } else if (e.key === '/' && !editing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      input?.focus();
+      open();
+    }
+  });
+
+  // Initialize filter chips quietly
+  populateSubjectDropdown();
+  renderActiveInlineChips();
+
+  return { open, close, invalidateIndex, syncTermFromPicker };
+}
