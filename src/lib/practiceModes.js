@@ -355,17 +355,19 @@ export function createPracticeModesController({
   function gatherMockPool(subjectCode) {
     const termKey = getCurrentTerm();
     const pool = [];
-    const builtins = BUILTIN_QUIZZES[termKey] || {};
-    for (const [code, qs] of Object.entries(builtins)) {
-      if (subjectCode !== 'ALL' && code !== subjectCode) continue;
-      (qs || []).forEach((q) => {
-        pool.push({
-          ...q,
-          subjectCode: code,
-          topic: q.topic || code,
-        });
+    const builtins = Array.isArray(BUILTIN_QUIZZES) ? BUILTIN_QUIZZES : [];
+    builtins.forEach((q) => {
+      if (!q || !q.q) return;
+      if (q.term && q.term !== termKey) return;
+      const code = q.subj || q.subjectCode || 'General';
+      if (subjectCode !== 'ALL' && code !== subjectCode) return;
+      pool.push({
+        ...q,
+        subj: code,
+        subjectCode: code,
+        topic: q.topic || code,
       });
-    }
+    });
     // Also include reviewer quiz questions!
     (getUserReviewers() || []).forEach((rev) => {
       const code = rev.subjectCode || 'CUSTOM';
@@ -376,6 +378,7 @@ export function createPracticeModesController({
           opts: q.opts || q.options || [],
           ans: typeof q.ans === 'number' ? q.ans : q.answerIndex ?? 0,
           exp: q.exp || q.explanation || '',
+          subj: code,
           subjectCode: code,
           topic: rev.title || code,
         });

@@ -243,32 +243,32 @@ export function createGlobalSearchController({
       });
     });
 
-    // Formulas
-    for (const [tk, list] of Object.entries(FORMULAS || {})) {
-      (list || []).forEach((f, i) => {
-        items.push({
-          type: 'formula',
-          id: `form:${tk}:${i}`,
-          title: `${f.name} — ${f.eq}`,
-          sub: `${f.subj || ''} · ${f.desc || ''}`,
-          term: tk,
-          subj: f.subj || '',
-          keywords: `${f.name} ${f.eq} ${f.subj || ''} ${f.desc || ''}`,
-          payload: { kind: 'formula', term: tk, query: f.name },
-        });
+    // Formulas (flat array: { term, subj, name, expr, tip })
+    (Array.isArray(FORMULAS) ? FORMULAS : []).forEach((f, i) => {
+      items.push({
+        type: 'formula',
+        id: `form:${f.term || 'all'}:${i}`,
+        title: `${f.name} — ${f.expr || f.eq || ''}`,
+        sub: `${f.subj || ''} · ${f.tip || f.desc || ''}`,
+        term: f.term || '',
+        subj: f.subj || '',
+        keywords: `${f.name} ${f.expr || f.eq || ''} ${f.subj || ''} ${f.tip || ''}`,
+        payload: { kind: 'formula', term: f.term || 'second', query: f.name },
       });
-    }
+    });
 
     // Calculators (no subject/term restriction when All subjects)
     CALCULATOR_CATALOG.forEach((c) => {
+      const title = c.name || c.title || c.id;
+      const desc = c.shortDesc || c.sub || '';
       items.push({
         type: 'calculator',
         id: `calc:${c.id}`,
-        title: c.title,
-        sub: `${c.formula} · ${c.sub}`,
+        title,
+        sub: `${c.formula} · ${desc}`,
         term: '',
         subj: '',
-        keywords: `${c.title} ${c.formula} ${c.sub} ${c.subj}`,
+        keywords: `${title} ${c.formula} ${desc} ${c.subj || ''}`,
         payload: { kind: 'calculator', id: c.id },
       });
     });
@@ -304,14 +304,15 @@ export function createGlobalSearchController({
 
     // Resources (89 curated)
     (ALL_RESOURCES || []).forEach((r, i) => {
+      const rSubj = r.subj || r.subject || '';
       items.push({
         type: 'note',
         id: `res:${i}`,
         title: r.title,
-        sub: `${r.type} · ${r.subject}`,
-        term: '',
-        subj: r.subject || '',
-        keywords: `${r.title} ${r.type} ${r.subject} ${r.desc || ''}`,
+        sub: `${r.type} · ${rSubj}`,
+        term: r.term || '',
+        subj: rSubj,
+        keywords: `${r.title} ${r.type} ${rSubj} ${r.desc || ''}`,
         payload: { kind: 'resource', resource: r },
       });
     });

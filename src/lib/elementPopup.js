@@ -10,10 +10,15 @@ let manifestPromise = null;
 async function loadExtraData() {
   if (extraDataCache) return extraDataCache;
   if (!extraDataPromise) {
-    extraDataPromise = import('../data/elements-extra.json').then((m) => {
-      extraDataCache = m.default || m;
-      return extraDataCache;
-    });
+    extraDataPromise = import('../data/elements-extra.json')
+      .then((m) => {
+        extraDataCache = m.default || m;
+        return extraDataCache;
+      })
+      .catch(() => {
+        extraDataPromise = null;
+        return {};
+      });
   }
   return extraDataPromise;
 }

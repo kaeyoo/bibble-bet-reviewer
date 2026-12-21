@@ -1178,8 +1178,8 @@ function renderStudyFeed() {
     });
   }
 
-  const termFormulas = (FORMULAS[currentTerm] || FORMULAS.second || []);
-  if (Array.isArray(termFormulas) && termFormulas.length > 0) {
+  const termFormulas = Array.isArray(FORMULAS) ? FORMULAS.filter((f) => f.term === currentTerm) : [];
+  if (termFormulas.length > 0) {
     const f = termFormulas[Math.floor(Date.now() / 86400000) % termFormulas.length];
     items.push({
       id: `feed-formula-${today}-${currentTerm}`,
@@ -1187,7 +1187,7 @@ function renderStudyFeed() {
       icon: 'sigma',
       tint: 'tint-lilac',
       title: `Formula flash: ${f.name}`,
-      body: `${f.eq || f.expr || ''} — review all formulas in Lab > Formulas.`,
+      body: `${f.expr || f.eq || ''} — review all formulas in Lab > Formulas.`,
       cta: 'Open Lab > Formulas',
       onAction: () => {
         currentLabSeg = 'formulas';

@@ -355,8 +355,8 @@ export function createVirtualLabController({
           <rect x="271" y="158" width="24" height="8" rx="3" fill="#A63DB8"/>
           <path d="M262 224l8-36h26l8 36z" fill="#fff" stroke="#6A5A86" stroke-width="2"/>
           <path d="M264 222l5-20h28l5 20z" fill="${color.css}"/>
-          <text x="315" y="96" font-size="12" font-weight="800" fill="#2A1F4A" font-family="Nunito,sans-serif">${(chem.vInitial + chem.vAdded).toFixed(2)} mL</text>
-          <text x="315" y="210" font-size="11" font-weight="700" fill="#6A5A86" font-family="Nunito,sans-serif">${step ? esc(step.title.slice(0, 36)) : ''}</text>
+          <text x="310" y="96" font-size="12" font-weight="800" fill="#2A1F4A" font-family="Nunito,sans-serif">${(chem.vInitial + chem.vAdded).toFixed(2)} mL</text>
+          <text x="310" y="120" font-size="11" font-weight="700" fill="#6A5A86" font-family="Nunito,sans-serif">${step ? esc(step.title.length > 28 ? step.title.slice(0, 27) + '…' : step.title) : ''}</text>
         </svg>
       </div>
     `;
