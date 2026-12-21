@@ -12,6 +12,31 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [4.0.0] - 2026-12-21
+
+### Added
+- **Floating 118-Element Periodic Table Pop-up (`src/lib/elementPopup.js`, `src/data/elements-extra.json`):**
+  - Clicking any element in the Periodic Table opens a floating `<dialog id="elementDialog">` window (bottom sheet on mobile) with an explicit `Esc ×` close button, zero background scroll jump, Prev/Next keyboard & swipe navigation, and Copy facts.
+  - Features category-matched animated Bibble sprites visibly holding a miniature tile of the clicked element (`Z`, symbol, name) with ambient sparkle/glow/spark/bubble effects and tap-for-fun-fact speech bubbles.
+  - Powered by a lazy-loaded PubChem dataset (`elements-extra.json`, 21.8 KB gzipped) showing atomic mass, phase, density, melting/boiling points (K & °C), electronegativity, 1st ionization energy (kJ/mol & eV), electron affinity, atomic radius, oxidation states, valence electrons, animated SVG Bohr shell model, discovery story, industrial ChemE uses, hazards, and collector progress (`viewedElements`).
+- **14 New On-Model Bibble Sprites & 141-Prompt Catalog (`public/sprites/`, `docs/bibble-sprite-prompts.md`):**
+  - Added all 10 Periodic Table category-host Bibble sprites (`balloon_float`, `spark_startled`, `magnifier_detective`, `metal_ingot`, `crystal_gaze`, `leaf_breath`, `chalk_bones`, `stardust_sparkle`, `glow_vial`, `atom_hug`) and 4 Virtual Lab poses (`lab_coat`, `burette_titration`, `safety_stop`, `lab_success`) in optimized transparent WebP/PNG (`public/sw.js` `studybibble-v4.0.0`).
+  - Wired all 118 element sprite paths via `public/sprites/elements/manifest.json` with instant category-host fallback and saved the complete 141-prompt catalog + contact sheet (`docs/bibble-sprites-sheet.png`).
+- **5-Tab Information Architecture & Jarvis-Style Home (`index.html`, `src/main.js`):**
+  - Streamlined navigation into **Home**, **Library** (`Subjects` | `My notes` | `Resources`), **Practice** (`Quiz` | `Flashcards` | `Missed` | `Mock exam`), **Lab** (`Experiments` | `Calculators` | `Periodic table` | `Formulas`), and **Dashboard** with automatic redirects for legacy `#subjects`, `#tools`, `#progress`, `#formulas`, `#upload`, and `#resources` hashes.
+  - Added a Jarvis-style personalized time-of-day welcome (`Good morning/afternoon/evening, <FirstName>.`) and live study briefing line on Home whenever signed in with Google, plus Today's plan, Continue where you left off, and Study feed.
+- **Always-Visible Global Search (`src/lib/globalSearch.js`):**
+  - Instant fuzzy search (`Ctrl+K` / `Cmd+K` / `/`) across all Subjects, Notes, Cards, Quizzes, Formulas, Elements, Calculators, and Experiments with type chips, Term/Subject filters synced to `#termSelect`, keyboard navigation, and recent searches.
+- **Interactive 3D Virtual Chemistry Lab (`src/lib/virtualLab.js`, `src/lib/virtualLab3d.js`):**
+  - Lazy-loaded Three.js (`three@0.170.0`) 3D lab bench (with crisp 2D SVG fallback) featuring 6 guided experiments: Lab safety & apparatus tour, Standard solution preparation, Acid–base titration (3 randomized NaOH trials + phenolphthalein pH chemistry), Beer–Lambert spectrophotometry, Buffer & pH meter, and Projectile launcher.
+  - Includes a 5-task first-time tutorial, safety/equipment locks, "Show me" ghost demo, live auto-filled data tables, 50/30/20 scoring, and copyable/printable lab reports.
+- **SM-2 Spaced Repetition, Missed Drill & Timed Mock Exam (`src/lib/srs.js`, `src/lib/practiceModes.js`):**
+  - Unified SM-2 spaced repetition across built-in decks, uploaded reviewers, and saved Bibble chat cards (`Again` / `Hard` / `Good` / `Easy`), automatic Missed Questions Drill, and a Timed Mock Exam simulator with topic breakdown and full answer review.
+- **Unified Progress Dashboard, Levels, Study Plans & Cloud Sync (`src/lib/dashboardView.js`, `src/lib/progressStore.js`, `src/lib/levels.js`, `src/lib/studyPlans.js`, `firestore.rules`):**
+  - Upgraded progress storage to `bibble_bet_progress_v3` (with automatic migration from `v2`), local-timezone 12-week study heatmap, subject mastery bars, SVG quiz trend chart, weak-topic radar, 13 badges + 118-element collector grid, XP/leveling with Bibble avatar accessories, auto-generated exam study plans with 7/3/1/0-day reminder banners, and owner-scoped Firestore `userProgress/{userId}` real-time cloud sync.
+
+---
+
 ## [3.1.0] - 2026-12-20
 
 ### Fixed
