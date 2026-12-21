@@ -14,13 +14,47 @@ export function cleanValue(val) {
 }
 
 export const SPRITES = {
+  // Original 6 core sprites
   welcome: '/sprites/bibble_welcome_flask.png',
   side_eye: '/sprites/bibble_side_eye.png',
   panic: '/sprites/bibble_opera_panic.png',
   celebrate: '/sprites/bibble_celebrate_berries.png',
   thinking: '/sprites/bibble_thinking_goggles.png',
   sleepy: '/sprites/bibble_sleepy_break.png',
+  // Group 1: Periodic table category hosts (A1–A10)
+  balloon: '/sprites/bibble_balloon_float.webp',
+  spark: '/sprites/bibble_spark_startled.webp',
+  magnifier: '/sprites/bibble_magnifier_detective.webp',
+  metal: '/sprites/bibble_metal_ingot.webp',
+  crystal: '/sprites/bibble_crystal_gaze.webp',
+  leaf: '/sprites/bibble_leaf_breath.webp',
+  chalk: '/sprites/bibble_chalk_bones.webp',
+  stardust: '/sprites/bibble_stardust_sparkle.webp',
+  glow_vial: '/sprites/bibble_glow_vial.webp',
+  atom: '/sprites/bibble_atom_hug.webp',
+  // Group 2: Virtual Lab assistant (A11–A15)
+  lab_coat: '/sprites/bibble_lab_coat.webp',
+  burette: '/sprites/bibble_burette_titration.webp',
+  pouring: '/sprites/bibble_burette_titration.webp',
+  safety_stop: '/sprites/bibble_safety_stop.webp',
+  lab_success: '/sprites/bibble_lab_success.webp',
+  // Group 3 & 4: Dashboard, study & app states (mapped to matching generated sprites until remaining 9 are rendered)
+  trophy: '/sprites/bibble_celebrate_berries.png',
+  lantern: '/sprites/bibble_spark_startled.webp',
+  books: '/sprites/bibble_thinking_goggles.png',
+  flashcards: '/sprites/bibble_welcome_flask.png',
+  exam_clock: '/sprites/bibble_thinking_goggles.png',
+  telescope: '/sprites/bibble_magnifier_detective.webp',
+  nap_book: '/sprites/bibble_sleepy_break.png',
+  unplugged: '/sprites/bibble_side_eye.png',
 };
+
+export function getElementSpritePath(z, symbol) {
+  const num = String(z).padStart(3, '0');
+  const sym = String(symbol || '').toLowerCase();
+  return `/sprites/elements/bibble-el-${num}-${sym}.webp`;
+}
+
 
 export const MOODS = {
   welcome: { pill: 'Ready to study', sound: 'poke' },
