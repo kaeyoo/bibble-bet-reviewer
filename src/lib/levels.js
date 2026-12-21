@@ -29,6 +29,14 @@ export function xpForLevel(n) {
   return 50 * n * (n - 1);
 }
 
+export function getLevelTitle(level = 1) {
+  if (level >= 30) return 'Grand Fairy Engineer';
+  if (level >= 20) return 'Alchemy Specialist';
+  if (level >= 10) return 'Process Scholar';
+  if (level >= 5) return 'Fairy Chemist';
+  return 'Lab Apprentice';
+}
+
 export function computeLevelInfo(xp = 0) {
   const safeXp = Math.max(0, Math.floor(Number(xp) || 0));
   let level = 1;
@@ -43,6 +51,7 @@ export function computeLevelInfo(xp = 0) {
   const latestAccessory = unlocked.length ? unlocked[unlocked.length - 1] : null;
   return {
     level,
+    title: getLevelTitle(level),
     xp: safeXp,
     floorXp,
     nextXp,

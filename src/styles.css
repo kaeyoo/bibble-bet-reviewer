@@ -5272,6 +5272,446 @@ body.theme-dark .quiz-option.is-selected .opt-letter {
   color: #1A1130;
 }
 
+/* ==================== MOBILE PROFILE PILL & CLEAN TERM/SEARCH STACK ==================== */
+.top-profile-btn {
+  padding: 0;
+  overflow: hidden;
+}
+.top-profile-img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.mobile-level-pill {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line, var(--border-soft));
+  background: var(--surface, #FFFFFF);
+  color: var(--bibble-orchid-deep, #7A3FA8);
+  font-family: var(--font-body, 'Nunito', sans-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mobile-level-pill:hover {
+  background: var(--bibble-orchid-mist, #F7E6F8);
+  border-color: var(--bibble-orchid, #A63DB8);
+}
+body.theme-dark .mobile-level-pill {
+  background: #281F44;
+  border-color: #3F3063;
+  color: #E08AE6;
+}
+@media (max-width: 1023px) {
+  .context-bar {
+    height: auto;
+    min-height: 44px;
+    padding: 8px 16px 4px;
+    border-bottom: 0;
+    background: transparent;
+  }
+  .context-bar-inner {
+    padding: 0;
+    min-height: 40px;
+  }
+  .mobile-search-slot {
+    padding: 4px 16px 10px;
+  }
+  .fab-bibble {
+    width: 54px;
+    height: 54px;
+    right: 14px;
+  }
+  .fab-bibble img {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ==================== DASHBOARD PROFILE MANAGEMENT CARD ==================== */
+.dash-profile-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.dash-profile-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.dash-profile-avatar-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bibble-aqua-mist, #E3F3F6);
+  border: 2px solid var(--bibble-aqua, #8FC9D4);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.dash-profile-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dash-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ==================== BIBBLE CHAT DOCUMENT CONVERTER TOOLS ==================== */
+.chat-tools-popover {
+  margin: 0 12px 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--surface, #FFFFFF);
+  border: 1px solid var(--line, var(--border-soft));
+  box-shadow: var(--shadow-soft);
+}
+.chat-tools-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.chat-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.chat-tool-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line, var(--border-soft));
+  background: var(--bg-soft, #FFF6F9);
+  color: var(--ink, var(--ink-plum));
+  text-align: left;
+  cursor: pointer;
+  min-height: 52px;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.chat-tool-item:hover {
+  border-color: var(--bibble-orchid, #A63DB8);
+  background: var(--bibble-orchid-mist, #F7E6F8);
+}
+.chat-tool-item strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.chat-tool-item small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+.chat-download-card {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--bibble-orchid, #A63DB8);
+  color: var(--ink, var(--ink-plum));
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(166, 61, 184, 0.12);
+}
+.chat-download-card strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-download-card small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+body.theme-dark .chat-tools-popover {
+  background: #221A3A;
+  border-color: #3A2C59;
+}
+body.theme-dark .chat-tool-item {
+  background: #2B2148;
+  border-color: #3F3063;
+  color: var(--ink);
+}
+body.theme-dark .chat-tool-item:hover {
+  background: #3A2A60;
+  border-color: #E08AE6;
+}
+body.theme-dark .chat-download-card {
+  background: #281F44;
+  border-color: #E08AE6;
+  color: var(--ink);
+}
+
+/* ==================== VIRTUAL LAB GUIDED TOUCH DRAG-AND-DROP ==================== */
+.lab-dnd-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.lab-dnd-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--bibble-orchid-deep, #7A3FA8);
+}
+.lab-dnd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.lab-dnd-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lab-drag-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface, #FFFFFF);
+  border: 2px solid var(--bibble-orchid, #A63DB8);
+  color: var(--ink, var(--ink-plum));
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  box-shadow: 0 4px 12px rgba(166, 61, 184, 0.14);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.lab-drag-chip.is-decoy {
+  border-color: var(--line, var(--border-soft));
+  box-shadow: none;
+  font-weight: 700;
+}
+.lab-drag-chip.is-dragging {
+  opacity: 0.35;
+}
+.lab-drag-grip {
+  color: var(--ink-muted);
+  font-size: 14px;
+  letter-spacing: -1px;
+  flex-shrink: 0;
+}
+.lab-drag-lbl {
+  flex: 1;
+  min-width: 0;
+}
+.lab-drag-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bibble-orchid-mist, #F7E6F8);
+  color: var(--bibble-orchid-deep, #7A3FA8);
+  flex-shrink: 0;
+}
+.lab-drag-ghost {
+  position: fixed;
+  z-index: 9500;
+  pointer-events: none;
+  transform: scale(1.04) rotate(-2deg);
+  box-shadow: 0 14px 32px rgba(42, 31, 74, 0.28);
+  opacity: 0.96;
+}
+.lab-dnd-arrow {
+  color: var(--bibble-orchid, #A63DB8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.lab-drop-zone {
+  min-height: 76px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 2px dashed var(--bibble-aqua-ink, #26707E);
+  background: rgba(227, 243, 246, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.lab-drop-zone.is-ready {
+  border-color: var(--bibble-orchid, #A63DB8);
+  background: rgba(247, 230, 248, 0.55);
+}
+.lab-drop-zone.is-over {
+  border-style: solid;
+  border-color: var(--meadow-deep, #4E7D63);
+  background: rgba(169, 211, 181, 0.35);
+  transform: scale(1.03);
+}
+.lab-drop-ico {
+  color: var(--bibble-aqua-ink, #26707E);
+}
+.lab-drop-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink, var(--ink-plum));
+}
+.lab-drop-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+/* Draggable Titration Stopcock Valve & Swirl Pad */
+.lab-drag-titration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0 8px;
+}
+.lab-valve-rail {
+  flex: 1;
+  min-width: 210px;
+}
+.lab-valve-stops {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+.lab-valve-track {
+  position: relative;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--bibble-aqua-mist, #E3F3F6);
+  border: 1.5px solid var(--line, var(--border-soft));
+  overflow: visible;
+  touch-action: none;
+}
+.lab-valve-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--bibble-aqua, #8FC9D4), var(--bibble-orchid, #A63DB8));
+  opacity: 0.4;
+  pointer-events: none;
+}
+.lab-valve-handle {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translate(0, -50%);
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2px solid #FFFFFF;
+  background: var(--bibble-orchid, #A63DB8);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 4px 12px rgba(166, 61, 184, 0.28);
+  white-space: nowrap;
+}
+.lab-valve-handle.is-dragging {
+  cursor: grabbing;
+  transform: translate(-50%, -50%) scale(1.05);
+}
+.lab-swirl-pad {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--bibble-aqua-ink, #26707E);
+  background: var(--bibble-aqua-mist, #E3F3F6);
+  color: var(--bibble-aqua-ink, #26707E);
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+@media (max-width: 680px) {
+  .lab-dnd-grid {
+    grid-template-columns: 1fr;
+  }
+  .lab-dnd-arrow {
+    transform: rotate(90deg);
+  }
+}
+body.theme-dark .lab-drag-chip {
+  background: #281F44;
+  border-color: #E08AE6;
+  color: var(--ink);
+}
+body.theme-dark .lab-drag-chip.is-decoy {
+  border-color: #3F3063;
+}
+body.theme-dark .lab-drag-badge {
+  background: #3A2C59;
+  color: #F5EEFF;
+}
+body.theme-dark .lab-drop-zone {
+  background: rgba(34, 48, 62, 0.55);
+  border-color: #7CC3D1;
+}
+body.theme-dark .lab-drop-zone.is-ready {
+  background: rgba(61, 40, 96, 0.65);
+  border-color: #E08AE6;
+}
+body.theme-dark .lab-dnd-hint {
+  color: #E08AE6;
+}
+body.theme-dark .lab-valve-track {
+  background: #261E40;
+  border-color: #3F3063;
+}
+body.theme-dark .lab-swirl-pad {
+  background: #1F323C;
+  border-color: #7CC3D1;
+  color: #B4E6F0;
+}
+
 @media print {
   .app-sidebar, .top-bar, .mobile-search-slot, .context-bar, .fab-bibble, .meadow, .sky-sparkles, .sub-header {
     display: none !important;

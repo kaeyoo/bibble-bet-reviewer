@@ -266,9 +266,15 @@ function hydrateStaticIcons() {
   document.getElementById('closeExamModal').innerHTML = iconSvg('x', 20);
   document.getElementById('chatHistoryBtn').innerHTML = iconSvg('history', 18);
   document.getElementById('chatClearBtn').innerHTML = iconSvg('refresh', 18);
+  const toolsBtn = document.getElementById('chatToolsBtn');
+  if (toolsBtn) toolsBtn.innerHTML = iconSvg('sliders', 18);
   document.getElementById('chatAttachBtn').innerHTML = iconSvg('paperclip', 18);
   document.getElementById('chatCameraBtn').innerHTML = iconSvg('camera', 18);
   document.getElementById('chatSendBtn').innerHTML = iconSvg('send', 19);
+  document.getElementById('topProfileBtn')?.addEventListener('click', () => {
+    playFx('tap');
+    navigateTo('dashboard');
+  });
   syncSoundButtons();
   applyTheme(themeMode, false);
 }
@@ -383,6 +389,11 @@ function syncLevelAndBadgesUi() {
   if (accLayer) accLayer.innerHTML = renderAccessoryOverlaySvg(info.level);
   const miniLvl = document.getElementById('homeLevelMini');
   if (miniLvl) miniLvl.textContent = `Lv ${info.level} · ${info.xp} XP`;
+  const mobLvl = document.getElementById('mobileLevelText');
+  if (mobLvl) {
+    const firstName = getUserFirstName(currentUser);
+    mobLvl.textContent = firstName ? `Lv ${info.level} · ${firstName}` : `Lv ${info.level} · Profile`;
+  }
 
   // Update due flashcard counts across Practice tab, segmented tab, and Home
   const allCards = collectUnifiedFlashcards({
@@ -710,11 +721,25 @@ subscribeAuth((user) => {
     userChip.classList.remove('hidden');
     userName.textContent = user.displayName || user.email?.split('@')[0] || 'Student';
     userPhoto.src = user.photoURL || SPRITES.welcome;
+    const topProfImg = document.getElementById('topProfileImg');
+    const topProfIco = document.getElementById('topProfileIco');
+    if (topProfImg && topProfIco) {
+      if (user.photoURL) {
+        topProfImg.src = user.photoURL;
+        topProfImg.classList.remove('hidden');
+        topProfIco.classList.add('hidden');
+      } else {
+        topProfImg.classList.add('hidden');
+        topProfIco.classList.remove('hidden');
+      }
+    }
     const hintEl = document.getElementById('uploadSaveHint');
     if (hintEl) hintEl.textContent = 'Signed in · Reviewers sync to your account.';
     const subEl = document.getElementById('progressSub');
     if (subEl) subEl.textContent = `Synced to ${user.email || 'your Google account'}`;
+    syncLevelAndBadgesUi();
     renderHome();
+    if (currentScreen === 'dashboard') renderProgressScreen();
 
     unsubProgressDoc = subscribeUserProgressDoc(
       user.uid,
@@ -776,10 +801,15 @@ subscribeAuth((user) => {
     cloudChatSessions = [];
     authBtn.classList.remove('hidden');
     userChip.classList.add('hidden');
+    const topProfImg = document.getElementById('topProfileImg');
+    const topProfIco = document.getElementById('topProfileIco');
+    if (topProfImg) topProfImg.classList.add('hidden');
+    if (topProfIco) topProfIco.classList.remove('hidden');
     const hintEl = document.getElementById('uploadSaveHint');
     if (hintEl) hintEl.textContent = 'Sign in with Google on save to sync reviewers across devices.';
     const subEl = document.getElementById('progressSub');
     if (subEl) subEl.textContent = 'Saved on this device · Sign in to sync across devices';
+    syncLevelAndBadgesUi();
     renderHome();
     renderSavedLibrary();
     renderChatHistoryViews();
@@ -1059,7 +1089,7 @@ function renderHome() {
   const firstName = getUserFirstName(currentUser);
   const salutation = getTimeSalutation();
   const lvlInfo = computeLevelInfo(progress.xp || 0);
-  const streakDays = progress.streak || 0;
+  const streakDays = computeDayStreak(progress);
   const kickerEl = document.getElementById('homeGreetingKicker');
   const titleEl = document.getElementById('homeGreetingTitle');
   const briefEl = document.getElementById('homeBriefingLine');
@@ -2885,6 +2915,12 @@ function renderProgressScreen() {
           renderChatHistoryViews();
         }
       },
+      onSignIn: () => {
+        authBtn?.click();
+      },
+      onSignOut: () => {
+        signOutBtn?.click();
+      },
     },
   });
 }
@@ -3539,6 +3575,7 @@ async function handleSelectedChatFile(file, sourceBtn) {
       }
       showToast('Preparing photo...');
       pendingChatAttachment = await compressImageToAttachment(file, file.name || 'photo.jpg');
+      pendingChatAttachment.rawFile = file;
       renderChatAttachmentPreview();
       playFx('berry', sourceBtn);
       showToast(`Photo ready: ${pendingChatAttachment.name}`);
@@ -3546,21 +3583,28 @@ async function handleSelectedChatFile(file, sourceBtn) {
       return;
     }
 
-    if (file.size > 6 * 1024 * 1024) {
-      showToast('File is too large (max 6 MB).');
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('File is too large (max 10 MB).');
       playFx('side_eye');
       return;
     }
     showToast(`Reading ${file.name}...`);
-    const extracted = await extractTextFromFile(file);
+    let extracted = { fileName: file.name, text: '' };
+    try {
+      extracted = await extractTextFromFile(file);
+    } catch (extErr) {
+      // Allow attaching .docx/.pdf even if text extraction fails so converter tools still work!
+      if (!/\.(docx|pdf)$/i.test(file.name)) throw extErr;
+    }
     pendingChatAttachment = {
       kind: 'text',
       name: extracted.fileName || file.name,
-      text: extracted.text,
+      text: extracted.text || '',
+      rawFile: file,
     };
     renderChatAttachmentPreview();
     playFx('berry', sourceBtn);
-    showToast(`Attached ${file.name} — ask Bibble anything about it!`);
+    showToast(`Attached ${file.name} — ask Bibble anything or say "convert to PDF"!`);
     document.getElementById('chatInput')?.focus();
   } catch (err) {
     showToast(err?.message || 'Could not read that file.');
@@ -3568,7 +3612,144 @@ async function handleSelectedChatFile(file, sourceBtn) {
   }
 }
 
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return url;
+}
+
+async function runBibbleConverterTool(toolKey, file) {
+  const endpointMap = {
+    'docx-to-pdf': { url: '/api/tools/docx-to-pdf', label: 'Word → PDF', ext: '.pdf' },
+    'pdf-to-docx': { url: '/api/tools/pdf-to-docx', label: 'PDF → Word', ext: '.docx' },
+    'image-to-pdf': { url: '/api/tools/image-to-pdf', label: 'Photo → PDF', ext: '.pdf' },
+  };
+  const cfg = endpointMap[toolKey];
+  if (!cfg || !file) return;
+
+  const thinkingEl = appendThinkingRow();
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(cfg.url, { method: 'POST', body: fd });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson?.error || `Could not run ${cfg.label} right now.`);
+    }
+    const blob = await res.blob();
+    const outName =
+      res.headers.get('X-Converted-Filename') ||
+      `${file.name.replace(/\.[^.]+$/, '')}${cfg.ext}`;
+    const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+    thinkingEl.remove();
+
+    const dlUrl = URL.createObjectURL(blob);
+    appendChat(
+      'bibble',
+      `Yip-a-loo! Converted **${file.name}** using **${cfg.label}** — your file **${outName}** (${sizeKb} KB) is ready below!`,
+      'celebrate',
+      {
+        fxKey: 'berry',
+        noActions: true,
+        downloadCard: { url: dlUrl, filename: outName, meta: `${cfg.label} · ${sizeKb} KB` },
+      }
+    );
+    // Also trigger immediate browser download for convenience
+    const autoA = document.createElement('a');
+    autoA.href = dlUrl;
+    autoA.download = outName;
+    document.body.appendChild(autoA);
+    autoA.click();
+    autoA.remove();
+    showToast(`Downloaded ${outName}!`);
+  } catch (err) {
+    thinkingEl.remove();
+    appendChat('bibble', `Hmp-hmp! ${err?.message || 'Conversion failed.'}`, 'panic', {
+      fxKey: 'side_eye',
+      noActions: true,
+    });
+  }
+}
+
+async function exportTextToPdf(text, title = 'StudyBibble Answer') {
+  try {
+    showToast('Building clean PDF...');
+    const res = await fetch('/api/tools/text-to-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, text }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson?.error || 'Could not generate PDF.');
+    }
+    const blob = await res.blob();
+    const outName = res.headers.get('X-Converted-Filename') || 'studybibble-notes.pdf';
+    triggerBlobDownload(blob, outName);
+    playFx('berry');
+    showToast(`Downloaded ${outName}!`);
+  } catch (err) {
+    showToast(err?.message || 'Could not build PDF.');
+    playFx('side_eye');
+  }
+}
+
+let pendingToolMode = null;
+const chatToolsPopover = document.getElementById('chatToolsPopover');
+const chatToolFileInput = document.getElementById('chatToolFileInput');
+
+document.getElementById('chatToolsBtn')?.addEventListener('click', () => {
+  playFx('tap');
+  chatToolsPopover?.classList.toggle('hidden');
+});
+document.getElementById('chatToolsCloseBtn')?.addEventListener('click', () => {
+  chatToolsPopover?.classList.add('hidden');
+});
+chatToolsPopover?.querySelectorAll('[data-chat-tool]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const tool = btn.dataset.chatTool;
+    chatToolsPopover.classList.add('hidden');
+    playFx('tap');
+    if (tool === 'reply-to-pdf') {
+      const lastModel = [...chatHistory].reverse().find((m) => m.role === 'model' && m.text);
+      if (!lastModel) {
+        showToast('Ask Bibble a question first to export the answer as PDF!');
+        return;
+      }
+      await exportTextToPdf(lastModel.text, lastUserPromptText || 'StudyBibble Notes');
+      return;
+    }
+    pendingToolMode = tool;
+    if (chatToolFileInput) {
+      chatToolFileInput.accept =
+        tool === 'docx-to-pdf'
+          ? '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          : tool === 'pdf-to-docx'
+            ? '.pdf,application/pdf'
+            : 'image/png,image/jpeg';
+      chatToolFileInput.click();
+    }
+  });
+});
+
+chatToolFileInput?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  const tool = pendingToolMode;
+  pendingToolMode = null;
+  if (!file || !tool) return;
+  appendChat('user', `Convert ${file.name} (${tool.replace(/-/g, ' ')})`, 'welcome');
+  await runBibbleConverterTool(tool, file);
+});
+
 document.getElementById('chatAttachBtn').addEventListener('click', () => {
+  chatToolsPopover?.classList.add('hidden');
   playFx('tap');
   document.getElementById('chatFileInput').click();
 });
@@ -3686,6 +3867,21 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
     wrap.appendChild(bubble);
   } else {
     bubble.innerHTML = formatChatMarkdown(text);
+    if (opts.downloadCard) {
+      const dl = document.createElement('a');
+      dl.className = 'chat-download-card';
+      dl.href = opts.downloadCard.url;
+      dl.download = opts.downloadCard.filename;
+      dl.innerHTML = `
+        <span class="icon-tile tint-orchid">${iconSvg('fileText', 16)}</span>
+        <span class="min-w-0 flex-1">
+          <strong>${escapeHtml(opts.downloadCard.filename)}</strong>
+          <small>${escapeHtml(opts.downloadCard.meta || 'Tap to download')}</small>
+        </span>
+        <span class="chip-soft">Download</span>
+      `;
+      bubble.appendChild(dl);
+    }
     wrap.appendChild(bubble);
 
     if (!opts.isGreeting && !opts.noActions) {
@@ -3735,7 +3931,16 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
         showToast('Saved to Progress → Bibble flashcards!');
       });
 
-      actions.append(copyBtn, saveBtn);
+      const pdfBtn = document.createElement('button');
+      pdfBtn.type = 'button';
+      pdfBtn.className = 'chat-mini-btn';
+      pdfBtn.innerHTML = `${iconSvg('fileText', 12)}<span>PDF</span>`;
+      pdfBtn.addEventListener('click', () => {
+        const plain = bubble.innerText || text;
+        exportTextToPdf(plain, String(promptQ).slice(0, 80) || 'StudyBibble Answer');
+      });
+
+      actions.append(copyBtn, saveBtn, pdfBtn);
       wrap.appendChild(actions);
     }
   }
@@ -3776,6 +3981,7 @@ function buildBibbleContext() {
     .map((r) => `- ${r.title} (${r.subjectCode}): ${(r.keyConcepts || []).slice(0, 4).map((c) => c.term).join(', ')}`)
     .join('\n');
   return {
+    studentName: getUserFirstName(currentUser) || '',
     term: CURRICULUM[currentTerm]?.name || currentTerm,
     activeSubject: activeSubject ? `${activeSubject.code} — ${activeSubject.title}` : '',
     uploadedSummary,
@@ -3908,6 +4114,32 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
   lastUserPromptText = trimmed;
   appendChat('user', trimmed, 'welcome', { attachment: att });
   recordActivityToday(progress);
+
+  // Natural-language built-in Bibble Converter Tools!
+  const wantsPdf = /\b(to pdf|as pdf|into pdf|make pdf|convert.*pdf|export.*pdf)\b/i.test(q);
+  const wantsWord = /\b(to word|to docx|as docx|into word|convert.*word|convert.*docx)\b/i.test(q);
+  if (att?.rawFile && wantsPdf && /\.docx$/i.test(att.name || '')) {
+    await runBibbleConverterTool('docx-to-pdf', att.rawFile);
+    return;
+  }
+  if (att?.rawFile && wantsWord && /\.pdf$/i.test(att.name || '')) {
+    await runBibbleConverterTool('pdf-to-docx', att.rawFile);
+    return;
+  }
+  if (att?.rawFile && wantsPdf && att.kind === 'image') {
+    await runBibbleConverterTool('image-to-pdf', att.rawFile);
+    return;
+  }
+  if (!att && (/\b(word to pdf|docx to pdf|convert word|pdf to word|convert pdf)\b/i.test(q))) {
+    chatToolsPopover?.classList.remove('hidden');
+    appendChat(
+      'bibble',
+      'Yip-a-loo! I opened **Bibble Quick Tools** right below! Pick **Word → PDF**, **PDF → Word**, or **Photo → PDF** (or attach your file and say *"convert to PDF"*).',
+      'celebrate',
+      { fxKey: 'berry', noActions: true }
+    );
+    return;
+  }
 
   // Instant app-navigation commands (only when no file is attached)
   if (!att && (q === 'upload' || q.includes('open upload') || q.includes('upload notes'))) {
@@ -4272,10 +4504,20 @@ syncAllStudyPlans(progress, CURRICULUM);
 syncLevelAndBadgesUi();
 appendChat(
   'bibble',
-  'Hmp-hmp! Welcome to **StudyBibble**! Ask me **anything** — molar mass, balanced equations, weak acid `pH`, calculus, Taglish explanations, attach a file/photo, or tap my face for Fairytopia voices!',
+  'Hmp-hmp! Welcome to **StudyBibble**! Ask me complex **ChemE, math, or science** problems step by step, attach files/photos, or tap the **Tools** icon below to convert **Word ↔ PDF** and **Photo → PDF**!',
   'welcome',
   { silent: true, isGreeting: true }
 );
 checkGeminiServerStatus();
 updatePomoUI();
 applyHashRoute();
+
+// Smoothly dismiss the branded launch splash screen once UI has hydrated
+const appSplashEl = document.getElementById('appSplash');
+if (appSplashEl) {
+  const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => {
+    appSplashEl.classList.add('is-hidden');
+    setTimeout(() => appSplashEl.remove(), 400);
+  }, prefersReduced ? 60 : 480);
+}

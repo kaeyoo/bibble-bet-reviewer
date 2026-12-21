@@ -7,7 +7,6 @@
  */
 
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export const CAMERA_PRESETS = {
   bench: { pos: [0, 3.1, 6.2], target: [0, 1.3, 0], label: 'Bench' },
@@ -16,7 +15,7 @@ export const CAMERA_PRESETS = {
   spectro: { pos: [-2.4, 2.1, 2.7], target: [-2.35, 1.35, 0.1], label: 'Spectrophotometer' },
 };
 
-export function createVirtualLab3D(container, { onEquipTap, onCameraMoved }) {
+export function createVirtualLab3D(container, { onEquipTap }) {
   if (!container) return null;
 
   // Test WebGL support safely
@@ -36,6 +35,8 @@ export function createVirtualLab3D(container, { onEquipTap, onCameraMoved }) {
   renderer.setSize(container.clientWidth || 640, container.clientHeight || 380);
   renderer.shadowMap.enabled = !isPhone;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Allow natural vertical page scroll when swiping on mobile without ever moving the 3D camera
+  renderer.domElement.style.touchAction = 'pan-y';
   container.innerHTML = '';
   container.appendChild(renderer.domElement);
 
@@ -50,20 +51,9 @@ export function createVirtualLab3D(container, { onEquipTap, onCameraMoved }) {
     0.1,
     40
   );
+  const camTarget = new THREE.Vector3(...CAMERA_PRESETS.bench.target);
   camera.position.set(...CAMERA_PRESETS.bench.pos);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.minDistance = 1.6;
-  controls.maxDistance = 10.5;
-  controls.maxPolarAngle = Math.PI / 2.02;
-  controls.target.set(...CAMERA_PRESETS.bench.target);
-  controls.update();
-
-  controls.addEventListener('start', () => {
-    if (onCameraMoved) onCameraMoved();
-  });
+  camera.lookAt(camTarget);
 
   // Soft Fairytopia studio lighting
   const hemi = new THREE.HemisphereLight(0xfff5fa, 0xb8a3d1, 1.15);
@@ -400,14 +390,14 @@ export function createVirtualLab3D(container, { onEquipTap, onCameraMoved }) {
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
 
-  // Camera smooth transition target
+  // Camera smooth transition target (fixed perspective; moves only via Camera Preset buttons)
   let camAnim = null;
   function setCameraPreset(presetKey) {
     const p = CAMERA_PRESETS[presetKey] || CAMERA_PRESETS.bench;
     camAnim = {
       startPos: camera.position.clone(),
       endPos: new THREE.Vector3(...p.pos),
-      startTarget: controls.target.clone(),
+      startTarget: camTarget.clone(),
       endTarget: new THREE.Vector3(...p.target),
       t: 0,
     };
@@ -514,7 +504,8 @@ export function createVirtualLab3D(container, { onEquipTap, onCameraMoved }) {
       camAnim.t = Math.min(1, camAnim.t + dt * 2.4);
       const ease = 1 - Math.pow(1 - camAnim.t, 3);
       camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
-      controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+      camTarget.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+      camera.lookAt(camTarget);
       if (camAnim.t >= 1) camAnim = null;
     }
 
@@ -540,7 +531,6 @@ export function createVirtualLab3D(container, { onEquipTap, onCameraMoved }) {
       }
     }
 
-    controls.update();
     renderer.render(scene, camera);
   }
   animate();
@@ -551,7 +541,6 @@ export function createVirtualLab3D(container, { onEquipTap, onCameraMoved }) {
     window.removeEventListener('resize', onResize);
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     renderer.domElement.removeEventListener('pointerup', onPointerUp);
-    controls.dispose();
     scene.traverse((obj) => {
       if (obj.isMesh) {
         obj.geometry?.dispose();

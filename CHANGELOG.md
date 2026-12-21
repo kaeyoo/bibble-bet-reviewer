@@ -12,6 +12,26 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [4.1.0] - 2026-12-21
+
+### Fixed
+- **Mobile Header, Term & Search Cleanliness (`index.html`, `src/lib/globalSearch.js`, `src/styles.css`):**
+  - Removed the cluttered Google account / Sign out chip from the mobile header bar and merged **Profile & Account Management** cleanly into a dedicated card at the top of **Dashboard** (`#dashProfileCard`), with a compact top-bar avatar/profile button and level pill jumping straight there.
+  - Placed the Global Search bar cleanly underneath the Term selector and removed the redundant `"Second Term ×"` inline chip inside the input box so the search placeholder stays clean and readable on phones.
+  - Fixed `"Level 2 undefined"` and streak mismatch in the Jarvis-style Home briefing by adding Fairytopia ChemE rank titles to `computeLevelInfo()` (`src/lib/levels.js`) and reading `computeDayStreak(progress)`.
+  - Locked the 3D Virtual Lab camera (`src/lib/virtualLab3d.js`) to a rock-steady fixed studio perspective controlled solely by camera preset buttons (`Bench`, `Burette close-up`, `Balance display`, `Spectrophotometer`) so touching the 3D bench never wobbles or orbits on mobile.
+
+### Added
+- **Branded Launch Splash Screen (`index.html`):**
+  - Added an instant first-paint `#appSplash` splash screen (Light & Starlight Dark aware) featuring Bibble in a glowing Fairytopia halo, bold **StudyBibble** title, **"Your Fairytopia ChemE Study Companion"** tagline, and shimmer loader.
+- **Enhanced Bibble AI Chat + Built-in File Converter Tools (`server.js`, `src/main.js`, `index.html`):**
+  - Upgraded `/api/chat` to `gemini-2.5-flash` (with resilient fallback chain) and `4096` output tokens with structured multi-step STEM/ChemE reasoning (`Given → Principle → Step-by-Step Solution → Final Answer`) while preserving clean Unicode formatting with zero `$` LaTeX.
+  - Added real server-side document converter endpoints (`pdfkit` + `docx` + `mammoth` + `pdf-parse`): **Word (`.docx`) → PDF**, **PDF → Word (`.docx`)**, **Photo → PDF**, and **1-tap Bibble reply → PDF**, accessible via both the new **Bibble Quick Tools** button in chat and natural-language requests (e.g., attaching a `.docx` and typing *"convert to pdf"*).
+- **Guided Touch Drag-and-Drop Virtual Lab (`src/lib/virtualLab.js`):**
+  - Added a tactile Pointer-Event guided **Touch & Mouse Drag-and-Drop Workbench** for every experiment step (with floating drag ghost, pulsing dashed target drop zone, decoy technique choices, and keyboard accessibility fallback) plus a **touch-draggable Burette Stopcock Valve** and **Flask Swirl pad** for titration.
+
+---
+
 ## [4.0.0] - 2026-12-21
 
 ### Added

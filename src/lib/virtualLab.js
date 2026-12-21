@@ -659,6 +659,38 @@ export function createVirtualLabController({
     }
 
     if (actEl) {
+      const executePrimaryStep = () => {
+        if (step.requireCamera && activeCamera !== step.requireCamera) {
+          recordMistake('Parallax error! Switch camera to Burette close-up to read the meniscus at eye level.');
+          return false;
+        }
+        let row = null;
+        if (currentExp.id === 'standard' && step.id === 'weigh') {
+          row = { label: 'KHP mass', value: `${chem.khpMass.toFixed(4)} g` };
+        } else if (currentExp.id === 'standard' && step.id === 'mark') {
+          const m = chem.khpMass / 204.22 / 0.25;
+          row = { label: '[KHP]', value: `${m.toFixed(5)} M` };
+        } else if (currentExp.id === 'titration' && step.id === 'init_read') {
+          row = { label: 'Initial reading', value: `${chem.vInitial.toFixed(2)} mL` };
+        } else if (currentExp.id === 'beer' && step.id === 'cuvette') {
+          row = { label: 'A(0.02/0.05/0.10 M)', value: '0.24 / 0.60 / 1.21' };
+        } else if (currentExp.id === 'beer' && step.id === 'solve') {
+          row = { label: 'Unknown [CuSO₄]', value: `${chem.cuso4Unk.toFixed(4)} M` };
+        } else if (currentExp.id === 'buffer' && step.id === 'mix') {
+          row = { label: 'Buffer pH', value: '4.76' };
+        } else if (currentExp.id === 'buffer' && step.id === 'test') {
+          row = { label: 'ΔpH (+HCl / +NaOH)', value: '−0.08 / +0.09' };
+        } else if (currentExp.id === 'projectile' && step.id === 'angle30') {
+          row = { label: '30° range', value: '3.16 m' };
+        } else if (currentExp.id === 'projectile' && step.id === 'angle45') {
+          row = { label: '45° range', value: '3.65 m' };
+        } else if (currentExp.id === 'projectile' && step.id === 'angle60') {
+          row = { label: '60° range', value: '3.19 m' };
+        }
+        advanceStep(row);
+        return true;
+      };
+
       if (step.isInteractiveTitration) {
         const col = phToPhenolphthalein(chem.ph);
         actEl.innerHTML = `
@@ -666,63 +698,205 @@ export function createVirtualLabController({
             <span class="lab-color-dot" style="background:${col.css};"></span>
             <span class="font-mono"><strong>${(chem.vInitial + chem.vAdded).toFixed(2)} mL</strong> · pH ${chem.ph.toFixed(2)} (${col.label})</span>
           </div>
+          <div class="lab-drag-titration">
+            <div class="lab-valve-rail" id="labValveRail" aria-label="Drag stopcock handle right to dispense titrant">
+              <div class="lab-valve-stops">
+                <span>Closed</span><span>Drop</span><span>Slow</span><span>Fast</span>
+              </div>
+              <div class="lab-valve-track">
+                <div class="lab-valve-fill" id="labValveFill"></div>
+                <button type="button" class="lab-valve-handle" id="labValveHandle" aria-label="Drag stopcock valve handle">
+                  ${iconSvg('sliders', 15)}<span>Drag valve</span>
+                </button>
+              </div>
+            </div>
+            <button class="lab-swirl-pad" id="labSwirlPad" type="button" aria-label="Drag or tap to swirl Erlenmeyer flask">
+              ${iconSvg('refresh', 15)}<span>Swirl flask</span>
+            </button>
+          </div>
           <div class="lab-acts-row">
             <button class="btn-secondary btn-sm" data-tact="fast" type="button">Fast (+3.0 mL)</button>
             <button class="btn-secondary btn-sm" data-tact="slow" type="button">Slow (+0.5 mL)</button>
             <button class="btn-primary btn-sm" data-tact="drop" type="button">Dropwise (+0.05 mL)</button>
-            <button class="outline-chip-btn btn-sm" data-tact="swirl" type="button">Swirl</button>
             <button class="btn-yellow btn-sm" id="labRecordTrialBtn" type="button">Endpoint reached (Trial ${chem.trial}/3)</button>
           </div>
         `;
         actEl.querySelectorAll('[data-tact]').forEach((b) => {
           b.addEventListener('click', () => handleTitrationAction(b.dataset.tact));
         });
+        actEl.querySelector('#labSwirlPad')?.addEventListener('click', () => handleTitrationAction('swirl'));
         actEl.querySelector('#labRecordTrialBtn')?.addEventListener('click', recordTitrationTrial);
+
+        // Pointer-driven draggable burette stopcock valve
+        const rail = actEl.querySelector('#labValveRail');
+        const handle = actEl.querySelector('#labValveHandle');
+        const fill = actEl.querySelector('#labValveFill');
+        if (rail && handle && fill) {
+          let draggingValve = false;
+          let lastRatio = 0;
+          const updateValvePos = (clientX) => {
+            const rect = rail.querySelector('.lab-valve-track').getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+            lastRatio = ratio;
+            handle.style.left = `${ratio * 100}%`;
+            fill.style.width = `${ratio * 100}%`;
+          };
+          handle.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            draggingValve = true;
+            handle.setPointerCapture(e.pointerId);
+            handle.classList.add('is-dragging');
+            updateValvePos(e.clientX);
+          });
+          handle.addEventListener('pointermove', (e) => {
+            if (!draggingValve) return;
+            updateValvePos(e.clientX);
+          });
+          const finishValve = () => {
+            if (!draggingValve) return;
+            draggingValve = false;
+            handle.classList.remove('is-dragging');
+            const r = lastRatio;
+            handle.style.left = '0%';
+            fill.style.width = '0%';
+            if (r >= 0.68) handleTitrationAction('fast');
+            else if (r >= 0.36) handleTitrationAction('slow');
+            else if (r >= 0.12) handleTitrationAction('drop');
+          };
+          handle.addEventListener('pointerup', finishValve);
+          handle.addEventListener('pointercancel', finishValve);
+        }
       } else {
+        const TARGET_LABELS = {
+          ppe: 'Bibble Safety Station',
+          burette: 'Ring Stand & Burette Clamp',
+          flask: 'Erlenmeyer Flask on Stirrer',
+          pipette: 'Volumetric Glassware Rack',
+          balance: 'Analytical Balance Pan',
+          volflask: '250 mL Volumetric Flask',
+          spectro: 'Spectrophotometer Cuvette Slot',
+          phmeter: 'pH Meter Electrode Arm',
+          reagents: 'Fume Hood & Bench Station',
+          launcher: 'Physics Launcher Track',
+        };
+        const primaryEquip = (step.unlock || [])[0] || 'burette';
+        const targetLabel = TARGET_LABELS[primaryEquip] || 'Active Lab Bench Target';
+        const guideHint = hideGuidance
+          ? 'Drag the right tool onto the bench target'
+          : `Touch & drag "${step.action || 'tool'}" onto ${targetLabel}`;
+
         actEl.innerHTML = `
-          <div class="lab-acts-row">
-            <button id="labPrimaryStepBtn" class="btn-primary btn-sm" type="button">${esc(step.action || 'Complete step')}</button>
-            ${
-              step.wrongAction
-                ? `<button id="labWrongStepBtn" class="outline-chip-btn btn-sm" type="button">${esc(step.wrongAction)}</button>`
-                : ''
-            }
+          <div class="lab-dnd-workbench" id="labDndWorkbench">
+            <div class="lab-dnd-hint">
+              ${iconSvg('sparkles', 14)}
+              <span>${esc(guideHint)}</span>
+            </div>
+            <div class="lab-dnd-grid">
+              <div class="lab-dnd-tray">
+                <div class="lab-drag-chip is-primary" data-drag-role="correct" tabindex="0" role="button" aria-label="Drag ${esc(step.action || 'tool')} to ${esc(targetLabel)}">
+                  <span class="lab-drag-grip" aria-hidden="true">⋮⋮</span>
+                  <span class="lab-drag-lbl">${esc(step.action || 'Complete step')}</span>
+                  <span class="lab-drag-badge">Drag</span>
+                </div>
+                ${
+                  step.wrongAction
+                    ? `<div class="lab-drag-chip is-decoy" data-drag-role="wrong" tabindex="0" role="button" aria-label="Drag ${esc(step.wrongAction)}">
+                        <span class="lab-drag-grip" aria-hidden="true">⋮⋮</span>
+                        <span class="lab-drag-lbl">${esc(step.wrongAction)}</span>
+                        <span class="lab-drag-badge">Drag</span>
+                      </div>`
+                    : ''
+                }
+              </div>
+
+              <div class="lab-dnd-arrow" aria-hidden="true">${iconSvg('arrowRight', 18)}</div>
+
+              <div class="lab-drop-zone" id="labDropZone">
+                <span class="lab-drop-ico">${iconSvg('flask', 20)}</span>
+                <strong class="lab-drop-title">${esc(targetLabel)}</strong>
+                <span class="lab-drop-sub">Drop tool here</span>
+              </div>
+            </div>
           </div>
         `;
-        actEl.querySelector('#labPrimaryStepBtn')?.addEventListener('click', () => {
-          if (step.requireCamera && activeCamera !== step.requireCamera) {
-            recordMistake('Parallax error! Switch camera to Burette close-up to read the meniscus at eye level.');
-            return;
-          }
-          // Generate meaningful data row for non-titration steps
-          let row = null;
-          if (currentExp.id === 'standard' && step.id === 'weigh') {
-            row = { label: 'KHP mass', value: `${chem.khpMass.toFixed(4)} g` };
-          } else if (currentExp.id === 'standard' && step.id === 'mark') {
-            const m = chem.khpMass / 204.22 / 0.25;
-            row = { label: '[KHP]', value: `${m.toFixed(5)} M` };
-          } else if (currentExp.id === 'titration' && step.id === 'init_read') {
-            row = { label: 'Initial reading', value: `${chem.vInitial.toFixed(2)} mL` };
-          } else if (currentExp.id === 'beer' && step.id === 'cuvette') {
-            row = { label: 'A(0.02/0.05/0.10 M)', value: '0.24 / 0.60 / 1.21' };
-          } else if (currentExp.id === 'beer' && step.id === 'solve') {
-            row = { label: 'Unknown [CuSO₄]', value: `${chem.cuso4Unk.toFixed(4)} M` };
-          } else if (currentExp.id === 'buffer' && step.id === 'mix') {
-            row = { label: 'Buffer pH', value: '4.76' };
-          } else if (currentExp.id === 'buffer' && step.id === 'test') {
-            row = { label: 'ΔpH (+HCl / +NaOH)', value: '−0.08 / +0.09' };
-          } else if (currentExp.id === 'projectile' && step.id === 'angle30') {
-            row = { label: '30° range', value: '3.16 m' };
-          } else if (currentExp.id === 'projectile' && step.id === 'angle45') {
-            row = { label: '45° range', value: '3.65 m' };
-          } else if (currentExp.id === 'projectile' && step.id === 'angle60') {
-            row = { label: '60° range', value: '3.19 m' };
-          }
-          advanceStep(row);
-        });
 
-        actEl.querySelector('#labWrongStepBtn')?.addEventListener('click', () => {
-          recordMistake(step.wrongMsg || 'Technique mistake! Check the step instruction.');
+        const dropZone = actEl.querySelector('#labDropZone');
+        const chips = actEl.querySelectorAll('.lab-drag-chip');
+
+        const isPointOverDrop = (x, y) => {
+          if (!dropZone) return false;
+          const r = dropZone.getBoundingClientRect();
+          const pad = 18;
+          return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+        };
+
+        chips.forEach((chip) => {
+          const role = chip.dataset.dragRole;
+          let ghost = null;
+          let startX = 0;
+          let startY = 0;
+          let moved = false;
+
+          chip.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            chip.setPointerCapture(e.pointerId);
+            startX = e.clientX;
+            startY = e.clientY;
+            moved = false;
+
+            const rect = chip.getBoundingClientRect();
+            ghost = chip.cloneNode(true);
+            ghost.classList.add('lab-drag-ghost');
+            ghost.style.width = `${rect.width}px`;
+            ghost.style.left = `${e.clientX - rect.width / 2}px`;
+            ghost.style.top = `${e.clientY - rect.height / 2}px`;
+            document.body.appendChild(ghost);
+            chip.classList.add('is-dragging');
+            dropZone?.classList.add('is-ready');
+            playFx('tap');
+          });
+
+          chip.addEventListener('pointermove', (e) => {
+            if (!ghost) return;
+            if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) moved = true;
+            const w = ghost.offsetWidth;
+            const h = ghost.offsetHeight;
+            ghost.style.left = `${e.clientX - w / 2}px`;
+            ghost.style.top = `${e.clientY - h / 2}px`;
+            dropZone?.classList.toggle('is-over', isPointOverDrop(e.clientX, e.clientY));
+          });
+
+          const endDrag = (e) => {
+            if (!ghost) return;
+            const dropped = isPointOverDrop(e.clientX, e.clientY);
+            ghost.remove();
+            ghost = null;
+            chip.classList.remove('is-dragging');
+            dropZone?.classList.remove('is-ready', 'is-over');
+
+            if (dropped) {
+              if (role === 'correct') {
+                dropZone?.classList.add('is-accepted');
+                executePrimaryStep();
+              } else {
+                recordMistake(step.wrongMsg || 'Technique mistake! Check the step instruction.');
+              }
+            } else if (!moved) {
+              showToast(`Touch and drag "${chip.querySelector('.lab-drag-lbl')?.textContent || 'tool'}" onto ${targetLabel}!`);
+            }
+          };
+
+          chip.addEventListener('pointerup', endDrag);
+          chip.addEventListener('pointercancel', endDrag);
+
+          // Keyboard accessibility fallback
+          chip.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              if (role === 'correct') executePrimaryStep();
+              else recordMistake(step.wrongMsg || 'Technique mistake! Check the step instruction.');
+            }
+          });
         });
       }
     }
@@ -794,9 +968,9 @@ export function createVirtualLabController({
     // 1. FIRST-TIME 5-TASK TUTORIAL
     if (phase === 'tutorial') {
       const tasks = [
-        { title: '1. Orbit & zoom the bench', desc: 'Drag on the 3D bench (or tap Next) to rotate and zoom the lab camera.', btn: 'Confirm camera check' },
+        { title: '1. Fixed-perspective bench views', desc: 'The 3D bench stays rock-steady when you touch it. Use the Camera preset pills (Bench, Burette, Balance, Spectro) to switch angles cleanly.', btn: 'Confirm view presets' },
         { title: '2. Pick up an unlocked tool', desc: 'Glowing equipment is unlocked; faded items with locks stay safely out of the way.', btn: 'Inspect Burette' },
-        { title: '3. Use a tool on its target', desc: 'The action bar only shows valid actions for the current step so you never get stuck.', btn: 'Try Dropwise action' },
+        { title: '3. Touch, drag & drop on the target', desc: 'Grab the glowing step tool and drag it directly onto the dashed target zone (or drag the burette stopcock handle during titration!).', btn: 'Try Drag & Drop' },
         { title: '4. Switch to a close-up view', desc: 'Use Burette close-up to view the meniscus at eye level and prevent parallax error.', btn: 'Switch to Burette close-up' },
         { title: '5. Read a value accurately', desc: 'Record readings to ±0.01 mL — your data table and lab report fill in automatically!', btn: 'Finish tutorial & start lab' },
       ];

@@ -384,11 +384,6 @@ export function createGlobalSearchController({
   function renderActiveInlineChips() {
     if (!activeChipsWrap || !resetBtn) return;
     const chips = [];
-    if (termFilter !== 'all') {
-      chips.push(
-        `<button type="button" class="gsearch-active-chip" data-clear="term">${esc(TERM_NAMES[termFilter] || termFilter)} ×</button>`
-      );
-    }
     if (subjFilter !== 'all') {
       chips.push(
         `<button type="button" class="gsearch-active-chip" data-clear="subj">${esc(subjFilter)} ×</button>`
@@ -401,11 +396,7 @@ export function createGlobalSearchController({
     activeChipsWrap.querySelectorAll('[data-clear]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (b.dataset.clear === 'term') {
-          termFilter = 'all';
-          if (termSelect) termSelect.value = 'all';
-          populateSubjectDropdown();
-        } else if (b.dataset.clear === 'subj') {
+        if (b.dataset.clear === 'subj') {
           subjFilter = 'all';
           if (subjSelect) subjSelect.value = 'all';
         }

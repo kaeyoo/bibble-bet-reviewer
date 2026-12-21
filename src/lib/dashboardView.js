@@ -184,7 +184,39 @@ export function renderDashboardView({
   const ringC = 2 * Math.PI * ringR;
   const ringOffset = ringC * (1 - goalPct / 100);
 
+  const profileName = currentUser
+    ? currentUser.displayName || currentUser.email?.split('@')[0] || 'Student'
+    : 'Guest Student';
+  const profileSub = currentUser
+    ? `${currentUser.email || 'Google Account'} · Cloud sync active`
+    : 'Saved on this device · Sign in with Google to sync across devices';
+  const profileAvatar = currentUser?.photoURL || SPRITES.welcome;
+
   root.innerHTML = `
+    <!-- 0. PROFILE & ACCOUNT MANAGEMENT MODULE -->
+    <div id="dashProfileCard" class="surface-card dash-profile-card">
+      <div class="dash-profile-left">
+        <div class="dash-profile-avatar-wrap">
+          <img src="${esc(profileAvatar)}" alt="${esc(profileName)}" class="dash-profile-avatar" referrerpolicy="no-referrer" />
+          ${!currentUser ? renderAccessoryOverlaySvg(levelInfo.level) : ''}
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="row-gap-6" style="flex-wrap:wrap;">
+            <span class="card-title">${esc(profileName)}</span>
+            <span class="chip-soft">Lv ${levelInfo.level} · ${esc(levelInfo.title)}</span>
+          </div>
+          <div class="caption" style="margin-top:2px;">${esc(profileSub)}</div>
+        </div>
+      </div>
+      <div class="dash-profile-actions">
+        ${
+          currentUser
+            ? `<button id="dashSignOutBtn" class="outline-chip-btn btn-sm" type="button">Sign out</button>`
+            : `<button id="dashSignInBtn" class="btn-primary btn-sm" type="button">${iconSvg('user', 15)}<span>Sign in with Google</span></button>`
+        }
+      </div>
+    </div>
+
     <!-- 1. TOP ROW OF 4 STAT CARDS -->
     <div class="dash-stats-4">
       <div class="surface-card dash-stat-card">
@@ -589,6 +621,14 @@ export function renderDashboardView({
       const z = parseInt(btn.dataset.openEl, 10);
       if (z && callbacks.onOpenElement) callbacks.onOpenElement(z);
     });
+  });
+
+  root.querySelector('#dashSignInBtn')?.addEventListener('click', () => {
+    if (callbacks.onSignIn) callbacks.onSignIn();
+  });
+
+  root.querySelector('#dashSignOutBtn')?.addEventListener('click', () => {
+    if (callbacks.onSignOut) callbacks.onSignOut();
   });
 
   root.querySelector('#dashOpenChatsBtn')?.addEventListener('click', () => {
