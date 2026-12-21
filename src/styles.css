@@ -5348,7 +5348,7 @@ body.theme-dark .mobile-level-pill {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 220px;
 }
 .dash-profile-avatar-wrap {
   position: relative;
@@ -5372,6 +5372,23 @@ body.theme-dark .mobile-level-pill {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+@media (max-width: 680px) {
+  .dash-profile-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dash-profile-left {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .dash-profile-actions {
+    width: 100%;
+  }
+  .dash-profile-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ==================== BIBBLE CHAT DOCUMENT CONVERTER TOOLS ==================== */
@@ -5486,7 +5503,7 @@ body.theme-dark .chat-download-card {
 }
 .lab-dnd-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -5549,6 +5566,10 @@ body.theme-dark .chat-download-card {
   opacity: 0.96;
 }
 .lab-dnd-arrow {
+  width: 28px;
+  height: 28px;
+  justify-self: center;
+  pointer-events: none;
   color: var(--bibble-orchid, #A63DB8);
   display: inline-flex;
   align-items: center;
@@ -5674,8 +5695,9 @@ body.theme-dark .chat-download-card {
 @media (max-width: 680px) {
   .lab-dnd-grid {
     grid-template-columns: 1fr;
+    gap: 8px;
   }
-  .lab-dnd-arrow {
+  .lab-dnd-arrow svg {
     transform: rotate(90deg);
   }
 }
