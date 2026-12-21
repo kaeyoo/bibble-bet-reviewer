@@ -747,6 +747,7 @@ export function createVirtualLabController({
       };
 
       if (step.isInteractiveTitration) {
+        actEl.classList.remove('hidden');
         const col = phToPhenolphthalein(chem.ph);
         actEl.innerHTML = `
           <div class="lab-titration-readout">
@@ -821,7 +822,11 @@ export function createVirtualLabController({
           handle.addEventListener('pointerup', finishValve);
           handle.addEventListener('pointercancel', finishValve);
         }
+      } else if (stageMode === 'interactive') {
+        actEl.innerHTML = '';
+        actEl.classList.add('hidden');
       } else {
+        actEl.classList.remove('hidden');
         const TARGET_LABELS = {
           ppe: 'Bibble Safety Station',
           burette: 'Ring Stand & Burette Clamp',
@@ -1246,6 +1251,7 @@ export function createVirtualLabController({
         root.querySelectorAll('[data-stage-mode]').forEach((x) => x.classList.toggle('is-active', x === b));
         root.querySelector('.lab-3d-cam-group')?.classList.toggle('hidden', stageMode !== '3d');
         root.querySelector('#lab3dCanvasWrap')?.classList.toggle('is-interactive', stageMode === 'interactive');
+        updateBenchHud();
         mount3DIfNeeded();
       });
     });

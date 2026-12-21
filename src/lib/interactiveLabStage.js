@@ -86,22 +86,33 @@ export function renderInteractiveLabStage(container, ctx) {
       instructionBanner = chem.sub.filled
         ? 'Now tap the glowing air bubble at the burette tip to purge it!'
         : 'Drag the NaOH bottle to fill the burette near 0.00 mL, then purge the tip bubble!';
-      ghostCoords = chem.sub.filled ? null : { x1: 486, y1: 220, x2: 318, y2: 64 };
+      ghostCoords = chem.sub.filled
+        ? { tap: true, x: 318, y: 205, label: 'Tap bubble' }
+        : { x1: 486, y1: 184, x2: 318, y2: 64, label: 'Fill NaOH' };
     } else if (step.id === 'init_read') {
       instructionBanner = loupeOpen
         ? `Eye-level meniscus confirmed at ${chem.vInitial.toFixed(2)} mL — tap Record reading!`
         : 'Tap the glowing Eye-Level Meniscus Loupe on the burette to read without parallax!';
+      ghostCoords = loupeOpen
+        ? { tap: true, x: 499, y: 222, label: 'Tap Record' }
+        : { tap: true, x: 354, y: Math.max(76, liqY) - 10, label: 'Tap Zoom' };
     } else if (step.id === 'pipette') {
       instructionBanner = chem.sub.hclAdded
         ? 'Now drag the Phenolphthalein dropper over the Erlenmeyer flask!'
         : 'Drag the 25 mL HCl Pipette over the Erlenmeyer flask to dispense analyte!';
-      ghostCoords = chem.sub.hclAdded ? { x1: 556, y1: 232, x2: 318, y2: 242 } : { x1: 120, y1: 215, x2: 318, y2: 242 };
+      ghostCoords = chem.sub.hclAdded
+        ? { x1: 554, y1: 184, x2: 334, y2: 238, label: 'Add drops' }
+        : { x1: 120, y1: 180, x2: 302, y2: 238, label: 'Dispense HCl' };
     } else if (step.id === 'titrate') {
       instructionBanner = 'Drag the Stopcock Valve right to pour NaOH, drag the Flask to swirl, and stop at FAINT PINK!';
+      ghostCoords = { tap: true, x: 318, y: 188, label: 'Tap / pour' };
     } else if (step.id === 'final_read') {
       instructionBanner = loupeOpen
         ? 'Final meniscus verified at eye level — tap Finish & compute %RSD!'
         : 'Tap the glowing Eye-Level Loupe on the burette to confirm your final reading!';
+      ghostCoords = loupeOpen
+        ? { tap: true, x: 499, y: 222, label: 'Tap Record' }
+        : { tap: true, x: 354, y: Math.max(76, liqY) - 10, label: 'Tap Zoom' };
     }
 
     stageHtml = `
@@ -297,21 +308,21 @@ export function renderInteractiveLabStage(container, ctx) {
 
     if (step.id === 'ppe') {
       instructionBanner = 'Drag Safety PPE onto Bibble to start weighing KHP!';
-      ghostCoords = { x1: 112, y1: 235, x2: 530, y2: 215 };
+      ghostCoords = { x1: 112, y1: 196, x2: 510, y2: 96 };
     } else if (step.id === 'tare') {
       instructionBanner = boatOnPan
         ? 'Now tap the glowing TARE button on the balance to zero out the boat!'
         : 'Drag the Weighing Boat onto the Analytical Balance pan, then press TARE!';
-      ghostCoords = boatOnPan ? null : { x1: 108, y1: 236, x2: 288, y2: 210 };
+      ghostCoords = boatOnPan ? { tap: true, x: 345, y: 244, label: 'Tap TARE' } : { x1: 108, y1: 198, x2: 288, y2: 184 };
     } else if (step.id === 'weigh') {
       instructionBanner = `Drag the KHP Spatula onto the balance pan (${scoops}/3 scoops → target ${chem.khpMass.toFixed(4)} g)!`;
-      ghostCoords = { x1: 108, y1: 230, x2: 288, y2: 196 };
+      ghostCoords = { x1: 108, y1: 188, x2: 288, y2: 184 };
     } else if (step.id === 'transfer') {
       instructionBanner = 'Drag the weighed KHP Boat over the 250 mL Volumetric Flask funnel!';
-      ghostCoords = { x1: 288, y1: 196, x2: 492, y2: 162 };
+      ghostCoords = { x1: 288, y1: 186, x2: 492, y2: 146 };
     } else if (step.id === 'mark') {
       instructionBanner = 'Drag the Distilled Water Wash Bottle over the flask neck to fill to the 250.0 mL meniscus!';
-      ghostCoords = { x1: 112, y1: 222, x2: 492, y2: 146 };
+      ghostCoords = { x1: 112, y1: 180, x2: 492, y2: 142 };
     }
 
     stageHtml = `
@@ -365,8 +376,9 @@ export function renderInteractiveLabStage(container, ctx) {
       <!-- Step-specific draggable tools on left -->
       ${step.id === 'ppe' ? `
         <g data-lab-target="bibble-ppe" class="il-target-pulse">
-          <circle cx="530" cy="210" r="48" fill="rgba(143,201,212,0.22)" stroke="#26707E" stroke-width="2.5" stroke-dasharray="6 5"/>
-          <image href="/sprites/bibble_welcome_flask.png" x="492" y="170" width="76" height="76"/>
+          <circle cx="556" cy="84" r="46" fill="rgba(143,201,212,0.22)" stroke="#26707E" stroke-width="2.5" stroke-dasharray="6 5"/>
+          <image href="/sprites/bibble_welcome_flask.png" x="520" y="48" width="72" height="72"/>
+          <text x="556" y="142" text-anchor="middle" font-size="10" font-weight="800" fill="#26707E">Drop on Bibble</text>
         </g>
         <g data-lab-drag="ppe-kit" class="il-draggable">
           <rect x="52" y="200" width="120" height="72" rx="16" fill="${isDark ? '#2B204A' : '#FFFFFF'}" stroke="#A63DB8" stroke-width="2.5"/>
@@ -414,20 +426,23 @@ export function renderInteractiveLabStage(container, ctx) {
 
     if (step.id === 'ppe') {
       instructionBanner = 'Drag Safety PPE onto Bibble before handling CuSO₄!';
-      ghostCoords = { x1: 112, y1: 235, x2: 530, y2: 215 };
+      ghostCoords = { x1: 112, y1: 198, x2: 492, y2: 112, label: 'Equip PPE' };
     } else if (step.id === 'dilute') {
       instructionBanner = 'Drag the blue CuSO₄ Pipette onto the 3 standard cuvettes to make serial dilutions!';
-      ghostCoords = { x1: 110, y1: 220, x2: 330, y2: 236 };
+      ghostCoords = { x1: 110, y1: 184, x2: 306, y2: 206, label: 'Fill standards' };
     } else if (step.id === 'blank') {
       instructionBanner = chem.sub.blankIn
         ? 'Tap the glowing ZERO button at 635 nm to calibrate A = 0.000!'
         : 'Drag the clear Distilled Water Blank cuvette into the Spectrophotometer chamber!';
-      ghostCoords = chem.sub.blankIn ? null : { x1: 104, y1: 225, x2: 472, y2: 185 };
+      ghostCoords = chem.sub.blankIn
+        ? { tap: true, x: 443, y: 250, label: 'Tap ZERO' }
+        : { x1: 104, y1: 186, x2: 556, y2: 186, label: 'Load blank' };
     } else if (step.id === 'cuvette') {
       instructionBanner = 'Drag the Frosted-Sides CuSO₄ Cuvette into the Spectrophotometer (avoid the Fingerprinted decoy)!';
-      ghostCoords = { x1: 108, y1: 216, x2: 472, y2: 185 };
+      ghostCoords = { x1: 108, y1: 140, x2: 556, y2: 184, label: 'Load frosted' };
     } else if (step.id === 'solve') {
       instructionBanner = 'Tap the glowing Calibration Curve readout to compute the unknown [CuSO₄]!';
+      ghostCoords = { tap: true, x: 137, y: 152, label: 'Tap Solve' };
     }
 
     stageHtml = `
@@ -638,9 +653,13 @@ export function renderInteractiveLabStage(container, ctx) {
 
     if (step.id === 'ppe') {
       instructionBanner = 'Drag Impact Safety Goggles onto Bibble before arming the spring launcher!';
-      ghostCoords = { x1: 112, y1: 235, x2: 530, y2: 215 };
+      ghostCoords = { x1: 277, y1: 168, x2: 492, y2: 184, label: 'Equip PPE' };
     } else {
       instructionBanner = `Drag the Launcher Barrel to ${targetAng}° (currently ${curAng}°), then tap FIRE!`;
+      ghostCoords =
+        Math.abs(curAng - targetAng) <= 3
+          ? { tap: true, x: 539, y: 80, label: 'Tap FIRE' }
+          : { tap: true, x: bx2, y: by2 - 10, label: `Aim ${targetAng}°` };
     }
 
     stageHtml = `
@@ -707,13 +726,24 @@ export function renderInteractiveLabStage(container, ctx) {
 
     if (step.id === 'ppe') {
       instructionBanner = 'Drag Safety PPE onto Bibble before inspecting the lab bench!';
-      ghostCoords = { x1: 112, y1: 235, x2: 530, y2: 215 };
+      ghostCoords = { x1: 174, y1: 52, x2: 472, y2: 132, label: 'Equip PPE' };
     } else if (step.id === 'id_vol') {
       instructionBanner = `Tap both glowing Volumetric Glassware items (${inspected.length}/2: Burette & Pipette)!`;
+      ghostCoords = !inspected.includes('burette')
+        ? { tap: true, x: 100, y: 102, label: 'Tap Burette' }
+        : { tap: true, x: 165, y: 124, label: 'Tap Pipette' };
     } else if (step.id === 'id_inst') {
       instructionBanner = `Tap both glowing Analytical Instruments (${inspected.length}/2: Balance & Spectrophotometer)!`;
+      ghostCoords = !inspected.includes('balance')
+        ? { tap: true, x: 265, y: 184, label: 'Tap Balance' }
+        : { tap: true, x: 364, y: 184, label: 'Tap Spectro' };
     } else if (step.id === 'hazards') {
       instructionBanner = `Fix all 3 bench hazards directly (${fixed.length}/3): cap the Acid, shut the Fume Sash, clear the Box!`;
+      ghostCoords = !fixed.includes('acid')
+        ? { x1: 172, y1: 56, x2: 283, y2: 96, label: 'Cap HCl' }
+        : !fixed.includes('sash')
+          ? { tap: true, x: 514, y: 136, label: 'Close sash' }
+          : { tap: true, x: 101, y: 272, label: 'Clear box' };
     }
 
     stageHtml = `
@@ -788,21 +818,56 @@ export function renderInteractiveLabStage(container, ctx) {
     `;
   }
 
+  // Render an animated curved drag arrow OR bouncing tap pointer directly inside the simulation box!
+  let tutorialArrowSvg = '';
+  const showTutorialArrow = (!hideGuidance || showGhost) && ghostCoords;
+  if (showTutorialArrow) {
+    if (ghostCoords.tap) {
+      const tx = ghostCoords.x;
+      const ty = ghostCoords.y;
+      const lbl = ghostCoords.label || 'Tap here';
+      tutorialArrowSvg = `
+        <g class="il-tut-arrow-bounce" pointer-events="none">
+          <rect x="${tx - 44}" y="${Math.max(8, ty - 62)}" width="88" height="22" rx="11" fill="#A63DB8"/>
+          <text x="${tx}" y="${Math.max(23, ty - 47)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FFFFFF">${esc(lbl)}</text>
+          <path d="M${tx} ${Math.max(30, ty - 38)} L${tx} ${Math.max(46, ty - 14)}" stroke="#A63DB8" stroke-width="3.5" stroke-linecap="round" marker-end="url(#ilTutArrowHead)"/>
+        </g>
+      `;
+    } else {
+      const { x1, y1, x2, y2 } = ghostCoords;
+      const mx = (x1 + x2) / 2;
+      const my = Math.min(y1, y2) - 54;
+      const lbl = ghostCoords.label || 'Drag here';
+      const pathD = `M${x1} ${y1} Q${mx.toFixed(1)} ${Math.max(24, my).toFixed(1)} ${x2} ${y2}`;
+      tutorialArrowSvg = `
+        <g class="il-tut-drag-guide" pointer-events="none">
+          <path d="${pathD}" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.72"/>
+          <path class="il-tut-dash-flow" d="${pathD}" fill="none" stroke="#A63DB8" stroke-width="3.5" stroke-dasharray="8 6" stroke-linecap="round" marker-end="url(#ilTutArrowHead)"/>
+          <circle cx="${x1}" cy="${y1}" r="5.5" fill="#F7D060" stroke="#A63DB8" stroke-width="2"/>
+          <rect x="${mx - 40}" y="${Math.max(10, (my + Math.min(y1, y2)) / 2 - 24)}" width="80" height="21" rx="10.5" fill="#A63DB8"/>
+          <text x="${mx}" y="${Math.max(24, (my + Math.min(y1, y2)) / 2 - 10)}" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">${esc(lbl)}</text>
+        </g>
+      `;
+    }
+  }
+
   container.innerHTML = `
     <div class="il-stage-shell">
-      <div class="il-banner">${esc(hideGuidance ? 'Perform the active lab procedure directly on the bench' : instructionBanner)}</div>
+      <div class="il-banner">
+        <span>${esc(hideGuidance ? 'Perform the active lab procedure directly on the bench' : instructionBanner)}</span>
+      </div>
       <svg id="ilBenchSvg" class="il-svg" viewBox="0 0 640 350" role="application" aria-label="Interactive lab bench for ${esc(exp.title)}">
+        <defs>
+          <marker id="ilTutArrowHead" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M1 1.5 L10.5 6 L1 10.5 Z" fill="#A63DB8"/>
+          </marker>
+        </defs>
         <!-- Studio Lab Room Background -->
         <rect x="0" y="0" width="640" height="286" fill="${wallBg}" rx="14"/>
         <rect x="0" y="280" width="640" height="22" fill="${benchTop}"/>
         <rect x="0" y="302" width="640" height="48" fill="${benchFront}"/>
         ${stageHtml}
-        ${showGhost && ghostCoords ? `
-          <g class="il-ghost-guide" pointer-events="none">
-            <line x1="${ghostCoords.x1}" y1="${ghostCoords.y1}" x2="${ghostCoords.x2}" y2="${ghostCoords.y2}" stroke="#A63DB8" stroke-width="3.5" stroke-dasharray="7 6"/>
-            <circle cx="${ghostCoords.x2}" cy="${ghostCoords.y2}" r="14" fill="rgba(166,61,184,0.22)" stroke="#A63DB8" stroke-width="2.5"/>
-          </g>
-        ` : ''}
+        ${tutorialArrowSvg}
       </svg>
     </div>
   `;
