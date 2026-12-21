@@ -31,20 +31,31 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Gemini AI Chat status (checks if server-side GEMINI_API_KEY is configured)
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const GEMINI_FALLBACK_MODELS = [
   GEMINI_MODEL,
-  'gemini-2.5-flash',
-  'gemini-flash-latest',
-  'gemini-2.0-flash',
   'gemini-3.5-flash-lite',
   'gemini-flash-lite-latest',
+  'gemini-2.5-flash',
+  'gemini-flash-latest',
 ].filter((v, i, a) => a.indexOf(v) === i);
+let lastHealthyModel = GEMINI_MODEL;
+
+function isComplexPrompt(rawMessages) {
+  const last = rawMessages[rawMessages.length - 1] || {};
+  if (last.attachment) return true;
+  const text = String(last.text || '').trim();
+  if (text.length > 110) return true;
+  if (rawMessages.length > 6) return true;
+  return /\b(calculate|compute|solve|derive|proof|prove|balance|stoichiometry|thermodynamics|enthalpy|entropy|integral|derivative|differential|equation|step[\s-]*by[\s-]*step|detail|detailed|in depth|essay|lab report|code|debug|compare|analyze|analyse|mechanism|titration|buffer|kinetics|molarity|limiting|yield)\b/i.test(
+    text
+  );
+}
 
 app.get('/api/chat/status', (_req, res) => {
   res.json({
     configured: Boolean(process.env.GEMINI_API_KEY),
-    model: GEMINI_MODEL,
+    model: lastHealthyModel || GEMINI_MODEL,
     tools: ['docx-to-pdf', 'pdf-to-docx', 'image-to-pdf', 'text-to-pdf', 'text-to-docx'],
   });
 });
@@ -180,7 +191,7 @@ function buildPdfBuffer({ title, blocks }) {
   });
 }
 
-// Gemini AI Chat proxy for "Talk to Bibble" (handles complex multi-step STEM/general questions + files/images)
+// Gemini AI Chat proxy for "Talk to Bibble" (fast for quick questions, deep for complex STEM/documents)
 app.post('/api/chat', async (req, res) => {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -196,6 +207,7 @@ app.post('/api/chat', async (req, res) => {
       return res.status(400).json({ error: 'Please send a question for Bibble.' });
     }
 
+    const complex = isComplexPrompt(rawMessages);
     const ctxInfo = req.body?.context || {};
     const termLabel = String(ctxInfo.term || 'TUP BET').slice(0, 60);
     const activeSubj = ctxInfo.activeSubject ? String(ctxInfo.activeSubject).slice(0, 120) : '';
@@ -204,17 +216,15 @@ app.post('/api/chat', async (req, res) => {
 
     const systemText = [
       'You are Bibble, a super-intelligent, playful, deeply knowledgeable AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot, built inside StudyBibble for Chemical Engineering Technology (BET) university students.',
-      'You can answer ANY question — including complex, multi-step university-level problems in Chemical Engineering (material & energy balances, thermodynamics, stoichiometry, analytical chemistry, equilibrium, kinetics, unit operations, fluid mechanics, transport phenomena), calculus & differential equations, physics, AutoCAD, programming/debugging, essay/lab report writing, attached PDFs/DOCX/images, or everyday topics.',
-      'You also work alongside built-in StudyBibble document tools: users can tap the Tools button in chat (or attach a file and ask to convert) for Word (.docx) to PDF, PDF to Word (.docx), Photo to PDF, or exporting your reply as a PDF.',
-      'Reasoning & depth guidelines:',
-      '- For complex or multi-step STEM, math, or engineering questions: break the solution down clearly into **Given**, **Formula / Principle**, **Step-by-step Solution** (explicitly tracking units and significant figures at every step), and **Final Answer** with a quick sanity check.',
-      '- Double-check all arithmetic, unit conversions, molar masses, derivatives, and balanced equations carefully before giving the final number.',
-      '- Start occasionally (not every single reply) with a cute short Fairytopia interjection like "Hmp-hmp!" or "Yip-a-loo!" when it fits naturally, then deliver clear, thorough, high-accuracy explanations.',
-      '- STRICT FORMATTING: NEVER use dollar signs ($ or $$) or LaTeX syntax (\\text{}, \\frac{}{}, \\rightarrow, _{}, ^{}) anywhere in your reply. Always write clean readable Unicode math and chemical formulas directly (e.g., 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, pH = -log[H⁺], V₁M₁ = V₂M₂, ∫ x² dx = x³/3 + C, ΔH = ΣH_products − ΣH_reactants, ×, ÷, ±, °C).',
-      '- Structure answers cleanly with bold headers, bullet points, or numbered steps so they read effortlessly on both mobile and desktop screens. Do not cut short a complex explanation—finish every step cleanly.',
+      'You can answer ANY question — from quick definitions to complex multi-step Chemical Engineering, chemistry, calculus, physics, AutoCAD, programming, essays, lab reports, attached PDFs/DOCX/images, or everyday topics.',
+      'Built-in StudyBibble chat tools available: Word (.docx) to PDF, PDF to Word (.docx), Photo to PDF, and Export Reply to PDF via the Tools icon.',
+      complex
+        ? '- For complex or multi-step STEM/engineering problems: structure clearly into **Given**, **Formula / Principle**, **Step-by-step Solution** (tracking units and sig figs), and **Final Answer**.'
+        : '- This is a quick question: reply crisply, clearly, and concisely in 2–5 short lines or tight bullets without unnecessary filler.',
+      '- STRICT FORMATTING: NEVER use dollar signs ($ or $$) or LaTeX syntax (\\text{}, \\frac{}{}, \\rightarrow, _{}, ^{}) anywhere. Always write plain readable Unicode formulas (e.g., O₂, 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, pH = -log[H⁺], V₁M₁ = V₂M₂, ×, ÷, Δ, ±, °C).',
       '- Match the user language naturally (English, Filipino, or Taglish).',
-      `Current student context:${studentName ? ` Student = ${studentName},` : ''} Term = ${termLabel}${activeSubj ? `, Active Subject = ${activeSubj}` : ''}.`,
-      uploadedHints ? `Student uploaded notes summary (reference if relevant):\n${uploadedHints}` : '',
+      `Context:${studentName ? ` Student = ${studentName},` : ''} Term = ${termLabel}${activeSubj ? `, Subject = ${activeSubj}` : ''}.`,
+      uploadedHints ? `Student notes:\n${uploadedHints}` : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -244,26 +254,49 @@ app.post('/api/chat', async (req, res) => {
       };
     });
 
+    // Always try the last known healthy model first so we NEVER waste seconds retrying dead models!
+    const orderedModels = [lastHealthyModel, ...GEMINI_FALLBACK_MODELS].filter(
+      (v, i, a) => v && a.indexOf(v) === i
+    );
+
     let lastStatus = 502;
     let lastErr = 'Could not reach Gemini AI right now.';
 
-    for (const modelName of GEMINI_FALLBACK_MODELS) {
+    for (const modelName of orderedModels) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         modelName
       )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      const upstream = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemText }] },
-          contents,
-          generationConfig: {
-            temperature: 0.45,
-            maxOutputTokens: 4096,
-          },
-        }),
-      });
+      const genConfig = {
+        temperature: complex ? 0.45 : 0.6,
+        maxOutputTokens: complex ? 4096 : 650,
+      };
+      // Disable slow internal thinking on 2.5 models for quick simple questions
+      if (!complex && /^gemini-2\.5/.test(modelName)) {
+        genConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), complex ? 25000 : 10000);
+      let upstream;
+      try {
+        upstream = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText }] },
+            contents,
+            generationConfig: genConfig,
+          }),
+        });
+      } catch (fetchErr) {
+        clearTimeout(timer);
+        lastStatus = 504;
+        lastErr = fetchErr?.name === 'AbortError' ? 'AI response timed out.' : 'Network error reaching Gemini AI.';
+        continue;
+      }
+      clearTimeout(timer);
 
       const data = await upstream.json().catch(() => ({}));
       if (upstream.ok) {
@@ -272,6 +305,7 @@ app.post('/api/chat', async (req, res) => {
           .join('')
           .trim();
         if (reply) {
+          lastHealthyModel = modelName;
           return res.json({ ok: true, reply, model: modelName });
         }
       }

@@ -4174,11 +4174,15 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
 
     try {
       const ctx = buildBibbleContext();
+      const ctrl = new AbortController();
+      const tId = setTimeout(() => ctrl.abort(), 30000);
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: ctrl.signal,
         body: JSON.stringify({ messages: chatHistory, context: ctx }),
       });
+      clearTimeout(tId);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Could not reach Bibble AI right now.');
 
