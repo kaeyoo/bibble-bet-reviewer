@@ -161,3 +161,52 @@ export async function removeUserDoc(colName, docId) {
     handleFirestoreError(err, OperationType.DELETE, `${colName}/${docId}`);
   }
 }
+
+export function subscribeUserProgressDoc(uid, onData, onError) {
+  const ref = doc(db, 'userProgress', uid);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.exists()) onData(snap.data());
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveUserProgressDoc(uid, state) {
+  try {
+    const payload = {
+      ownerId: uid,
+      version: 3,
+      xp: state.xp || 0,
+      weeklyGoalMin: state.weeklyGoalMin || 300,
+      calcRuns: state.calcRuns || 0,
+      chatQuestionsCount: state.chatQuestionsCount || 0,
+      labTutorialDone: Boolean(state.labTutorialDone),
+      activityDays: (state.activityDays || []).slice(-120),
+      masteredCards: (state.masteredCards || []).slice(0, 500),
+      savedResources: (state.savedResources || []).slice(0, 200),
+      doneResources: (state.doneResources || []).slice(0, 200),
+      viewedElements: (state.viewedElements || []).slice(0, 118),
+      unlockedAccessories: (state.unlockedAccessories || []).slice(0, 20),
+      completedQuests: state.completedQuests || {},
+      srs: state.srs || {},
+      studyMinutes: state.studyMinutes || {},
+      exams: (state.exams || []).slice(0, 40),
+      mockExams: (state.mockExams || []).slice(0, 40),
+      studyPlans: state.studyPlans || {},
+      labRuns: (state.labRuns || []).slice(0, 40),
+      aiFlashcards: (state.aiFlashcards || []).slice(0, 120),
+      recentSearches: (state.recentSearches || []).slice(0, 5),
+      lastVisited: state.lastVisited || {},
+      updatedAt: Date.now(),
+    };
+    await setDoc(doc(db, 'userProgress', uid), payload, { merge: true });
+    return true;
+  } catch (err) {
+    console.warn('Could not sync userProgress:', err?.message || err);
+    return false;
+  }
+}
