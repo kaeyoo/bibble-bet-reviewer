@@ -24,10 +24,16 @@ import {
   loadProgress,
   saveProgress,
   recordActivityToday,
+  logStudyMinutes,
+  getWeeklyStudyMinutes,
   computeDayStreak,
   getLast28Days,
   computeBadges,
   getTodayKey,
+  localDateKey,
+  daysUntilLocal,
+  mergeCloudProgress,
+  registerProgressSyncHook,
 } from './lib/progressStore.js';
 import {
   ensureSignedIn,
@@ -39,9 +45,27 @@ import {
   setUserDoc,
   removeUserDoc,
   getStandaloneUrl,
+  subscribeUserProgressDoc,
+  saveUserProgressDoc,
 } from './firebase.js';
 import { extractTextFromFile } from './lib/extractText.js';
 import { createElementPopupController } from './lib/elementPopup.js';
+import {
+  XP_REWARDS,
+  computeLevelInfo,
+  renderAccessoryOverlaySvg,
+  showLevelUpPopup,
+} from './lib/levels.js';
+import { collectUnifiedFlashcards, countDueCards } from './lib/srs.js';
+import {
+  syncAllStudyPlans,
+  getTodayExamPlanItems,
+  getExamReminderBanners,
+} from './lib/studyPlans.js';
+import { renderDashboardView } from './lib/dashboardView.js';
+import { createPracticeModesController } from './lib/practiceModes.js';
+import { createGlobalSearchController } from './lib/globalSearch.js';
+import { createVirtualLabController } from './lib/virtualLab.js';
 
 // =========================================================================
 // 1. STATE & HELPERS
@@ -295,47 +319,203 @@ document.getElementById('soundToggleBtn').addEventListener('click', toggleSound)
 document.getElementById('chatSoundBtn').addEventListener('click', toggleSound);
 
 // =========================================================================
-// 3. NAVIGATION & HASH ROUTING
+// 3. NAVIGATION, 5-TAB ROUTING, XP/LEVELS & LEGACY REDIRECTS (Parts C, E, F)
 // =========================================================================
 const ALL_SCREENS = [
   'home',
   'quest',
-  'subjects',
+  'library',
   'subject-detail',
-  'upload',
   'reviewer',
-  'resources',
   'sim',
   'practice',
-  'tools',
+  'lab',
+  'lab-bench',
   'calc-detail',
-  'progress',
+  'dashboard',
 ];
 
 const SUB_SCREENS_WITH_STICKY = new Set([
   'quest',
-  'subject-detail',
-  'upload',
   'reviewer',
   'calc-detail',
 ]);
 
+let currentLibrarySeg = 'subjects';
+let currentPracticeSeg = 'quiz';
+let currentLabSeg = 'experiments';
+let practiceModesCtrl = null;
+let globalSearchCtrl = null;
+let virtualLabCtrl = null;
+
+function awardXp(amount, reason = '') {
+  const pts = Math.max(0, Math.round(Number(amount) || 0));
+  if (!pts) return;
+  const before = computeLevelInfo(progress.xp || 0);
+  progress.xp = (progress.xp || 0) + pts;
+  const after = computeLevelInfo(progress.xp);
+  const newAcc = after.unlocked.find((a) => !before.unlocked.some((b) => b.id === a.id)) || null;
+  progress.unlockedAccessories = after.unlocked.map((a) => a.id);
+
+  // Daily streak XP (+10 once per local day)
+  const today = localDateKey(0);
+  if (!Array.isArray(progress.streakXpDays)) progress.streakXpDays = [];
+  if (!progress.streakXpDays.includes(today)) {
+    progress.streakXpDays = [...progress.streakXpDays.slice(-60), today];
+    progress.xp += XP_REWARDS.streakDay;
+  }
+
+  saveProgress(progress);
+  syncLevelAndBadgesUi();
+
+  if (after.level > before.level) {
+    showLevelUpPopup(after.level, newAcc, { playFx });
+  } else if (reason && pts >= 20) {
+    showToast(`+${pts} XP · ${reason}`);
+  }
+}
+
+function syncLevelAndBadgesUi() {
+  const info = computeLevelInfo(progress.xp || 0);
+  const pillText = document.getElementById('sidebarLevelText');
+  if (pillText) pillText.textContent = `Level ${info.level} · ${info.xp} XP`;
+  const accLayer = document.getElementById('sidebarBibbleAcc');
+  if (accLayer) accLayer.innerHTML = renderAccessoryOverlaySvg(info.level);
+  const miniLvl = document.getElementById('homeLevelMini');
+  if (miniLvl) miniLvl.textContent = `Lv ${info.level} · ${info.xp} XP`;
+
+  // Update due flashcard counts across Practice tab, segmented tab, and Home
+  const allCards = collectUnifiedFlashcards({
+    curriculum: CURRICULUM,
+    termKey: currentTerm,
+    reviewers: savedReviewers,
+    aiFlashcards: progress.aiFlashcards || [],
+  });
+  const dueCount = countDueCards(progress, allCards);
+
+  const navDue = document.getElementById('navPracticeDueBadge');
+  if (navDue) {
+    navDue.textContent = String(dueCount);
+    navDue.classList.toggle('hidden', dueCount <= 0);
+  }
+  const pracDue = document.getElementById('pracDuePill');
+  if (pracDue) {
+    pracDue.textContent = String(dueCount);
+    pracDue.classList.toggle('hidden', dueCount <= 0);
+  }
+  const pracMissed = document.getElementById('pracMissedPill');
+  if (pracMissed) {
+    pracMissed.textContent = String(missedQuizItems.length);
+    pracMissed.classList.toggle('hidden', missedQuizItems.length <= 0);
+  }
+}
+
+function setLibrarySegment(seg = 'subjects') {
+  currentLibrarySeg = ['subjects', 'notes', 'resources'].includes(seg) ? seg : 'subjects';
+  document.querySelectorAll('#screen-library .seg-btn').forEach((b) => {
+    const active = b.dataset.libseg === currentLibrarySeg;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.getElementById('lib-seg-subjects')?.classList.toggle('hidden', currentLibrarySeg !== 'subjects');
+  document.getElementById('lib-seg-notes')?.classList.toggle('hidden', currentLibrarySeg !== 'notes');
+  document.getElementById('lib-seg-resources')?.classList.toggle('hidden', currentLibrarySeg !== 'resources');
+  if (currentLibrarySeg === 'subjects') renderSubjectsScreen();
+  else if (currentLibrarySeg === 'notes') renderSavedLibrary();
+  else if (currentLibrarySeg === 'resources') renderResourcesScreen();
+}
+
+document.querySelectorAll('#screen-library .seg-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    playFx('tap');
+    setLibrarySegment(b.dataset.libseg);
+  });
+});
+
+function setPracticeSegment(seg = 'quiz', subjectFilter = null) {
+  currentPracticeSeg = ['quiz', 'flashcards', 'missed', 'mock'].includes(seg) ? seg : 'quiz';
+  document.querySelectorAll('#screen-practice .seg-btn').forEach((b) => {
+    const active = b.dataset.pracseg === currentPracticeSeg;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.getElementById('prac-seg-quiz')?.classList.toggle('hidden', currentPracticeSeg !== 'quiz');
+  document.getElementById('prac-seg-flashcards')?.classList.toggle('hidden', currentPracticeSeg !== 'flashcards');
+  document.getElementById('prac-seg-missed')?.classList.toggle('hidden', currentPracticeSeg !== 'missed');
+  document.getElementById('prac-seg-mock')?.classList.toggle('hidden', currentPracticeSeg !== 'mock');
+
+  if (currentPracticeSeg === 'quiz') {
+    renderPracticeScreen();
+  } else if (currentPracticeSeg === 'flashcards') {
+    if (subjectFilter) practiceModesCtrl?.setSubjectFilter(subjectFilter);
+    else practiceModesCtrl?.buildSrsQueue();
+    practiceModesCtrl?.renderSmartFlashcards();
+  } else if (currentPracticeSeg === 'missed') {
+    practiceModesCtrl?.renderMissedDrill();
+  } else if (currentPracticeSeg === 'mock') {
+    if (subjectFilter) practiceModesCtrl?.startMockForSubject(subjectFilter);
+    else practiceModesCtrl?.renderMockExam();
+  }
+}
+
+document.querySelectorAll('#screen-practice .seg-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    playFx('tap');
+    setPracticeSegment(b.dataset.pracseg);
+  });
+});
+
+function recordLastVisited(screen, label, sub, navTarget) {
+  if (!progress.lastVisited) progress.lastVisited = {};
+  progress.lastVisited.screen = screen;
+  progress.lastVisited.label = label;
+  progress.lastVisited.sub = sub;
+  progress.lastVisited.navTarget = navTarget || screen;
+  saveProgress(progress, { skipCloud: true });
+}
+
 function ownerTabFor(screen) {
   if (screen === 'home' || screen === 'quest') return 'home';
-  if (['subjects', 'subject-detail', 'upload', 'reviewer', 'resources', 'sim'].includes(screen)) return 'subjects';
+  if (['library', 'subject-detail', 'reviewer'].includes(screen)) return 'library';
   if (screen === 'practice') return 'practice';
-  if (['tools', 'calc-detail'].includes(screen)) return 'tools';
-  if (screen === 'progress') return 'progress';
+  if (['lab', 'lab-bench', 'calc-detail', 'sim'].includes(screen)) return 'lab';
+  if (screen === 'dashboard') return 'dashboard';
   return 'home';
 }
 
 function navigateTo(screen, { hash = null, pushHash = true } = {}) {
-  if (screen === 'formulas') {
-    screen = 'tools';
+  // Legacy route redirects (Part C)
+  if (screen === 'subjects') {
+    screen = 'library';
+    setLibrarySegment('subjects');
+    hash = '#library';
+  } else if (screen === 'upload' || screen === 'library-notes') {
+    screen = 'library';
+    setLibrarySegment('notes');
+    hash = '#library';
+  } else if (screen === 'resources' || screen === 'library-resources') {
+    screen = 'library';
+    setLibrarySegment('resources');
+    hash = '#library';
+  } else if (screen === 'tools' || screen === 'lab-calcs') {
+    screen = 'lab';
+    setToolsSegment('calcs');
+    hash = '#lab';
+  } else if (screen === 'formulas' || screen === 'lab-formulas') {
+    screen = 'lab';
     setToolsSegment('formulas');
-    hash = '#formulas';
+    hash = '#lab';
+  } else if (screen === 'progress') {
+    screen = 'dashboard';
+    hash = '#dashboard';
   }
+
   if (!ALL_SCREENS.includes(screen)) screen = 'home';
+
+  // Clean up Three.js scene whenever leaving the 3D lab bench
+  if (currentScreen === 'lab-bench' && screen !== 'lab-bench') {
+    virtualLabCtrl?.cleanup3d();
+  }
 
   previousScreen = currentScreen;
   currentScreen = screen;
@@ -350,7 +530,7 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
   });
 
   document.body.classList.toggle('is-subscreen', SUB_SCREENS_WITH_STICKY.has(screen));
-  document.body.classList.toggle('is-practice', screen === 'practice');
+  document.body.classList.toggle('is-practice', screen === 'practice' && currentPracticeSeg === 'quiz');
 
   if (pushHash) {
     const nextHash = hash || `#${screen}`;
@@ -362,17 +542,25 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
   window.scrollTo({ top: 0, behavior: 'auto' });
 
   if (screen === 'home') renderHome();
-  else if (screen === 'subjects') renderSubjectsScreen();
-  else if (screen === 'resources') renderResourcesScreen();
-  else if (screen === 'practice') renderPracticeScreen();
-  else if (screen === 'tools') renderToolsScreen();
-  else if (screen === 'progress') renderProgressScreen();
+  else if (screen === 'library') setLibrarySegment(currentLibrarySeg);
+  else if (screen === 'practice') setPracticeSegment(currentPracticeSeg);
+  else if (screen === 'lab') {
+    setToolsSegment(currentLabSeg);
+    renderToolsScreen();
+  } else if (screen === 'dashboard') renderProgressScreen();
+
+  syncLevelAndBadgesUi();
 }
 
 function applyHashRoute() {
   const raw = (window.location.hash || '#home').slice(1);
   if (!raw || raw === 'home') return navigateTo('home', { pushHash: false });
-  if (raw === 'formulas') return navigateTo('formulas', { pushHash: false });
+  if (raw === 'subjects') return navigateTo('library', { hash: '#library', pushHash: true });
+  if (raw === 'tools') return navigateTo('lab', { hash: '#lab', pushHash: true });
+  if (raw === 'progress') return navigateTo('dashboard', { hash: '#dashboard', pushHash: true });
+  if (raw === 'formulas') return navigateTo('formulas', { hash: '#lab', pushHash: true });
+  if (raw === 'upload') return navigateTo('upload', { hash: '#library', pushHash: true });
+  if (raw === 'resources') return navigateTo('resources', { hash: '#library', pushHash: true });
   if (raw.startsWith('subject/')) {
     const code = decodeURIComponent(raw.slice(8));
     const found = getSubjectByCode(code);
@@ -406,7 +594,6 @@ document.querySelectorAll('#primaryNav .tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     playFx('tap');
     const t = btn.dataset.tab;
-    if (t === 'tools') setToolsSegment('calcs');
     navigateTo(t);
   });
 });
@@ -420,9 +607,7 @@ document.addEventListener('click', (e) => {
   const navTarget = e.target.closest('[data-nav]');
   if (navTarget) {
     playFx('tap');
-    const dest = navTarget.dataset.nav;
-    if (dest === 'tools') setToolsSegment('calcs');
-    navigateTo(dest);
+    navigateTo(navTarget.dataset.nav);
     return;
   }
   const backTarget = e.target.closest('[data-back]');
@@ -494,12 +679,30 @@ document.getElementById('signOutBtn').addEventListener('click', async () => {
   showToast('Signed out. Local study tools remain ready.');
 });
 
+let unsubProgressDoc = null;
+let cloudSyncTimer = null;
+
+registerProgressSyncHook((state) => {
+  if (!currentUser) return;
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(async () => {
+    if (!currentUser) return;
+    const ok = await saveUserProgressDoc(currentUser.uid, state);
+    if (ok) {
+      progress.lastSyncedAt = Date.now();
+      saveProgress(progress, { skipCloud: true });
+      if (currentScreen === 'dashboard') renderProgressScreen();
+    }
+  }, 1200);
+});
+
 subscribeAuth((user) => {
   currentUser = user;
   if (unsubResources) { unsubResources(); unsubResources = null; }
   if (unsubReviewers) { unsubReviewers(); unsubReviewers = null; }
   if (unsubAttempts) { unsubAttempts(); unsubAttempts = null; }
   if (unsubChats) { unsubChats(); unsubChats = null; }
+  if (unsubProgressDoc) { unsubProgressDoc(); unsubProgressDoc = null; }
 
   if (user) {
     clearAuthBanner();
@@ -507,8 +710,32 @@ subscribeAuth((user) => {
     userChip.classList.remove('hidden');
     userName.textContent = user.displayName || user.email?.split('@')[0] || 'Student';
     userPhoto.src = user.photoURL || SPRITES.welcome;
-    document.getElementById('uploadSaveHint').textContent = 'Signed in · Reviewers sync to your account.';
-    document.getElementById('progressSub').textContent = `Synced to ${user.email || 'your Google account'}`;
+    const hintEl = document.getElementById('uploadSaveHint');
+    if (hintEl) hintEl.textContent = 'Signed in · Reviewers sync to your account.';
+    const subEl = document.getElementById('progressSub');
+    if (subEl) subEl.textContent = `Synced to ${user.email || 'your Google account'}`;
+
+    unsubProgressDoc = subscribeUserProgressDoc(
+      user.uid,
+      (cloudData) => {
+        progress = mergeCloudProgress(progress, cloudData);
+        masteredSet = new Set(progress.masteredCards || []);
+        syncAllStudyPlans(progress, CURRICULUM);
+        saveProgress(progress, { skipCloud: true });
+        syncLevelAndBadgesUi();
+        if (currentScreen === 'home') renderHome();
+        if (currentScreen === 'dashboard') renderProgressScreen();
+      },
+      () => {}
+    );
+    // Push local progress up once on sign-in so local device work backs up immediately
+    saveUserProgressDoc(user.uid, progress).then((ok) => {
+      if (ok) {
+        progress.lastSyncedAt = Date.now();
+        saveProgress(progress, { skipCloud: true });
+        if (currentScreen === 'dashboard') renderProgressScreen();
+      }
+    });
 
     unsubResources = subscribeUserCollection('resources', user.uid, () => {}, () => {});
     unsubReviewers = subscribeUserCollection(
@@ -517,8 +744,10 @@ subscribeAuth((user) => {
       (docs) => {
         savedReviewers = docs;
         renderSavedLibrary();
+        globalSearchCtrl?.invalidateIndex();
+        syncLevelAndBadgesUi();
         if (currentScreen === 'home') renderStudyFeed();
-        if (currentScreen === 'practice') renderPracticeDeckChips();
+        if (currentScreen === 'practice') setPracticeSegment(currentPracticeSeg);
       },
       () => {}
     );
@@ -527,7 +756,7 @@ subscribeAuth((user) => {
       user.uid,
       (docs) => {
         savedAttempts = docs;
-        if (currentScreen === 'progress') renderProgressScreen();
+        if (currentScreen === 'dashboard') renderProgressScreen();
       },
       () => {}
     );
@@ -546,10 +775,13 @@ subscribeAuth((user) => {
     cloudChatSessions = [];
     authBtn.classList.remove('hidden');
     userChip.classList.add('hidden');
-    document.getElementById('uploadSaveHint').textContent = 'Sign in with Google on save to sync reviewers across devices.';
-    document.getElementById('progressSub').textContent = 'Saved locally · Sign in to sync scores across devices';
+    const hintEl = document.getElementById('uploadSaveHint');
+    if (hintEl) hintEl.textContent = 'Sign in with Google on save to sync reviewers across devices.';
+    const subEl = document.getElementById('progressSub');
+    if (subEl) subEl.textContent = 'Saved on this device · Sign in to sync across devices';
     renderSavedLibrary();
     renderChatHistoryViews();
+    if (currentScreen === 'dashboard') renderProgressScreen();
   }
 });
 
@@ -570,12 +802,14 @@ function applyTerm(termKey, notify = true) {
 
   populateUploadSubjects();
   renderQuickChips();
+  globalSearchCtrl?.syncTermFromPicker(termKey);
+  syncLevelAndBadgesUi();
+
   if (currentScreen === 'home') renderHome();
-  else if (currentScreen === 'subjects') renderSubjectsScreen();
-  else if (currentScreen === 'resources') renderResourcesScreen();
-  else if (currentScreen === 'practice') renderPracticeScreen();
-  else if (currentScreen === 'tools') renderToolsScreen();
-  else if (currentScreen === 'progress') renderProgressScreen();
+  else if (currentScreen === 'library') setLibrarySegment(currentLibrarySeg);
+  else if (currentScreen === 'practice') setPracticeSegment(currentPracticeSeg);
+  else if (currentScreen === 'lab') renderToolsScreen();
+  else if (currentScreen === 'dashboard') renderProgressScreen();
 
   if (notify) {
     playFx('hmp');
@@ -687,18 +921,9 @@ function renderExamListInto(wrap, items, emptyText) {
 }
 
 function renderExamsViews() {
-  const sorted = [...(progress.exams || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-  const upcoming = sorted.filter((ex) => formatCountdown(ex.date).diffDays >= 0);
-  renderExamListInto(
-    document.getElementById('homeExamList'),
-    (upcoming.length ? upcoming : sorted).slice(0, 3),
-    'No deadlines added yet — tap + Add to track your next quiz, midterm, or lab report.'
-  );
-  renderExamListInto(
-    document.getElementById('progExamsList'),
-    sorted,
-    'No exams or lab deadlines scheduled yet.'
-  );
+  syncAllStudyPlans(progress, CURRICULUM);
+  if (currentScreen === 'dashboard') renderProgressScreen();
+  if (currentScreen === 'home') renderHome();
 }
 
 const examModal = document.getElementById('examModal');
@@ -713,13 +938,11 @@ function openExamModal() {
   playFx('tap');
   setTimeout(() => document.getElementById('examTitleInput')?.focus(), 80);
 }
-document.getElementById('homeAddExamBtn').addEventListener('click', openExamModal);
-document.getElementById('progAddExamBtn').addEventListener('click', openExamModal);
-document.getElementById('closeExamModal').addEventListener('click', () => examModal.classList.add('hidden'));
-examModal.addEventListener('click', (e) => {
+document.getElementById('closeExamModal')?.addEventListener('click', () => examModal.classList.add('hidden'));
+examModal?.addEventListener('click', (e) => {
   if (e.target === examModal) examModal.classList.add('hidden');
 });
-document.getElementById('examForm').addEventListener('submit', (e) => {
+document.getElementById('examForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   const title = document.getElementById('examTitleInput').value.trim();
   const subj = document.getElementById('examSubjSelect').value;
@@ -730,94 +953,246 @@ document.getElementById('examForm').addEventListener('submit', (e) => {
     { id: `ex_${Date.now()}`, title: title.slice(0, 80), subj, type, date },
     ...(progress.exams || []),
   ].slice(0, 30);
+  syncAllStudyPlans(progress, CURRICULUM);
   saveProgress(progress);
   examModal.classList.add('hidden');
   playFx('berry');
   renderExamsViews();
-  showToast('Countdown saved!');
+  showToast('Exam saved & day-by-day study plan built!');
 });
 
 function renderHome() {
-  const data = CURRICULUM[currentTerm];
-  document.getElementById('homeSubtitle').textContent = `${data.name} · ${data.subjects.length} subjects ready`;
+  const data = CURRICULUM[currentTerm] || CURRICULUM.second;
+  syncAllStudyPlans(progress, CURRICULUM);
 
-  // Daily quest preview
+  const subEl = document.getElementById('homeSubtitle');
+  if (subEl) subEl.textContent = `${data.name} · ${data.subjects.length} subjects ready`;
+
+  // Next exam as one line linking to Dashboard (Part C)
+  const upcomingExams = [...(progress.exams || [])]
+    .map((ex) => ({ ex, days: daysUntilLocal(ex.date) }))
+    .filter((x) => x.days != null && x.days >= 0)
+    .sort((a, b) => a.days - b.days);
+
+  const nextExamLink = document.getElementById('homeNextExamLink');
+  if (nextExamLink) {
+    if (upcomingExams.length) {
+      const next = upcomingExams[0];
+      const when = next.days === 0 ? 'today!' : next.days === 1 ? 'tomorrow' : `in ${next.days} days`;
+      nextExamLink.textContent = `Next: ${next.ex.title} ${when} →`;
+      nextExamLink.classList.remove('hidden');
+    } else {
+      nextExamLink.classList.add('hidden');
+    }
+  }
+
+  // In-app reminder banners 7, 3, 1, 0 days before an exam (Part G)
+  const remWrap = document.getElementById('homeExamReminders');
+  if (remWrap) {
+    const banners = getExamReminderBanners(progress);
+    remWrap.classList.toggle('hidden', !banners.length);
+    remWrap.innerHTML = banners
+      .map(
+        (b) => `
+      <button type="button" class="exam-reminder-banner" data-nav="dashboard">
+        <span class="icon-tile tint-rose">${iconSvg('bell', 16)}</span>
+        <span class="min-w-0 flex-1"><strong>Exam reminder:</strong> ${b.message}</span>
+        <span class="chip-soft">View plan</span>
+      </button>`
+      )
+      .join('');
+  }
+
+  // Daily quest row in Today's plan
   const quest = getTodayQuest();
   const today = getTodayKey();
   const doneToday = Boolean(progress.completedQuests?.[today]);
   const stepSaved = doneToday ? 4 : progress.questProgress?.[today] || 0;
   const pct = doneToday ? 100 : Math.round((stepSaved / 4) * 100);
 
-  document.getElementById('homeQuestTitle').textContent = quest.topic;
-  document.getElementById('homeQuestMeta').textContent = doneToday
-    ? `${quest.subj} · Completed today!`
-    : stepSaved > 0
-      ? `${quest.subj} · Step ${stepSaved} of 4 · Tap to continue`
-      : `${quest.subj} · Guided 4-step lesson · Tap to start`;
-  document.getElementById('homeQuestRing').innerHTML = renderQuestRing(pct);
+  const qTitle = document.getElementById('homeQuestTitle');
+  const qMeta = document.getElementById('homeQuestMeta');
+  const qRing = document.getElementById('homeQuestRing');
+  if (qTitle) qTitle.textContent = `Daily quest · ${quest.topic}`;
+  if (qMeta) {
+    qMeta.textContent = doneToday
+      ? `${quest.subj} · Completed today!`
+      : stepSaved > 0
+        ? `${quest.subj} · Step ${stepSaved} of 4 · Tap to continue`
+        : `${quest.subj} · 5-min guided lesson`;
+  }
+  if (qRing) qRing.innerHTML = renderQuestRing(pct);
 
-  // Term summary strip
-  document.getElementById('termSummaryHeading').textContent = `${data.name} · ${data.subjects.length} subjects`;
-  document.getElementById('termSummaryNames').textContent = data.subjects.map((s) => s.short).join(' · ');
+  // Flashcards due row in Today's plan
+  const allCards = collectUnifiedFlashcards({
+    curriculum: CURRICULUM,
+    termKey: currentTerm,
+    reviewers: savedReviewers,
+    aiFlashcards: progress.aiFlashcards || [],
+  });
+  const dueCount = countDueCards(progress, allCards);
+  const dueMeta = document.getElementById('homeDueCardsMeta');
+  const duePill = document.getElementById('homeDueCardsPill');
+  if (dueMeta) dueMeta.textContent = dueCount > 0 ? `${dueCount} card${dueCount === 1 ? '' : 's'} due across decks & chat` : 'All caught up for today!';
+  if (duePill) duePill.textContent = dueCount > 0 ? `${dueCount} due` : 'Study';
+
+  // Next exam study plan row in Today's plan
+  const todayPlans = getTodayExamPlanItems(progress);
+  const exPlanTitle = document.getElementById('homeExamPlanTitle');
+  const exPlanMeta = document.getElementById('homeExamPlanMeta');
+  if (exPlanTitle && exPlanMeta) {
+    if (todayPlans.length) {
+      const top = todayPlans[0];
+      exPlanTitle.textContent = `${top.exam.title} · ${top.daysLeft === 0 ? 'Today' : `${top.daysLeft}d left`}`;
+      exPlanMeta.textContent = top.step.label;
+    } else {
+      exPlanTitle.textContent = 'Exam study plan';
+      exPlanMeta.textContent = 'Add an exam on Dashboard to auto-build a daily plan';
+    }
+  }
+
+  // Study time this week row
+  const weekMin = getWeeklyStudyMinutes(progress);
+  const goalMin = progress.weeklyGoalMin || 300;
+  const weekPct = Math.min(100, Math.round((weekMin / Math.max(1, goalMin)) * 100));
+  const minMeta = document.getElementById('homeStudyMinMeta');
+  const minPct = document.getElementById('homeStudyMinPct');
+  if (minMeta) minMeta.textContent = `${weekMin} / ${goalMin} min weekly goal`;
+  if (minPct) minPct.textContent = `${weekPct}%`;
+
   const streak = computeDayStreak(progress);
-  document.getElementById('homeStreakText').textContent = `${streak} day streak`;
+  const streakEl = document.getElementById('homeStreakText');
+  if (streakEl) streakEl.textContent = `${streak} day streak`;
+
+  // Continue where you left off card
+  const contWrap = document.getElementById('homeContinueList');
+  if (contWrap) {
+    const items = [];
+    if (progress.lastVisited?.label) {
+      items.push({
+        icon: progress.lastVisited.screen === 'lab-bench' ? 'flask' : 'bookOpen',
+        tint: 'tint-mint',
+        title: progress.lastVisited.label,
+        sub: progress.lastVisited.sub || 'Resume your last session',
+        onClick: () => {
+          if (progress.lastVisited.navTarget?.startsWith('exp:')) {
+            virtualLabCtrl?.launchExperiment(progress.lastVisited.navTarget.slice(4));
+          } else if (progress.lastVisited.navTarget?.startsWith('subject:')) {
+            const f = getSubjectByCode(progress.lastVisited.navTarget.slice(8));
+            if (f) openSubjectDetail(f.subject);
+          } else {
+            navigateTo(progress.lastVisited.navTarget || 'library');
+          }
+        },
+      });
+    }
+    const firstSubj = data.subjects[0];
+    items.push({
+      icon: 'flask',
+      tint: 'tint-mint',
+      title: 'Acid–base titration (3D Lab)',
+      sub: 'Guided step-by-step · 3 trials & lab report',
+      onClick: () => virtualLabCtrl?.launchExperiment('titration'),
+    });
+    if (firstSubj) {
+      items.push({
+        icon: subjectIcon(firstSubj.code),
+        tint: subjectTint(firstSubj.code),
+        title: firstSubj.short,
+        sub: `${firstSubj.code} · Notes, files & links`,
+        onClick: () => openSubjectDetail(firstSubj),
+      });
+    }
+    contWrap.innerHTML = '';
+    items.slice(0, 3).forEach((it) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'today-row';
+      btn.innerHTML = `
+        <span class="icon-tile ${it.tint}">${iconSvg(it.icon, 18)}</span>
+        <span class="min-w-0 flex-1">
+          <span class="today-row-title">${it.title}</span>
+          <span class="caption">${it.sub}</span>
+        </span>
+        <span class="chev-muted">${iconSvg('chevronRight', 18)}</span>
+      `;
+      btn.addEventListener('click', () => {
+        playFx('tap');
+        it.onClick();
+      });
+      contWrap.appendChild(btn);
+    });
+  }
 
   // Dismissible install card
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  document.getElementById('homeInstallCard').classList.toggle('hidden', isStandalone || Boolean(progress.installDismissed));
+  document.getElementById('homeInstallCard')?.classList.toggle('hidden', isStandalone || Boolean(progress.installDismissed));
 
-  renderExamsViews();
+  syncLevelAndBadgesUi();
   renderStudyFeed();
 }
 
+// Today's plan quick row listeners
+document.getElementById('homeDueCardsRow')?.addEventListener('click', () => {
+  playFx('tap');
+  currentPracticeSeg = 'flashcards';
+  navigateTo('practice');
+});
+document.getElementById('homeExamPlanRow')?.addEventListener('click', () => {
+  playFx('tap');
+  const plans = getTodayExamPlanItems(progress);
+  if (plans.length && plans[0].step.action === 'mock') {
+    currentPracticeSeg = 'mock';
+    navigateTo('practice');
+    practiceModesCtrl?.startMockForSubject(plans[0].exam.subj);
+  } else {
+    navigateTo('dashboard');
+  }
+});
+document.getElementById('homeStudyMinRow')?.addEventListener('click', () => {
+  playFx('tap');
+  document.getElementById('timerModal')?.classList.remove('hidden');
+});
+
 function renderStudyFeed() {
   const wrap = document.getElementById('studyFeedList');
+  if (!wrap) return;
   wrap.innerHTML = '';
   const dismissed = new Set(progress.dismissedFeed || []);
   const today = getTodayKey();
-  const quest = getTodayQuest();
   const items = [];
-
-  if (!progress.completedQuests?.[today]) {
-    items.push({
-      id: `feed-quest-${today}`,
-      tag: 'DAILY QUEST',
-      icon: 'sparkles',
-      tint: 'tint-blush',
-      title: `Today's 5-min quest: ${quest.topic}`,
-      body: `Master ${quest.ruleTitle} with a worked example and 3 quick questions.`,
-      cta: 'Start quest',
-      onAction: () => openDailyQuest(),
-    });
-  }
 
   if (missedQuizItems.length > 0) {
     items.push({
       id: 'feed-missed',
-      tag: 'MISSED DRILL',
+      tag: 'Missed drill',
       icon: 'refresh',
-      tint: 'tint-blush',
+      tint: 'tint-rose',
       title: `Retry ${missedQuizItems.length} missed question${missedQuizItems.length === 1 ? '' : 's'}`,
-      body: 'Turn recent mistakes into easy exam points.',
+      body: 'Turn recent mistakes into easy exam points in Practice.',
       cta: 'Drill now',
       onAction: () => {
-        activeDeckKey = 'missed';
+        currentPracticeSeg = 'missed';
         navigateTo('practice');
       },
     });
   }
 
-  if (savedReviewers.length > 0) {
-    const rev = savedReviewers[0];
+  const termFormulas = (FORMULAS[currentTerm] || FORMULAS.second || []);
+  if (Array.isArray(termFormulas) && termFormulas.length > 0) {
+    const f = termFormulas[Math.floor(Date.now() / 86400000) % termFormulas.length];
     items.push({
-      id: `feed-rev-${rev.id}`,
-      tag: 'YOUR UPLOAD',
-      icon: 'fileText',
+      id: `feed-formula-${today}-${currentTerm}`,
+      tag: 'Formula flash',
+      icon: 'sigma',
       tint: 'tint-lilac',
-      title: rev.title,
-      body: `${rev.subjectCode} · ${rev.flashcards?.length || 0} flashcards & ${rev.quizQuestions?.length || 0} quiz Qs ready.`,
-      cta: 'Open reviewer',
-      onAction: () => openGeneratedReviewer(rev),
+      title: `Formula flash: ${f.name}`,
+      body: `${f.eq || f.expr || ''} — review all formulas in Lab > Formulas.`,
+      cta: 'Open Lab > Formulas',
+      onAction: () => {
+        currentLabSeg = 'formulas';
+        navigateTo('lab');
+      },
     });
   }
 
@@ -827,12 +1202,12 @@ function renderStudyFeed() {
     const r = termRes[dayIdx];
     items.push({
       id: `feed-res-${today}-${currentTerm}`,
-      tag: 'RESOURCE OF THE DAY',
+      tag: 'Resource of the day',
       icon: resourceTypeIcon(r.type),
       tint: 'tint-mint',
       title: r.title,
-      body: `${r.subj} · ${r.type}${r.mins ? ` · ~${r.mins} min` : ''}`,
-      cta: isEmbeddableSim(r) ? 'Try it' : 'Open resource',
+      body: `${r.subj || r.subject || currentTerm} · ${r.type}`,
+      cta: isEmbeddableSim(r) ? 'Try simulation' : 'Open resource',
       onAction: () => {
         if (isEmbeddableSim(r)) openSimulation(r, 'home');
         else window.open(r.url, '_blank', 'noopener,noreferrer');
@@ -840,38 +1215,12 @@ function renderStudyFeed() {
     });
   }
 
-  const termFormulas = FORMULAS.filter((f) => f.term === currentTerm);
-  if (termFormulas.length > 0) {
-    const f = termFormulas[Math.floor(Date.now() / 86400000) % termFormulas.length];
-    items.push({
-      id: `feed-formula-${today}-${currentTerm}`,
-      tag: 'FORMULA FLASH',
-      icon: 'sigma',
-      tint: 'tint-doodle',
-      title: `Do you remember ${f.name}?`,
-      body: 'Tap to reveal the exact equation.',
-      revealExpr: f.expr,
-      revealTip: f.tip,
-    });
-  }
-
-  const streak = computeDayStreak(progress);
-  items.push({
-    id: `feed-streak-${today}`,
-    tag: 'STUDY STREAK',
-    icon: 'flame',
-    tint: 'tint-blush',
-    title: streak > 0 ? `Keep your ${streak}-day streak alive` : 'Start your study streak today',
-    body: 'Flip a flashcard, answer a quiz question, or run a calculator to log today.',
-    cta: 'View progress',
-    onAction: () => navigateTo('progress'),
-  });
-
-  const visible = items.filter((it) => !dismissed.has(it.id));
+  // Cap at most 2 study-feed cards (Part C)
+  const visible = items.filter((it) => !dismissed.has(it.id)).slice(0, 2);
   if (visible.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'surface-card center-card';
-    empty.innerHTML = `<img src="${SPRITES.celebrate}" alt="Bibble" class="mascot-md" /><div class="card-title">All caught up!</div><div class="caption">Jump into Subjects, Practice, or Tools anytime.</div>`;
+    empty.innerHTML = `<img src="${SPRITES.celebrate}" alt="Bibble" class="mascot-md" /><div class="card-title">All caught up!</div><div class="caption">Jump into Library, Practice, or the 3D Lab anytime.</div>`;
     wrap.appendChild(empty);
     return;
   }
@@ -893,22 +1242,7 @@ function renderStudyFeed() {
       <p class="caption">${it.body}</p>
     `;
 
-    if (it.revealExpr) {
-      const revealBox = document.createElement('div');
-      revealBox.className = 'formula-pill font-mono hidden';
-      revealBox.textContent = it.revealExpr;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn-secondary btn-sm';
-      btn.textContent = 'Tap to reveal formula';
-      btn.addEventListener('click', () => {
-        playFx('celebrate');
-        revealBox.classList.remove('hidden');
-        btn.textContent = it.revealTip || 'Formula revealed';
-        btn.disabled = true;
-      });
-      card.append(revealBox, btn);
-    } else if (it.cta) {
+    if (it.cta) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn-secondary btn-sm';
@@ -921,7 +1255,7 @@ function renderStudyFeed() {
       card.appendChild(btn);
     }
 
-    card.querySelector('.feed-dismiss').addEventListener('click', () => {
+    card.querySelector('.feed-dismiss')?.addEventListener('click', () => {
       progress.dismissedFeed = [...(progress.dismissedFeed || []), it.id];
       saveProgress(progress);
       card.remove();
@@ -1092,20 +1426,22 @@ document.getElementById('questNextBtn').addEventListener('click', () => {
   progress.completedQuests[today] = activeQuest.id;
   recordActivityToday(progress);
   saveProgress(progress);
+  awardXp(XP_REWARDS.dailyQuest, 'Daily quest complete');
   playFx('celebrate');
   renderQuestQuiz();
 });
 
 // =========================================================================
-// 7. SUBJECTS, SUBJECT DETAIL, FLASHCARDS & UPLOAD STUDIO
+// 7. LIBRARY (SUBJECTS, MY NOTES & RESOURCES) + SUBJECT DETAIL
 // =========================================================================
 function renderSubjectsScreen() {
   const data = CURRICULUM[currentTerm];
-  document.getElementById('subjectsTitle').textContent = data.heading;
+  const titleEl = document.getElementById('subjectsTitle');
+  if (titleEl) titleEl.textContent = `Library · ${data.name}`;
   document.getElementById('subjectsMeta').textContent =
     data.unitsBadge === '—' ? `${data.subjects.length} subjects` : data.unitsBadge;
-  document.getElementById('termUnitsChip').textContent =
-    data.unitsBadge === '—' ? 'Units: —' : data.unitsBadge;
+  const chipEl = document.getElementById('termUnitsChip');
+  if (chipEl) chipEl.textContent = data.unitsBadge === '—' ? 'Units: —' : data.unitsBadge;
 
   let totalCards = 0;
   let totalDone = 0;
@@ -1141,11 +1477,12 @@ function renderSubjectsScreen() {
 }
 
 function setSubjectSubTab(name) {
+  const safe = ['notes', 'files', 'links'].includes(name) ? name : 'notes';
   document.querySelectorAll('#screen-subject-detail .seg-btn').forEach((b) => {
-    b.classList.toggle('is-active', b.dataset.subtab === name);
+    b.classList.toggle('is-active', b.dataset.subtab === safe);
   });
-  ['notes', 'files', 'cards', 'links'].forEach((p) => {
-    document.getElementById(`subpanel-${p}`).classList.toggle('hidden', p !== name);
+  ['notes', 'files', 'links'].forEach((p) => {
+    document.getElementById(`subpanel-${p}`)?.classList.toggle('hidden', p !== safe);
   });
 }
 
@@ -1160,6 +1497,7 @@ function openSubjectDetail(subj, pushHash = true) {
   activeSubject = subj;
   fcIndex = 0;
   fcFlipped = false;
+  recordLastVisited('subject-detail', subj.short || subj.title, `${subj.code} · Notes, files & links`, `subject:${subj.code}`);
   const pack = getSubjectPack(subj.code);
 
   document.getElementById('detailCodeChip').textContent = subj.labCode
@@ -1296,84 +1634,24 @@ document.getElementById('closeHandoutPreview').addEventListener('click', () => {
 });
 
 function renderFlashcard() {
-  if (!activeSubject) return;
-  const cards = getSubjectCards(activeSubject);
-  if (!cards.length) return;
-  const card = cards[fcIndex % cards.length];
-  const key = `${activeSubject.code}#${fcIndex % cards.length}`;
-  const isMastered = masteredSet.has(key);
-
-  document.getElementById('fcCounter').textContent = `${(fcIndex % cards.length) + 1} / ${cards.length}`;
-  document.getElementById('fcSideBadge').textContent = fcFlipped ? 'ANSWER' : 'QUESTION';
-  document.getElementById('fcText').textContent = fcFlipped ? card.a : card.q;
-  document.getElementById('fcMasterLabel').textContent = isMastered ? 'Mastered' : 'Mark mastered';
+  // Flashcards consolidated into Practice > Flashcards (Part C & Part E)
 }
 
-const flashcardBtn = document.getElementById('flashcardBtn');
-flashcardBtn.addEventListener('click', () => {
-  if (!activeSubject) return;
-  fcFlipped = !fcFlipped;
-  renderFlashcard();
-  playFx(fcFlipped ? 'celebrate' : 'tap');
-  recordActivityToday(progress);
-});
-
-// Swipe gesture for flashcards
-let swipeStartX = 0;
-flashcardBtn.addEventListener('touchstart', (e) => {
-  swipeStartX = e.changedTouches[0]?.clientX || 0;
-}, { passive: true });
-flashcardBtn.addEventListener('touchend', (e) => {
-  const dx = (e.changedTouches[0]?.clientX || 0) - swipeStartX;
-  if (Math.abs(dx) > 48 && activeSubject) {
-    const len = getSubjectCards(activeSubject).length;
-    fcIndex = dx < 0 ? (fcIndex + 1) % len : (fcIndex - 1 + len) % len;
-    fcFlipped = false;
-    renderFlashcard();
-    playFx('tap');
-  }
-}, { passive: true });
-
-document.getElementById('fcPrevBtn').addEventListener('click', () => {
-  if (!activeSubject) return;
-  const len = getSubjectCards(activeSubject).length;
-  fcIndex = (fcIndex - 1 + len) % len;
-  fcFlipped = false;
-  renderFlashcard();
+document.getElementById('subjectPracticeBtn')?.addEventListener('click', () => {
   playFx('tap');
-});
-document.getElementById('fcNextBtn').addEventListener('click', () => {
-  if (!activeSubject) return;
-  const len = getSubjectCards(activeSubject).length;
-  fcIndex = (fcIndex + 1) % len;
-  fcFlipped = false;
-  renderFlashcard();
-  playFx('tap');
-});
-document.getElementById('fcMasterBtn').addEventListener('click', () => {
-  if (!activeSubject) return;
-  const len = getSubjectCards(activeSubject).length;
-  const key = `${activeSubject.code}#${fcIndex % len}`;
-  if (masteredSet.has(key)) {
-    masteredSet.delete(key);
-    playFx('tap');
-  } else {
-    masteredSet.add(key);
-    recordActivityToday(progress);
-    playFx('celebrate');
-    showToast('Card marked mastered!');
-  }
-  persistMastered();
-  renderFlashcard();
+  const code = activeSubject?.code || 'ALL';
+  currentPracticeSeg = 'flashcards';
+  practiceModesCtrl?.setSubjectFilter(code);
+  navigateTo('practice');
 });
 
-document.getElementById('subjectUploadBtn').addEventListener('click', () => {
+document.getElementById('subjectUploadBtn')?.addEventListener('click', () => {
   if (activeSubject) {
     const sel = document.getElementById('uploadSubjectSelect');
     const val = JSON.stringify({ term: currentTerm, code: activeSubject.code, title: activeSubject.title });
-    if ([...sel.options].some((o) => o.value === val)) sel.value = val;
+    if (sel && [...sel.options].some((o) => o.value === val)) sel.value = val;
   }
-  navigateTo('upload');
+  navigateTo('library-notes');
 });
 
 // Upload & Study Studio
@@ -1533,8 +1811,6 @@ document.getElementById('generateReviewerBtn').addEventListener('click', async (
 
 function openGeneratedReviewer(rev) {
   activeGeneratedReviewer = rev;
-  revFcIndex = 0;
-  revFcFlipped = false;
   document.getElementById('revSubjTag').textContent = rev.subjectCode;
   document.getElementById('revTitle').textContent = rev.title;
   document.getElementById('revSummary').textContent = rev.summary;
@@ -1548,39 +1824,23 @@ function openGeneratedReviewer(rev) {
     list.appendChild(d);
   });
 
-  renderRevFlashcard();
+  const hint = document.getElementById('revDeckHint');
+  if (hint) {
+    hint.textContent = `${(rev.flashcards || []).length} flashcards & ${(rev.quizQuestions || []).length} quiz questions are ready in Practice.`;
+  }
+
+  recordLastVisited('reviewer', rev.title, `${rev.subjectCode} · Generated reviewer`, 'library-notes');
   navigateTo('reviewer', { hash: '#reviewer' });
 }
 
-function renderRevFlashcard() {
-  const cards = activeGeneratedReviewer?.flashcards || [];
-  if (!cards.length) return;
-  const c = cards[revFcIndex % cards.length];
-  document.getElementById('revFcCounter').textContent = `${(revFcIndex % cards.length) + 1} / ${cards.length}`;
-  document.getElementById('revFcSide').textContent = revFcFlipped ? 'ANSWER' : 'QUESTION';
-  document.getElementById('revFcText').textContent = revFcFlipped ? c.a : c.q;
-}
+document.getElementById('revPracticeCardsBtn')?.addEventListener('click', () => {
+  playFx('tap');
+  currentPracticeSeg = 'flashcards';
+  practiceModesCtrl?.setSubjectFilter(activeGeneratedReviewer?.subjectCode || 'ALL');
+  navigateTo('practice');
+});
 
-document.getElementById('revFlashcardBtn').addEventListener('click', () => {
-  revFcFlipped = !revFcFlipped;
-  renderRevFlashcard();
-  playFx(revFcFlipped ? 'celebrate' : 'tap');
-});
-document.getElementById('revFcPrev').addEventListener('click', () => {
-  const len = activeGeneratedReviewer?.flashcards?.length || 1;
-  revFcIndex = (revFcIndex - 1 + len) % len;
-  revFcFlipped = false;
-  renderRevFlashcard();
-  playFx('tap');
-});
-document.getElementById('revFcNext').addEventListener('click', () => {
-  const len = activeGeneratedReviewer?.flashcards?.length || 1;
-  revFcIndex = (revFcIndex + 1) % len;
-  revFcFlipped = false;
-  renderRevFlashcard();
-  playFx('tap');
-});
-document.getElementById('revDownloadBtn').addEventListener('click', () => {
+document.getElementById('revDownloadBtn')?.addEventListener('click', () => {
   if (!activeGeneratedReviewer) return;
   const r = activeGeneratedReviewer;
   const md = [
@@ -2039,12 +2299,14 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
     if (isRight) {
       quizSessionCorrect++;
       missedQuizItems = missedQuizItems.filter((m) => m.q !== item.q);
+      awardXp(XP_REWARDS.quizCorrect);
       playFx('celebrate', document.getElementById('quizPrimaryBtn'));
     } else {
       if (!missedQuizItems.some((m) => m.q === item.q)) missedQuizItems.push(item);
       playFx('side_eye');
     }
     recordActivityToday(progress);
+    syncLevelAndBadgesUi();
     // Auto-save every 3 questions or at deck end
     if (quizSessionTotal % 3 === 0 || (quizIdx + 1) >= quizPool.length) {
       autoSaveQuizScore(item.subj);
@@ -2061,27 +2323,34 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
 });
 
 // =========================================================================
-// 10. TOOLS (12 CALCULATORS + 118-ELEMENT PERIODIC TABLE + FORMULA BANK)
+// 10. LAB (3D VIRTUAL LAB EXPERIMENTS + 12 CALCULATORS + PERIODIC + FORMULAS)
 // =========================================================================
-function setToolsSegment(seg) {
-  document.querySelectorAll('#screen-tools .seg-btn').forEach((b) => {
-    b.classList.toggle('is-active', b.dataset.toolseg === seg);
+function setToolsSegment(seg = 'experiments') {
+  currentLabSeg = ['experiments', 'calcs', 'periodic', 'formulas'].includes(seg) ? seg : 'experiments';
+  document.querySelectorAll('#screen-lab .seg-btn').forEach((b) => {
+    const active = b.dataset.toolseg === currentLabSeg;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-selected', String(active));
   });
-  document.getElementById('tools-seg-calcs').classList.toggle('hidden', seg !== 'calcs');
-  document.getElementById('tools-seg-periodic').classList.toggle('hidden', seg !== 'periodic');
-  document.getElementById('tools-seg-formulas').classList.toggle('hidden', seg !== 'formulas');
-  if (seg === 'periodic') renderPeriodicTable();
-  if (seg === 'formulas') renderFormulaBank();
+  document.getElementById('lab-seg-experiments')?.classList.toggle('hidden', currentLabSeg !== 'experiments');
+  document.getElementById('tools-seg-calcs')?.classList.toggle('hidden', currentLabSeg !== 'calcs');
+  document.getElementById('tools-seg-periodic')?.classList.toggle('hidden', currentLabSeg !== 'periodic');
+  document.getElementById('tools-seg-formulas')?.classList.toggle('hidden', currentLabSeg !== 'formulas');
+  document.getElementById('labToolSearchWrap')?.classList.toggle('hidden', currentLabSeg === 'experiments');
+
+  if (currentLabSeg === 'experiments') virtualLabCtrl?.renderLabExperimentsHub();
+  if (currentLabSeg === 'periodic') renderPeriodicTable();
+  if (currentLabSeg === 'formulas') renderFormulaBank();
 }
 
-document.querySelectorAll('#screen-tools .seg-btn').forEach((b) => {
+document.querySelectorAll('#screen-lab .seg-btn').forEach((b) => {
   b.addEventListener('click', () => {
     playFx('tap');
     setToolsSegment(b.dataset.toolseg);
   });
 });
 
-document.getElementById('toolsSearch').addEventListener('input', (e) => {
+document.getElementById('toolsSearch')?.addEventListener('input', (e) => {
   toolsSearchQuery = e.target.value;
   renderToolsScreen();
   renderPeriodicTable();
@@ -2418,6 +2687,7 @@ function runActiveCalculator(calc, silent = false) {
       progress.calcRuns = (progress.calcRuns || 0) + 1;
       recordActivityToday(progress);
       saveProgress(progress);
+      awardXp(XP_REWARDS.calcRun);
       const rc = document.getElementById('calcResultCard');
       if (rc) {
         rc.classList.remove('is-flashing');
@@ -2500,115 +2770,61 @@ function renderSavedAiCards() {
 }
 
 function renderProgressScreen() {
-  const attempts = getAllAttempts();
-  document.getElementById('statMastered').textContent = String(masteredSet.size);
-  document.getElementById('statQuizzes').textContent = String(attempts.length);
-
-  if (attempts.length) {
-    const avg = Math.round(
-      attempts.reduce((sum, a) => sum + (a.score / Math.max(1, a.total)) * 100, 0) / attempts.length
-    );
-    document.getElementById('statAvgScore').textContent = `${avg}%`;
-  } else {
-    document.getElementById('statAvgScore').textContent = '—';
-  }
-
-  document.getElementById('progMissedDesc').textContent =
-    missedQuizItems.length > 0
-      ? `${missedQuizItems.length} missed question${missedQuizItems.length === 1 ? '' : 's'} ready to drill.`
-      : 'No missed questions right now — keep practicing!';
-
-  // 4-week calendar
-  const streak = computeDayStreak(progress);
-  document.getElementById('progStreakNum').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
-  const cal = document.getElementById('streakCalendarGrid');
-  cal.innerHTML = getLast28Days(progress)
-    .map(
-      (d) => `<div class="cal-day ${d.active ? 'is-active' : ''} ${d.isToday ? 'is-today' : ''}" title="${d.key}"><span>${d.weekday}</span><span>${d.dayNum}</span></div>`
-    )
-    .join('');
-
-  // Mastery per subject
-  const termData = CURRICULUM[currentTerm];
-  document.getElementById('progTermBadge').textContent = termData.name;
-  const barsWrap = document.getElementById('subjectMasteryBars');
-  barsWrap.innerHTML = '';
-  termData.subjects.forEach((s) => {
-    const cards = getSubjectCards(s);
-    const done = cards.filter((_, idx) => masteredSet.has(`${s.code}#${idx}`)).length;
-    const pct = cards.length ? Math.round((done / cards.length) * 100) : 0;
-    const row = document.createElement('div');
-    row.className = 'stack-8';
-    row.innerHTML = `
-      <div class="section-row">
-        <span class="caption" style="color:var(--ink-plum);font-weight:700;">${s.short}</span>
-        <span class="caption-berry">${done}/${cards.length} (${pct}%)</span>
-      </div>
-      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-    `;
-    barsWrap.appendChild(row);
-  });
-
-  // Quiz score history SVG line chart
-  renderScoreChart(attempts);
-
-  // StudyBibble v3 Progress Modules: Chat History, Saved AI Flashcards, Exam Countdown
-  renderChatHistoryViews();
-  renderSavedAiCards();
-  renderExamsViews();
-
-  // Badges
-  const badges = computeBadges(progress, attempts.length);
-  const badgeWrap = document.getElementById('badgesGrid');
-  badgeWrap.innerHTML = '';
-  badges.forEach((b) => {
-    const card = document.createElement('div');
-    card.className = `surface-card badge-card ${b.earned ? 'is-earned' : ''}`;
-    card.innerHTML = `
-      <div class="row-between">
-        <span class="icon-tile ${b.tint}">${iconSvg(b.icon, 20)}</span>
-        ${b.earned ? `<span class="chip-soft">Earned</span>` : `<span class="caption">Locked</span>`}
-      </div>
-      <div class="card-title">${b.name}</div>
-      <div class="caption">${b.desc}</div>
-    `;
-    badgeWrap.appendChild(card);
+  const root = document.getElementById('dashboardRoot');
+  if (!root) return;
+  syncAllStudyPlans(progress, CURRICULUM);
+  renderDashboardView({
+    root,
+    progress,
+    currentTerm,
+    currentUser,
+    userReviewers: savedReviewers,
+    allAttempts: getAllAttempts(),
+    missedQuestions: missedQuizItems,
+    callbacks: {
+      showToast,
+      onRefresh: () => renderProgressScreen(),
+      onOpenPractice: (seg = 'flashcards', subj = null) => {
+        playFx('tap');
+        currentPracticeSeg = seg;
+        if (subj) practiceModesCtrl?.setSubjectFilter(subj);
+        navigateTo('practice');
+      },
+      onAddExam: () => openExamModal(),
+      onDeleteExam: (examId) => {
+        progress.exams = (progress.exams || []).filter((x) => x.id !== examId);
+        syncAllStudyPlans(progress, CURRICULUM);
+        saveProgress(progress);
+        playFx('tap');
+        renderProgressScreen();
+        showToast('Exam removed');
+      },
+      onOpenLab: (seg = 'experiments') => {
+        playFx('tap');
+        currentLabSeg = seg;
+        navigateTo('lab');
+      },
+      onOpenLabReport: (run) => {
+        playFx('tap');
+        virtualLabCtrl?.openSavedLabReport(run);
+      },
+      onOpenElement: (z) => {
+        playFx('tap');
+        currentLabSeg = 'periodic';
+        navigateTo('lab');
+        openElementPopupByZ(z);
+      },
+      onOpenChatHistory: () => {
+        openTalkSheet();
+        const drawer = document.getElementById('chatHistoryDrawer');
+        if (drawer) {
+          drawer.classList.remove('hidden');
+          renderChatHistoryViews();
+        }
+      },
+    },
   });
 }
-
-function renderScoreChart(attempts) {
-  const wrap = document.getElementById('scoreChartWrap');
-  const recent = [...attempts].slice(0, 10).reverse();
-  if (recent.length < 2) {
-    wrap.innerHTML = `<div class="caption">Complete at least 2 practice quizzes to see your score trend chart.</div>`;
-    return;
-  }
-  const W = 320;
-  const H = 120;
-  const pad = 18;
-  const pts = recent.map((a, idx) => {
-    const x = pad + (idx / (recent.length - 1)) * (W - pad * 2);
-    const pct = Math.min(100, Math.max(0, (a.score / Math.max(1, a.total)) * 100));
-    const y = H - pad - (pct / 100) * (H - pad * 2);
-    return { x, y, pct: Math.round(pct) };
-  });
-  const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  wrap.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" width="100%" height="120" role="img" aria-label="Quiz score percentage trend">
-      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="var(--border-soft)" stroke-width="1" />
-      <line x1="${pad}" y1="${H / 2}" x2="${W - pad}" y2="${H / 2}" stroke="var(--bg-lilac)" stroke-width="1" stroke-dasharray="4 4" />
-      <polyline fill="none" stroke="var(--accent-berry)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
-      ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="var(--accent-berry)" stroke="var(--bg-surface)" stroke-width="1.5"><title>${p.pct}%</title></circle>`).join('')}
-    </svg>
-  `;
-}
-
-document.getElementById('progDrillBtn').addEventListener('click', () => {
-  activeDeckKey = missedQuizItems.length > 0 ? 'missed' : 'all';
-  buildQuizDeckPool();
-  navigateTo('practice');
-});
-document.getElementById('progOpenChatBtn').addEventListener('click', () => openTalkSheet());
 
 // =========================================================================
 // 12. TALK TO BIBBLE (GEMINI AI INSIDE BIBBLE'S WINDOW + FAIRYTOPIA VOICES)
@@ -2872,16 +3088,21 @@ function syncResponsiveSlots(isDesktop = desktopLayoutMq.matches) {
   const brandBtnEl = document.getElementById('brandBtn');
   const termSelEl = document.getElementById('termSelect');
   const topAvatarEl = document.getElementById('topAvatarBtn');
+  const searchHostEl = document.getElementById('globalSearchHost');
 
   const brandTarget = document.getElementById(isDesktop ? 'sidebarBrandSlot' : 'mobileBrandSlot');
   const termTarget = document.getElementById(isDesktop ? 'sidebarTermSlot' : 'mobileTermSlot');
   const acctTarget = document.getElementById(isDesktop ? 'sidebarAccountSlot' : 'mobileAccountSlot');
+  const searchTarget = document.getElementById(isDesktop ? 'desktopSearchSlot' : 'mobileSearchSlot');
 
   if (brandBtnEl && brandTarget && brandBtnEl.parentElement !== brandTarget) {
     brandTarget.appendChild(brandBtnEl);
   }
   if (termSelEl && termTarget && termSelEl.parentElement !== termTarget) {
     termTarget.appendChild(termSelEl);
+  }
+  if (searchHostEl && searchTarget && searchHostEl.parentElement !== searchTarget) {
+    searchTarget.appendChild(searchHostEl);
   }
   if (acctTarget) {
     [authBtn, userChip, topAvatarEl].forEach((node) => {
@@ -3752,6 +3973,18 @@ document.getElementById('chatForm').addEventListener('submit', (e) => {
 let pomoSeconds = 25 * 60;
 let pomoTimer = null;
 let pomoIsBreak = false;
+let pomoFocusElapsedSec = 0;
+
+function flushFocusMinutes() {
+  const wholeMins = Math.floor(pomoFocusElapsedSec / 60);
+  if (wholeMins > 0) {
+    pomoFocusElapsedSec -= wholeMins * 60;
+    logStudyMinutes(progress, wholeMins);
+    awardXp(wholeMins * XP_REWARDS.focusMin);
+    if (currentScreen === 'dashboard') renderProgressScreen();
+    if (currentScreen === 'home') renderHome();
+  }
+}
 
 function updatePomoUI() {
   const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
@@ -3776,6 +4009,7 @@ document.getElementById('pomoStartBtn').addEventListener('click', (e) => {
   if (pomoTimer) {
     clearInterval(pomoTimer);
     pomoTimer = null;
+    flushFocusMinutes();
     e.currentTarget.textContent = 'Resume';
     updatePomoUI();
     return;
@@ -3785,14 +4019,19 @@ document.getElementById('pomoStartBtn').addEventListener('click', (e) => {
   pomoTimer = setInterval(() => {
     if (pomoSeconds > 0) {
       pomoSeconds--;
+      if (!pomoIsBreak) {
+        pomoFocusElapsedSec++;
+        if (pomoFocusElapsedSec >= 60) flushFocusMinutes();
+      }
       updatePomoUI();
     } else {
       clearInterval(pomoTimer);
       pomoTimer = null;
+      if (!pomoIsBreak) flushFocusMinutes();
       document.getElementById('pomoStartBtn').textContent = 'Start';
       updatePomoUI();
       playFx('sleepy');
-      showToast('Time is up! Hydrate and take a 5-minute break.');
+      showToast(pomoIsBreak ? 'Break over — ready for another focus sprint!' : '25-min focus logged! +XP earned. Hydrate and take a 5-min break.');
     }
   }, 1000);
   updatePomoUI();
@@ -3801,6 +4040,7 @@ document.getElementById('pomoStartBtn').addEventListener('click', (e) => {
 document.getElementById('pomoBreakBtn').addEventListener('click', (e) => {
   clearInterval(pomoTimer);
   pomoTimer = null;
+  flushFocusMinutes();
   pomoIsBreak = !pomoIsBreak;
   pomoSeconds = pomoIsBreak ? 5 * 60 : 25 * 60;
   document.getElementById('pomoLabel').textContent = pomoIsBreak ? 'HYDRATION BREAK' : 'FOCUS TIMER';
@@ -3813,6 +4053,7 @@ document.getElementById('pomoBreakBtn').addEventListener('click', (e) => {
 document.getElementById('pomoResetBtn').addEventListener('click', () => {
   clearInterval(pomoTimer);
   pomoTimer = null;
+  flushFocusMinutes();
   pomoSeconds = pomoIsBreak ? 5 * 60 : 25 * 60;
   document.getElementById('pomoStartBtn').textContent = 'Start';
   updatePomoUI();
@@ -3861,14 +4102,14 @@ window.addEventListener('appinstalled', () => {
   showToast('StudyBibble installed!');
 });
 
-document.getElementById('homeInstallBtn').addEventListener('click', openInstallFlow);
-document.getElementById('settingsInstallBtn').addEventListener('click', openInstallFlow);
-document.getElementById('nativeInstallBtn').addEventListener('click', openInstallFlow);
-document.getElementById('closeInstallModal').addEventListener('click', () => installModal.classList.add('hidden'));
-installModal.addEventListener('click', (e) => {
+document.getElementById('homeInstallBtn')?.addEventListener('click', openInstallFlow);
+document.getElementById('settingsInstallBtn')?.addEventListener('click', openInstallFlow);
+document.getElementById('nativeInstallBtn')?.addEventListener('click', openInstallFlow);
+document.getElementById('closeInstallModal')?.addEventListener('click', () => installModal.classList.add('hidden'));
+installModal?.addEventListener('click', (e) => {
   if (e.target === installModal) installModal.classList.add('hidden');
 });
-document.getElementById('copyAppLinkBtn').addEventListener('click', () => {
+document.getElementById('copyAppLinkBtn')?.addEventListener('click', () => {
   if (navigator.clipboard) navigator.clipboard.writeText('https://bibble-cheme-hub.cloud.run').catch(() => {});
   playFx('celebrate');
   showToast('Link copied! Paste in Safari or Chrome.');
@@ -3881,15 +4122,91 @@ if ('serviceWorker' in navigator) {
 }
 
 // =========================================================================
-// 15. INIT
+// 15. INIT V2 CONTROLLERS & STARTUP
 // =========================================================================
+practiceModesCtrl = createPracticeModesController({
+  getProgress: () => progress,
+  getCurrentTerm: () => currentTerm,
+  getUserReviewers: () => savedReviewers,
+  getMissedQuestions: () => missedQuizItems,
+  addMissedQuestion: (q) => {
+    if (q && !missedQuizItems.some((m) => m.q === q.q)) missedQuizItems.push(q);
+  },
+  removeMissedQuestion: (qText) => {
+    missedQuizItems = missedQuizItems.filter((m) => m.q !== qText);
+  },
+  playFx,
+  awardXp,
+  showToast,
+  onStatsChanged: () => {
+    masteredSet = new Set(progress.masteredCards || []);
+    syncLevelAndBadgesUi();
+  },
+});
+
+virtualLabCtrl = createVirtualLabController({
+  getProgress: () => progress,
+  playFx,
+  awardXp,
+  showToast,
+  openSimViewer: (title, url) => openSimulation({ title, url }, 'lab'),
+  openCalculator: (id) => openCalculator(id),
+  navigateTo,
+  onStatsChanged: () => syncLevelAndBadgesUi(),
+});
+
+globalSearchCtrl = createGlobalSearchController({
+  getProgress: () => progress,
+  getCurrentTerm: () => currentTerm,
+  getUserReviewers: () => savedReviewers,
+  playFx,
+  onSelectResult: (item) => {
+    const p = item?.payload;
+    if (!p) return;
+    if (p.kind === 'element') {
+      currentLabSeg = 'periodic';
+      navigateTo('lab');
+      openElementPopupByZ(p.z);
+    } else if (p.kind === 'calculator') {
+      openCalculator(p.id);
+    } else if (p.kind === 'experiment') {
+      recordLastVisited('lab-bench', item.title, '3D Virtual Lab', `exp:${p.id}`);
+      virtualLabCtrl.launchExperiment(p.id);
+    } else if (p.kind === 'subject') {
+      const found = getSubjectByCode(p.code);
+      if (found) {
+        if (found.termKey !== currentTerm) applyTerm(found.termKey, false);
+        openSubjectDetail(found.subject);
+        if (p.subtab) setSubjectSubTab(p.subtab);
+      }
+    } else if (p.kind === 'reviewer' && p.reviewer) {
+      openGeneratedReviewer(p.reviewer);
+    } else if (p.kind === 'flashcard') {
+      currentPracticeSeg = 'flashcards';
+      practiceModesCtrl.setSubjectFilter(p.subj || 'ALL');
+      navigateTo('practice');
+    } else if (p.kind === 'formula') {
+      toolsSearchQuery = p.query || '';
+      const tInput = document.getElementById('toolsSearch');
+      if (tInput) tInput.value = toolsSearchQuery;
+      currentLabSeg = 'formulas';
+      navigateTo('lab');
+    } else if (p.kind === 'resource' && p.resource) {
+      if (isEmbeddableSim(p.resource)) openSimulation(p.resource, 'library');
+      else window.open(p.resource.url, '_blank', 'noopener,noreferrer');
+    } else if (p.kind === 'screen') {
+      navigateTo(p.screen);
+    }
+  },
+});
+
 hydrateStaticIcons();
 populateUploadSubjects();
 renderQuickChips();
 renderSavedLibrary();
 renderChatHistoryViews();
-renderSavedAiCards();
-renderExamsViews();
+syncAllStudyPlans(progress, CURRICULUM);
+syncLevelAndBadgesUi();
 appendChat(
   'bibble',
   'Hmp-hmp! Welcome to **StudyBibble**! Ask me **anything** — molar mass, balanced equations, weak acid `pH`, calculus, Taglish explanations, attach a file/photo, or tap my face for Fairytopia voices!',

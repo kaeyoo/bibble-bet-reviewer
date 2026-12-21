@@ -32,42 +32,48 @@
     <!-- FULL-HEIGHT LEFT SIDEBAR (Desktop >=1024px) · Transparent wrapper on Mobile (<1024px) -->
     <aside id="appSidebar" class="app-sidebar" aria-label="StudyBibble navigation">
       <div id="sidebarBrandSlot" class="sidebar-brand-slot desk-only"></div>
+      <button id="sidebarLevelPill" class="sidebar-level-pill desk-only" data-nav="dashboard" type="button" aria-label="View Bibble level and XP on Dashboard">
+        <span data-ico="sparkles"></span>
+        <span id="sidebarLevelText">Level 1 · 0 XP</span>
+      </button>
       <div id="sidebarTermSlot" class="sidebar-term-slot desk-only"></div>
 
-      <!-- PRIMARY NAVIGATION (Bottom Tab Bar on Mobile, Vertical Nav inside Sidebar on Desktop >=1024px) -->
+      <!-- PRIMARY NAVIGATION (5 v2 Tabs: Home, Library, Practice, Lab, Dashboard) -->
       <nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
         <button class="tab-btn is-active" data-tab="home" type="button">
           <span class="tab-ico" data-ico="home"></span>
           <span class="tab-lbl">Home</span>
         </button>
-        <button class="tab-btn" data-tab="subjects" type="button">
-          <span class="tab-ico" data-ico="bookOpen"></span>
-          <span class="tab-lbl">Subjects</span>
+        <button class="tab-btn" data-tab="library" type="button">
+          <span class="tab-ico" data-ico="library"></span>
+          <span class="tab-lbl">Library</span>
         </button>
         <button class="tab-btn" data-tab="practice" type="button">
           <span class="tab-ico" data-ico="zap"></span>
           <span class="tab-lbl">Practice</span>
+          <span id="navPracticeDueBadge" class="nav-due-badge hidden" aria-label="Flashcards due">0</span>
         </button>
-        <button class="tab-btn" data-tab="tools" type="button">
-          <span class="tab-ico" data-ico="calculator"></span>
-          <span class="tab-lbl">Tools</span>
+        <button class="tab-btn" data-tab="lab" type="button">
+          <span class="tab-ico" data-ico="flask"></span>
+          <span class="tab-lbl">Lab</span>
         </button>
-        <button class="tab-btn" data-tab="progress" type="button">
-          <span class="tab-ico" data-ico="trendingUp"></span>
-          <span class="tab-lbl">Progress</span>
+        <button class="tab-btn" data-tab="dashboard" type="button">
+          <span class="tab-ico" data-ico="grid"></span>
+          <span class="tab-lbl">Dashboard</span>
         </button>
       </nav>
 
       <div class="sidebar-spacer desk-only" aria-hidden="true"></div>
 
-      <!-- Bibble's Corner Mini Card (Desktop Sidebar) -->
+      <!-- Bibble's Corner Mini Card (Desktop Sidebar, displays unlocked level accessory) -->
       <button id="sidebarTalkCard" class="sidebar-bibble-card desk-only" type="button" aria-label="Talk to Bibble">
         <span class="sidebar-bibble-thumb">
-          <img src="/sprites/bibble_welcome_flask.png" alt="" aria-hidden="true" />
+          <img id="sidebarBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="" aria-hidden="true" />
+          <span id="sidebarBibbleAcc" class="bibble-acc-layer" aria-hidden="true"></span>
         </span>
         <span class="sidebar-bibble-copy">
           <span class="sidebar-bibble-title">Bibble's corner</span>
-          <span class="sidebar-bibble-sub">Stuck? Ask Bibble</span>
+          <span id="sidebarBibbleSub" class="sidebar-bibble-sub">Stuck? Ask Bibble</span>
         </span>
       </button>
 
@@ -75,9 +81,9 @@
       <div class="sidebar-meadow desk-only" aria-hidden="true"></div>
     </aside>
 
-    <!-- RIGHT WORKSPACE PANE (Sticky Top Bar + Mobile Context Bar + Main Content) -->
+    <!-- RIGHT WORKSPACE PANE (Sticky Top Bar + Mobile Search & Context Bar + Main Content) -->
     <div class="app-workspace">
-      <!-- TOP APP BAR (Mobile: 56px sticky with logo; Desktop >=1024px: 64px slim translucent bar, actions right) -->
+      <!-- TOP APP BAR (Mobile: 56px sticky with logo; Desktop >=1024px: 64px bar with Global Search + actions) -->
       <header class="top-bar">
         <div class="top-bar-inner">
           <div id="mobileBrandSlot" class="mobile-brand-slot">
@@ -85,6 +91,54 @@
               <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="StudyBibble" /></span>
               <span class="brand-title">StudyBibble</span>
             </button>
+          </div>
+
+          <!-- Global Search Host (moves between #desktopSearchSlot and #mobileSearchSlot so zero duplicate IDs) -->
+          <div id="desktopSearchSlot" class="desktop-search-slot desk-only">
+            <div id="globalSearchHost" class="gsearch-host">
+              <div id="globalSearchBar" class="gsearch-bar" role="combobox" aria-expanded="false" aria-owns="globalSearchPanel" aria-haspopup="listbox">
+                <span class="gsearch-ico" data-ico="search"></span>
+                <div id="globalSearchActiveChips" class="gsearch-inline-chips"></div>
+                <input
+                  id="globalSearchInput"
+                  class="gsearch-input"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Search subjects, notes, cards, formulas, calculators, elements, experiments…"
+                  aria-label="Global search across StudyBibble"
+                />
+                <button id="globalSearchClearBtn" class="gsearch-clear-btn hidden" type="button" aria-label="Clear search">
+                  <span data-ico="x"></span>
+                </button>
+                <kbd class="gsearch-kbd desk-only" aria-hidden="true">Ctrl K</kbd>
+              </div>
+              <div id="globalSearchPanel" class="gsearch-panel hidden" role="region" aria-label="Search results">
+                <div class="gsearch-mobile-head mob-only">
+                  <span class="card-title">Search StudyBibble</span>
+                  <button id="globalSearchCloseMob" class="icon-sq-btn" type="button" aria-label="Close search"><span data-ico="x"></span></button>
+                </div>
+                <div id="globalSearchTypeChips" class="gsearch-type-chips" role="tablist" aria-label="Filter by result type"></div>
+                <div class="gsearch-filter-row">
+                  <label class="gsearch-dd-wrap">
+                    <span class="gsearch-dd-label">Term:</span>
+                    <select id="globalSearchTermFilter" class="gsearch-dd-select" aria-label="Filter results by term">
+                      <option value="all">All terms</option>
+                      <option value="first">First Term</option>
+                      <option value="second">Second Term</option>
+                      <option value="third">Third Term</option>
+                    </select>
+                  </label>
+                  <label class="gsearch-dd-wrap">
+                    <span class="gsearch-dd-label">Subject:</span>
+                    <select id="globalSearchSubjFilter" class="gsearch-dd-select" aria-label="Filter results by subject">
+                      <option value="all">All subjects</option>
+                    </select>
+                  </label>
+                  <button id="globalSearchResetFilters" class="link-btn gsearch-reset-btn hidden" type="button">Clear filters</button>
+                </div>
+                <div id="globalSearchResults" class="gsearch-results" role="listbox"></div>
+              </div>
+            </div>
           </div>
 
           <div class="top-bar-actions">
@@ -99,6 +153,9 @@
           </div>
         </div>
       </header>
+
+      <!-- MOBILE GLOBAL SEARCH SLOT (non-sticky, full width directly under top bar on <1024px) -->
+      <div id="mobileSearchSlot" class="mobile-search-slot mob-only"></div>
 
       <!-- CONTEXT ROW (Mobile/Tablet <1024px non-sticky 48px; hidden on Desktop >=1024px where controls live in sidebar) -->
       <div class="context-bar">
@@ -135,13 +192,19 @@
 
       <!-- MAIN CONTENT COLUMN -->
       <main id="appMain" class="app-main">
-      <!-- ==================== 1. HOME SCREEN ==================== -->
+      <!-- ==================== 1. HOME ("TODAY") SCREEN ==================== -->
       <section id="screen-home" class="screen">
         <header class="page-head">
           <div class="overline">Your Chem Eng study buddy</div>
           <h1 class="page-title">Hi, lab fairy!</h1>
-          <p id="homeSubtitle" class="page-sub">Second Term · 6 subjects ready</p>
+          <div class="home-sub-row">
+            <p id="homeSubtitle" class="page-sub">Second Term · 6 subjects ready</p>
+            <button id="homeNextExamLink" class="home-exam-inline hidden" data-nav="dashboard" type="button"></button>
+          </div>
         </header>
+
+        <!-- Exam Reminder Banners (7, 3, 1, 0 days before an exam) -->
+        <div id="homeExamReminders" class="stack-8 hidden"></div>
 
         <!-- Dismissible Install App Card (hidden once installed or dismissed) -->
         <div id="homeInstallCard" class="surface-card install-banner hidden">
@@ -181,90 +244,67 @@
           </button>
         </div>
 
-        <!-- Daily Quest Card -->
-        <button id="homeQuestCard" class="surface-card quest-banner" type="button">
-          <div class="quest-banner-left">
-            <div id="homeQuestRing" class="quest-ring"></div>
-            <div class="min-w-0 flex-1">
-              <div class="overline">Daily quest · 5 min</div>
-              <div id="homeQuestTitle" class="card-title">Acid–Base Buffers &amp; Dilutions</div>
-              <div id="homeQuestMeta" class="caption">Step 1 of 4 · Tap to start</div>
+        <!-- Today's Plan + Continue Where You Left Off -->
+        <div class="today-grid">
+          <div class="surface-card stack-10">
+            <div class="section-row">
+              <h2 class="section-title">Today's plan</h2>
+              <span id="homeStreakChip" class="streak-chip"><span data-ico="flame"></span><span id="homeStreakText">0 day streak</span></span>
             </div>
-          </div>
-          <span class="chev-muted" data-ico="chevronRight"></span>
-        </button>
 
-        <!-- Study Modules Grid (2 cols <1280px, 3 cols >=1280px) -->
-        <div class="section-block">
-          <h2 class="section-title">Study modules</h2>
-          <div class="grid-2-fixed modules-grid">
-            <button class="module-tile" data-nav="subjects" type="button">
-              <span class="icon-tile tint-lilac" data-ico="bookOpen"></span>
-              <span class="card-title">Subjects</span>
-              <span class="caption">Notes, files &amp; cards</span>
-            </button>
-            <button class="module-tile" data-nav="tools" type="button">
-              <span class="icon-tile tint-mint" data-ico="calculator"></span>
-              <span class="card-title">Chem Eng Tools</span>
-              <span class="caption">12 solvers &amp; Periodic</span>
-            </button>
-            <button class="module-tile" data-nav="upload" type="button">
-              <span class="icon-tile tint-rose" data-ico="upload"></span>
-              <span class="card-title">Upload &amp; Study</span>
-              <span class="caption">PDF/DOCX to quiz</span>
-            </button>
-            <button class="module-tile" data-nav="practice" type="button">
-              <span class="icon-tile tint-lilac" data-ico="zap"></span>
-              <span class="card-title">Practice</span>
-              <span class="caption">Decks &amp; missed drill</span>
-            </button>
-            <button class="module-tile" data-nav="formulas" type="button">
-              <span class="icon-tile tint-mint" data-ico="sigma"></span>
-              <span class="card-title">Formulas</span>
-              <span class="caption">Equations &amp; CAD</span>
-            </button>
-            <button class="module-tile" data-nav="resources" type="button">
-              <span class="icon-tile tint-rose" data-ico="link"></span>
-              <span class="card-title">Resources</span>
-              <span class="caption">89 guides &amp; labs</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Upcoming Exam & Lab Deadlines Countdown -->
-        <div class="surface-card stack-12">
-          <div class="section-row">
-            <div class="row-gap-8">
-              <span class="icon-tile tint-blush" data-ico="calendar"></span>
-              <div>
-                <div class="card-title">Upcoming exams &amp; labs</div>
-                <div class="caption">Stay ahead of quiz &amp; report dates</div>
+            <button id="homeQuestCard" class="today-row" type="button">
+              <div id="homeQuestRing" class="quest-ring quest-ring-sm"></div>
+              <div class="min-w-0 flex-1">
+                <div class="today-row-title" id="homeQuestTitle">Daily quest · 5 min</div>
+                <div id="homeQuestMeta" class="caption">Step 1 of 4 · Tap to start</div>
               </div>
-            </div>
-            <button id="homeAddExamBtn" class="btn-secondary btn-sm" type="button">+ Add</button>
+              <span class="chev-muted" data-ico="chevronRight"></span>
+            </button>
+
+            <button id="homeDueCardsRow" class="today-row" type="button">
+              <span class="icon-tile tint-lilac" data-ico="zap"></span>
+              <div class="min-w-0 flex-1">
+                <div class="today-row-title">Smart flashcards due</div>
+                <div id="homeDueCardsMeta" class="caption">0 cards due today</div>
+              </div>
+              <span id="homeDueCardsPill" class="chip-soft">Review</span>
+            </button>
+
+            <button id="homeExamPlanRow" class="today-row" type="button">
+              <span class="icon-tile tint-rose" data-ico="calendar"></span>
+              <div class="min-w-0 flex-1">
+                <div id="homeExamPlanTitle" class="today-row-title">Exam study plan</div>
+                <div id="homeExamPlanMeta" class="caption">Add an exam on Dashboard to build a daily plan</div>
+              </div>
+              <span class="chev-muted" data-ico="chevronRight"></span>
+            </button>
+
+            <button id="homeStudyMinRow" class="today-row" type="button">
+              <span class="icon-tile tint-mint" data-ico="clock"></span>
+              <div class="min-w-0 flex-1">
+                <div class="today-row-title">Study time this week</div>
+                <div id="homeStudyMinMeta" class="caption">0 / 300 min goal</div>
+              </div>
+              <span id="homeStudyMinPct" class="chip-soft font-mono">0%</span>
+            </button>
           </div>
-          <div id="homeExamList" class="stack-8"></div>
+
+          <div class="surface-card stack-10">
+            <div class="section-row">
+              <h2 class="section-title">Continue where you left off</h2>
+              <span id="homeLevelMini" class="chip-soft">Lv 1</span>
+            </div>
+            <div id="homeContinueList" class="stack-8"></div>
+          </div>
         </div>
 
-        <!-- Dynamic Study Feed -->
+        <!-- Dynamic Study Feed (capped at 2 cards) -->
         <div class="section-block">
           <div class="section-row">
             <h2 class="section-title">Study feed</h2>
             <span class="caption">Personalised for your term</span>
           </div>
           <div id="studyFeedList" class="stack-12"></div>
-        </div>
-
-        <!-- Term Summary Strip -->
-        <div class="surface-card term-summary-strip">
-          <div class="min-w-0 flex-1">
-            <div id="termSummaryHeading" class="card-title">Second Term · 6 subjects</div>
-            <div id="termSummaryNames" class="caption"></div>
-          </div>
-          <div class="streak-chip">
-            <span data-ico="flame"></span>
-            <span id="homeStreakText">0 day streak</span>
-          </div>
         </div>
       </section>
 
@@ -341,59 +381,118 @@
         </div>
       </section>
 
-      <!-- ==================== 2. SUBJECTS SCREEN ==================== -->
-      <section id="screen-subjects" class="screen hidden">
+      <!-- ==================== 2. LIBRARY SCREEN (Subjects | My notes | Resources) ==================== -->
+      <section id="screen-library" class="screen hidden">
         <header class="page-head">
           <div class="overline">Your study library</div>
-          <h1 id="subjectsTitle" class="page-title">Second Term Subjects</h1>
+          <h1 id="subjectsTitle" class="page-title">Library</h1>
           <p id="subjectsMeta" class="page-sub">SY 2627 · 16 Units (+3 NSTP)</p>
         </header>
 
-        <div class="action-chip-row">
+        <!-- Library Segmented Tabs: Subjects | My notes | Resources -->
+        <div class="seg-control seg-3" role="tablist" aria-label="Library sections">
+          <button class="seg-btn is-active" data-libseg="subjects" type="button" role="tab" aria-selected="true">Subjects</button>
+          <button class="seg-btn" data-libseg="notes" type="button" role="tab" aria-selected="false">My notes</button>
+          <button class="seg-btn" data-libseg="resources" type="button" role="tab" aria-selected="false">Resources (<span id="resCountChip">89</span>)</button>
+        </div>
+
+        <!-- Segment 1: Subjects -->
+        <div id="lib-seg-subjects" class="stack-16">
           <span id="termUnitsChip" class="chip-soft hidden">16 Units (+3 NSTP)</span>
-          <button class="btn-secondary btn-sm" data-nav="upload" type="button">
-            <span data-ico="upload"></span>
-            <span>Upload notes</span>
-          </button>
-          <button class="outline-chip-btn btn-sm" data-nav="resources" type="button">
-            <span data-ico="link"></span>
-            <span>All 89 resources</span>
-          </button>
+          <!-- Term Flashcard Mastery -->
+          <div class="surface-card stack-8">
+            <div class="section-row">
+              <span class="card-title">Term Flashcard Mastery</span>
+              <span id="masteryLabel" class="caption-berry">0 / 36 mastered (0%)</span>
+            </div>
+            <div class="progress-track"><div id="masteryFill" class="progress-fill"></div></div>
+          </div>
+
+          <!-- Grid of Subject Tiles -->
+          <div id="subjectGrid" class="grid-2-fixed modules-grid"></div>
         </div>
 
-        <!-- Term Flashcard Mastery -->
-        <div class="surface-card stack-8">
-          <div class="section-row">
-            <span class="card-title">Term Flashcard Mastery</span>
-            <span id="masteryLabel" class="caption-berry">0 / 36 mastered (0%)</span>
+        <!-- Segment 2: My Notes (Upload & Study + Saved Reviewers) -->
+        <div id="lib-seg-notes" class="stack-16 hidden">
+          <div class="surface-card stack-12">
+            <div>
+              <div class="overline">Upload &amp; study studio</div>
+              <h2 class="section-title">Plant a handout</h2>
+              <p class="caption">Turn any PDF, DOCX, TXT or MD file into flashcards and a practice quiz.</p>
+            </div>
+
+            <div class="field-group">
+              <label for="uploadSubjectSelect" class="field-label">Subject</label>
+              <select id="uploadSubjectSelect" class="bet-select"></select>
+            </div>
+
+            <div id="customSubjectRow" class="grid-2-inputs hidden">
+              <div class="field-group">
+                <label for="customSubjCode" class="field-label">Custom subject code</label>
+                <input id="customSubjCode" class="bet-input" type="text" maxlength="40" placeholder="e.g. CHET201-T" />
+              </div>
+              <div class="field-group">
+                <label for="customSubjTitle" class="field-label">Custom subject title</label>
+                <input id="customSubjTitle" class="bet-input" type="text" maxlength="140" placeholder="e.g. Process Principles" />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="uploadTitleInput" class="field-label">Resource title</label>
+              <input id="uploadTitleInput" class="bet-input" type="text" maxlength="160" placeholder="e.g. Week 4 Buffer &amp; Titration Slides" />
+            </div>
+
+            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop a PDF, DOCX, TXT or MD file">
+              <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json" class="hidden" />
+              <span class="icon-tile tint-lilac" data-ico="upload"></span>
+              <div class="card-title">Drop a PDF, DOCX, TXT or MD · max 6 MB</div>
+              <div id="uploadFileStatus" class="caption">Tap to browse your files</div>
+            </div>
+
+            <div class="field-group">
+              <div class="section-row">
+                <label for="uploadContentInput" class="field-label">Notes or extracted text</label>
+                <button id="loadSampleNotesBtn" class="link-btn" type="button">Try sample notes</button>
+              </div>
+              <textarea id="uploadContentInput" class="bet-textarea" rows="5" maxlength="38000" placeholder="Paste lecture notes, definitions (Term: definition), or formulas..."></textarea>
+            </div>
+
+            <div class="row-between">
+              <div id="uploadSaveHint" class="caption">Sign in with Google on save to sync reviewers across devices.</div>
+              <button id="generateReviewerBtn" class="btn-primary btn-sm" type="button">
+                <span data-ico="sparkles"></span>
+                <span>Generate reviewer + quiz</span>
+              </button>
+            </div>
           </div>
-          <div class="progress-track"><div id="masteryFill" class="progress-fill"></div></div>
+
+          <div class="section-block">
+            <div class="section-row">
+              <h2 class="section-title">Saved reviewers</h2>
+              <span id="libraryCount" class="caption">Sign in to view</span>
+            </div>
+            <div id="savedLibraryList" class="stack-12"></div>
+          </div>
         </div>
 
-        <!-- 2-Column Grid of Subject Tiles -->
-        <div id="subjectGrid" class="grid-2-fixed"></div>
-
-        <!-- My Subjects Berry Card -->
-        <div class="berry-hero-card berry-compact">
-          <div class="berry-hero-copy">
-            <div class="hero-kicker">My subjects</div>
-            <h2 class="hero-card-title">Upload &amp; custom decks</h2>
-            <p class="hero-card-sub">Turn any lecture PDF, DOCX or notes into flashcards and quizzes.</p>
-            <button class="btn-yellow" data-nav="upload" type="button">
-              <span data-ico="plus"></span>
-              <span>Add subject / handout</span>
-            </button>
+        <!-- Segment 3: Resources (89 curated textbooks, videos, simulations, guides) -->
+        <div id="lib-seg-resources" class="stack-12 hidden">
+          <div class="search-field">
+            <span data-ico="search"></span>
+            <input id="resourceSearch" class="search-input" type="text" placeholder="Search textbooks, PhET, AutoCAD..." aria-label="Search resources" />
           </div>
-          <img src="/sprites/bibble_thinking_goggles.png" alt="Bibble studying" class="hero-bibble-sm" />
+          <div id="resSubjChips" class="chip-scroller" aria-label="Filter resources by subject"></div>
+          <div id="resTypeChips" class="chip-scroller" aria-label="Filter resources by type"></div>
+          <div id="resourceList" class="stack-12"></div>
         </div>
       </section>
 
       <!-- ==================== 2b. SUBJECT DETAIL SUB-SCREEN ==================== -->
       <section id="screen-subject-detail" class="screen hidden">
         <div class="sub-header">
-          <button class="back-btn" data-back="subjects" type="button">
+          <button class="back-btn" data-back="library" type="button">
             <span data-ico="arrowLeft"></span>
-            <span>Subjects</span>
+            <span>Library</span>
           </button>
           <span id="detailCodeChip" class="chip-soft">ACHE1A-T</span>
         </div>
@@ -401,13 +500,22 @@
         <header class="page-head">
           <div id="detailMetaOverline" class="overline">2u Lec + 1u Lab · Prereq: CHET-T</div>
           <h1 id="detailTitle" class="page-title">Analytical Chemistry 1</h1>
+          <div class="row-gap-8" style="margin-top:10px;flex-wrap:wrap;">
+            <button id="subjectPracticeBtn" class="btn-primary btn-sm" type="button">
+              <span data-ico="zap"></span>
+              <span>Practice this subject</span>
+            </button>
+            <button id="subjectUploadBtn" class="btn-secondary btn-sm" type="button">
+              <span data-ico="plus"></span>
+              <span>Upload my own handout</span>
+            </button>
+          </div>
         </header>
 
-        <!-- Segmented Control -->
-        <div class="seg-control" role="tablist" aria-label="Subject sections">
+        <!-- Segmented Control (Notes | Files | Links — flashcards live in Practice) -->
+        <div class="seg-control seg-3" role="tablist" aria-label="Subject sections">
           <button class="seg-btn is-active" data-subtab="notes" type="button">Notes</button>
           <button class="seg-btn" data-subtab="files" type="button">Files</button>
-          <button class="seg-btn" data-subtab="cards" type="button">Flashcards</button>
           <button class="seg-btn" data-subtab="links" type="button">Links</button>
         </div>
 
@@ -435,122 +543,18 @@
           </div>
         </div>
 
-        <!-- Swipeable Flashcards -->
-        <div id="subpanel-cards" class="stack-12 hidden">
-          <div class="section-row">
-            <span class="caption">Tap card to flip · Swipe left/right</span>
-            <span id="fcCounter" class="caption-berry">1 / 6</span>
-          </div>
-          <button id="flashcardBtn" class="flashcard-card" type="button">
-            <span id="fcSideBadge" class="overline">QUESTION</span>
-            <span id="fcText" class="flashcard-text"></span>
-          </button>
-          <div class="fc-controls">
-            <button id="fcPrevBtn" class="outline-chip-btn" type="button">
-              <span data-ico="arrowLeft"></span>
-              <span>Prev</span>
-            </button>
-            <button id="fcMasterBtn" class="btn-secondary" type="button">
-              <span data-ico="star"></span>
-              <span id="fcMasterLabel">Mark mastered</span>
-            </button>
-            <button id="fcNextBtn" class="outline-chip-btn" type="button">
-              <span>Next</span>
-              <span data-ico="arrowRight"></span>
-            </button>
-          </div>
-        </div>
-
         <!-- Subject Links (Lecture + Lab groups from 89 ALL_RESOURCES) -->
         <div id="subpanel-links" class="stack-12 hidden">
           <div id="detailLinksList" class="stack-12"></div>
-        </div>
-
-        <div class="sticky-action-bar">
-          <button id="subjectUploadBtn" class="btn-primary" type="button">
-            <span data-ico="plus"></span>
-            <span>Upload my own handout</span>
-          </button>
-        </div>
-      </section>
-
-      <!-- ==================== 2c. UPLOAD & STUDY SUB-SCREEN ==================== -->
-      <section id="screen-upload" class="screen hidden">
-        <div class="sub-header">
-          <button class="back-btn" data-back="subjects" type="button">
-            <span data-ico="arrowLeft"></span>
-            <span>Subjects</span>
-          </button>
-        </div>
-
-        <header class="page-head">
-          <div class="overline">Upload &amp; study studio</div>
-          <h1 class="page-title">Plant a handout</h1>
-          <p class="page-sub">Turn any PDF, DOCX, TXT or MD file into flashcards and a practice quiz.</p>
-        </header>
-
-        <div class="surface-card stack-12">
-          <div class="field-group">
-            <label for="uploadSubjectSelect" class="field-label">Subject</label>
-            <select id="uploadSubjectSelect" class="bet-select"></select>
-          </div>
-
-          <div id="customSubjectRow" class="grid-2-inputs hidden">
-            <div class="field-group">
-              <label for="customSubjCode" class="field-label">Custom subject code</label>
-              <input id="customSubjCode" class="bet-input" type="text" maxlength="40" placeholder="e.g. CHET201-T" />
-            </div>
-            <div class="field-group">
-              <label for="customSubjTitle" class="field-label">Custom subject title</label>
-              <input id="customSubjTitle" class="bet-input" type="text" maxlength="140" placeholder="e.g. Process Principles" />
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label for="uploadTitleInput" class="field-label">Resource title</label>
-            <input id="uploadTitleInput" class="bet-input" type="text" maxlength="160" placeholder="e.g. Week 4 Buffer &amp; Titration Slides" />
-          </div>
-
-          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop a PDF, DOCX, TXT or MD file">
-            <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json" class="hidden" />
-            <span class="icon-tile tint-lilac" data-ico="upload"></span>
-            <div class="card-title">Drop a PDF, DOCX, TXT or MD · max 6 MB</div>
-            <div id="uploadFileStatus" class="caption">Tap to browse your files</div>
-          </div>
-
-          <div class="field-group">
-            <div class="section-row">
-              <label for="uploadContentInput" class="field-label">Notes or extracted text</label>
-              <button id="loadSampleNotesBtn" class="link-btn" type="button">Try sample notes</button>
-            </div>
-            <textarea id="uploadContentInput" class="bet-textarea" rows="5" maxlength="38000" placeholder="Paste lecture notes, definitions (Term: definition), or formulas..."></textarea>
-          </div>
-
-          <div id="uploadSaveHint" class="caption">Sign in with Google on save to sync reviewers across devices.</div>
-        </div>
-
-        <div class="section-block">
-          <div class="section-row">
-            <h2 class="section-title">Saved reviewers</h2>
-            <span id="libraryCount" class="caption">Sign in to view</span>
-          </div>
-          <div id="savedLibraryList" class="stack-12"></div>
-        </div>
-
-        <div class="sticky-action-bar">
-          <button id="generateReviewerBtn" class="btn-primary" type="button">
-            <span data-ico="sparkles"></span>
-            <span>Generate reviewer + quiz</span>
-          </button>
         </div>
       </section>
 
       <!-- ==================== 2d. GENERATED REVIEWER RESULT SUB-SCREEN ==================== -->
       <section id="screen-reviewer" class="screen hidden">
         <div class="sub-header">
-          <button class="back-btn" data-back="upload" type="button">
+          <button class="back-btn" data-back="library-notes" type="button">
             <span data-ico="arrowLeft"></span>
-            <span>Upload &amp; Study</span>
+            <span>My notes</span>
           </button>
           <span id="revSubjTag" class="chip-soft"></span>
         </div>
@@ -567,62 +571,28 @@
 
         <div class="section-block">
           <div class="section-row">
-            <h2 class="section-title">Flip flashcards</h2>
-            <span id="revFcCounter" class="caption-berry">1 / 1</span>
+            <h2 class="section-title">Key concepts &amp; formulas</h2>
+            <button id="revDownloadBtn" class="btn-secondary btn-sm" type="button"><span data-ico="download"></span><span>Download .md</span></button>
           </div>
-          <button id="revFlashcardBtn" class="flashcard-card" type="button">
-            <span id="revFcSide" class="overline">QUESTION</span>
-            <span id="revFcText" class="flashcard-text"></span>
-          </button>
-          <div class="fc-controls">
-            <button id="revFcPrev" class="outline-chip-btn" type="button"><span data-ico="arrowLeft"></span><span>Prev</span></button>
-            <button id="revDownloadBtn" class="btn-secondary" type="button"><span data-ico="download"></span><span>Download .md</span></button>
-            <button id="revFcNext" class="outline-chip-btn" type="button"><span>Next</span><span data-ico="arrowRight"></span></button>
-          </div>
-        </div>
-
-        <div class="section-block">
-          <h2 class="section-title">Key concepts &amp; formulas</h2>
           <div id="revConceptsList" class="stack-8"></div>
         </div>
 
-        <div class="sticky-action-bar">
-          <button id="launchCustomQuizBtn" class="btn-primary" type="button">
-            <span data-ico="zap"></span>
-            <span>Start quiz</span>
-          </button>
+        <div class="surface-card row-between">
+          <div class="min-w-0 flex-1">
+            <div class="card-title">Deck added to Practice</div>
+            <div id="revDeckHint" class="caption">Your generated flashcards &amp; quiz questions are ready in Practice.</div>
+          </div>
+          <div class="row-gap-8">
+            <button id="revPracticeCardsBtn" class="btn-secondary btn-sm" type="button">
+              <span data-ico="bookOpen"></span>
+              <span>Flashcards</span>
+            </button>
+            <button id="launchCustomQuizBtn" class="btn-primary btn-sm" type="button">
+              <span data-ico="zap"></span>
+              <span>Start quiz</span>
+            </button>
+          </div>
         </div>
-      </section>
-
-      <!-- ==================== 2e. INTERACTIVE RESOURCES SUB-SCREEN ==================== -->
-      <section id="screen-resources" class="screen hidden">
-        <div class="sub-header">
-          <button class="back-btn" data-back="subjects" type="button">
-            <span data-ico="arrowLeft"></span>
-            <span>Subjects</span>
-          </button>
-          <span id="resCountChip" class="chip-soft">89 resources</span>
-        </div>
-
-        <header class="page-head">
-          <div class="overline">Interactive study library</div>
-          <h1 class="page-title">Resources &amp; Labs</h1>
-          <p class="page-sub">Open textbooks, videos, PhET simulations, practice sets &amp; cheat sheets.</p>
-        </header>
-
-        <div class="search-field">
-          <span data-ico="search"></span>
-          <input id="resourceSearch" class="search-input" type="text" placeholder="Search textbooks, PhET, AutoCAD..." aria-label="Search resources" />
-        </div>
-
-        <!-- Subject Filter Chips -->
-        <div id="resSubjChips" class="chip-scroller" aria-label="Filter resources by subject"></div>
-
-        <!-- Type Filter Chips -->
-        <div id="resTypeChips" class="chip-scroller" aria-label="Filter resources by type"></div>
-
-        <!-- Resource Cards List -->
-        <div id="resourceList" class="stack-12"></div>
       </section>
 
       <!-- ==================== 2f. SIMULATION IN-APP VIEWER SUB-SCREEN ==================== -->
@@ -646,66 +616,120 @@
         </div>
       </section>
 
-      <!-- ==================== 3. PRACTICE (QUIZZES) SCREEN ==================== -->
+      <!-- ==================== 3. PRACTICE SCREEN (Quiz | Flashcards | Missed | Mock exam) ==================== -->
       <section id="screen-practice" class="screen hidden">
         <header class="page-head">
           <div class="overline">Active recall</div>
           <h1 class="page-title">Practice</h1>
         </header>
 
-        <!-- Horizontal Scroll Deck Picker Chips -->
-        <div id="quizDeckChips" class="chip-scroller" aria-label="Choose quiz deck"></div>
+        <!-- Practice Segmented Tabs -->
+        <div class="seg-control seg-4" role="tablist" aria-label="Practice modes">
+          <button class="seg-btn is-active" data-pracseg="quiz" type="button" role="tab" aria-selected="true">Quiz</button>
+          <button class="seg-btn" data-pracseg="flashcards" type="button" role="tab" aria-selected="false">Flashcards <span id="pracDuePill" class="seg-pill hidden">0</span></button>
+          <button class="seg-btn" data-pracseg="missed" type="button" role="tab" aria-selected="false">Missed <span id="pracMissedPill" class="seg-pill hidden">0</span></button>
+          <button class="seg-btn" data-pracseg="mock" type="button" role="tab" aria-selected="false">Mock exam</button>
+        </div>
 
-        <!-- Question Card -->
-        <div id="quizMainCard" class="stack-12">
-          <div class="section-row">
-            <span id="quizCounter" class="overline">QUESTION 1 OF 10</span>
-            <span id="quizSubjLabel" class="chip-soft">ACHE1A-T</span>
-          </div>
-          <div id="quizProgressBar" class="seg-progress"></div>
+        <!-- Segment 1: Quiz -->
+        <div id="prac-seg-quiz" class="stack-12">
+          <div id="quizDeckChips" class="chip-scroller" aria-label="Choose quiz deck"></div>
 
-          <h2 id="quizQuestion" class="quiz-question-title"></h2>
-
-          <div id="quizOptions" class="stack-12"></div>
-
-          <!-- Bibble Feedback Card (shown after Check) -->
-          <div id="quizFeedbackCard" class="tip-box hidden">
-            <span id="quizFbIcon" class="tip-ico"></span>
-            <div>
-              <div id="quizFbTitle" class="tip-title">Bibble says</div>
-              <div id="quizFbText" class="body-text"></div>
+          <div id="quizMainCard" class="stack-12">
+            <div class="section-row">
+              <span id="quizCounter" class="overline">QUESTION 1 OF 10</span>
+              <span id="quizSubjLabel" class="chip-soft">ACHE1A-T</span>
             </div>
+            <div id="quizProgressBar" class="seg-progress"></div>
+
+            <h2 id="quizQuestion" class="quiz-question-title"></h2>
+
+            <div id="quizOptions" class="stack-12"></div>
+
+            <!-- Bibble Feedback Card (shown after Check) -->
+            <div id="quizFeedbackCard" class="tip-box hidden">
+              <span id="quizFbIcon" class="tip-ico"></span>
+              <div>
+                <div id="quizFbTitle" class="tip-title">Bibble says</div>
+                <div id="quizFbText" class="body-text"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sticky-action-bar">
+            <button id="quizPrimaryBtn" class="btn-primary" type="button">Check</button>
           </div>
         </div>
 
-        <div class="sticky-action-bar">
-          <button id="quizPrimaryBtn" class="btn-primary" type="button">Check</button>
+        <!-- Segment 2: Unified SM-2 Smart Flashcards (Part E) -->
+        <div id="prac-seg-flashcards" class="stack-12 hidden">
+          <div class="section-row" style="flex-wrap:wrap;gap:8px;">
+            <div id="srsSubjChips" class="chip-scroller flex-1" aria-label="Filter flashcards by subject"></div>
+            <div class="row-gap-6">
+              <button id="srsModeDueBtn" class="filter-chip is-active" type="button">Due today</button>
+              <button id="srsModeAllBtn" class="filter-chip" type="button">All cards</button>
+            </div>
+          </div>
+          <div id="srsStageWrap" class="stack-12"></div>
+        </div>
+
+        <!-- Segment 3: Missed Questions Drill -->
+        <div id="prac-seg-missed" class="stack-12 hidden">
+          <div id="missedDrillWrap" class="stack-12"></div>
+        </div>
+
+        <!-- Segment 4: Timed Mock Exam (Part G) -->
+        <div id="prac-seg-mock" class="stack-12 hidden">
+          <div id="mockExamWrap" class="stack-12"></div>
         </div>
       </section>
 
-      <!-- ==================== 4. TOOLS (CALCULATORS + FORMULAS) SCREEN ==================== -->
-      <section id="screen-tools" class="screen hidden">
+      <!-- ==================== 4. LAB SCREEN (Experiments | Calculators | Periodic table | Formulas) ==================== -->
+      <section id="screen-lab" class="screen hidden">
         <header class="page-head">
-          <div class="overline">Bibble's toolbox</div>
-          <h1 class="page-title">BET Engineering &amp; Lab Calculators</h1>
+          <div class="overline">Bibble's lab &amp; toolbox</div>
+          <h1 class="page-title">Lab</h1>
         </header>
 
-        <!-- Unified Search -->
-        <div class="search-field">
+        <!-- Segment: Experiments | Calculators | Periodic table | Formulas -->
+        <div class="seg-control seg-4" role="tablist" aria-label="Lab sections">
+          <button class="seg-btn is-active" data-toolseg="experiments" type="button" role="tab" aria-selected="true">Experiments</button>
+          <button class="seg-btn" data-toolseg="calcs" type="button" role="tab" aria-selected="false">Calculators (12)</button>
+          <button class="seg-btn" data-toolseg="periodic" type="button" role="tab" aria-selected="false">Periodic table</button>
+          <button class="seg-btn" data-toolseg="formulas" type="button" role="tab" aria-selected="false">Formulas</button>
+        </div>
+
+        <!-- Segment 1: 3D Virtual Lab Hub + Online PhET Simulations (Part I) -->
+        <div id="lab-seg-experiments" class="stack-16">
+          <div class="section-row" style="flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 class="section-title">3D Virtual Lab experiments</h2>
+              <p class="caption">Guided step-by-step ChemE &amp; Physics bench with real chemistry and auto-written reports.</p>
+            </div>
+            <button id="labReplayTutorialBtn" class="outline-chip-btn btn-sm" type="button">
+              <span data-ico="compass"></span>
+              <span>How to use the lab</span>
+            </button>
+          </div>
+          <div id="labExperimentsGrid" class="grid-2-fixed modules-grid"></div>
+
+          <div class="section-block">
+            <div class="section-row">
+              <h2 class="section-title">Online simulations</h2>
+              <span class="caption">Interactive PhET labs</span>
+            </div>
+            <div id="labOnlineSimsList" class="stack-8"></div>
+          </div>
+        </div>
+
+        <!-- Unified Search (shown for Calculators, Periodic table & Formulas) -->
+        <div id="labToolSearchWrap" class="search-field hidden">
           <span data-ico="search"></span>
           <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators, elements, or formulas..." aria-label="Search calculators, elements, and formulas" />
         </div>
 
-        <!-- Segment: Calculators | Periodic Table | Formulas -->
-        <div class="seg-control" role="tablist" aria-label="Toolbox views">
-          <button class="seg-btn is-active" data-toolseg="calcs" type="button">Calculators (12)</button>
-          <button class="seg-btn" data-toolseg="periodic" type="button">Periodic Table</button>
-          <button class="seg-btn" data-toolseg="formulas" type="button">Formulas</button>
-        </div>
-
-        <!-- Calculators Segment -->
-        <div id="tools-seg-calcs" class="stack-16">
-          <!-- Quick Tool Berry Card: Unit Converter -->
+        <!-- Segment 2: Calculators -->
+        <div id="tools-seg-calcs" class="stack-16 hidden">
           <button class="berry-hero-card berry-compact berry-clickable" data-open-calc="units" type="button">
             <div class="berry-hero-copy">
               <div class="hero-kicker">Quick tool</div>
@@ -716,39 +740,42 @@
             <span class="hero-ico-badge" data-ico="sliders"></span>
           </button>
 
-          <!-- Essentials List -->
           <div class="section-block">
             <h2 class="section-title">Essentials</h2>
             <div id="essentialsCalcList" class="stack-8"></div>
           </div>
 
-          <!-- More Calculators 2-Column Grid -->
           <div class="section-block">
             <h2 class="section-title">More calculators</h2>
             <div id="moreCalcGrid" class="grid-2-fixed"></div>
           </div>
         </div>
 
-        <!-- Interactive 118-Element Periodic Table Segment -->
+        <!-- Segment 3: Interactive 118-Element Periodic Table -->
         <div id="tools-seg-periodic" class="stack-12 hidden">
           <div id="periodicCatChips" class="chip-scroller" aria-label="Filter elements by category"></div>
           <div id="periodicDetailCard" class="surface-card stack-12 hidden" aria-hidden="true"></div>
           <div id="periodicGrid" class="periodic-grid"></div>
         </div>
 
-        <!-- Formula Bank Segment -->
+        <!-- Segment 4: Formula Bank (ONLY home of formulas) -->
         <div id="tools-seg-formulas" class="stack-12 hidden">
           <div id="formulaTermChips" class="chip-scroller"></div>
           <div id="formulaList" class="stack-12"></div>
         </div>
       </section>
 
-      <!-- ==================== 4b. CALCULATOR DETAIL SUB-SCREEN ==================== -->
+      <!-- ==================== 4b. 3D VIRTUAL LAB BENCH SUB-SCREEN (Part I) ==================== -->
+      <section id="screen-lab-bench" class="screen hidden">
+        <div id="labBenchRoot" class="stack-12"></div>
+      </section>
+
+      <!-- ==================== 4c. CALCULATOR DETAIL SUB-SCREEN ==================== -->
       <section id="screen-calc-detail" class="screen hidden">
         <div class="sub-header">
-          <button class="back-btn" data-back="tools" type="button">
+          <button class="back-btn" data-back="lab-calcs" type="button">
             <span data-ico="arrowLeft"></span>
-            <span>Calculators</span>
+            <span>Lab · Calculators</span>
           </button>
           <span id="calcFormulaChip" class="chip-soft font-mono"></span>
         </div>
@@ -758,10 +785,8 @@
           <h1 id="calcScreenTitle" class="page-title">Molar Mass &amp; %</h1>
         </header>
 
-        <!-- Dynamic Calculator Form Area -->
         <div id="calcFormContainer" class="surface-card stack-12"></div>
 
-        <!-- Berry Result Card (Fredoka 40 big value + unit + substituted equation) -->
         <div id="calcResultCard" class="berry-result-card">
           <svg class="chem-orbit-bg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
             <circle cx="60" cy="60" r="8" fill="currentColor" opacity="0.22" />
@@ -778,7 +803,6 @@
           <div id="calcBreakdownRow" class="breakdown-row"></div>
         </div>
 
-        <!-- Bibble's Tip Box -->
         <div class="tip-box">
           <span class="tip-ico" data-ico="sparkles"></span>
           <div>
@@ -795,115 +819,16 @@
         </div>
       </section>
 
-      <!-- ==================== 5. PROGRESS SCREEN (NEW) ==================== -->
-      <section id="screen-progress" class="screen hidden">
+      <!-- ==================== 5. UNIFIED DASHBOARD SCREEN (Part D) ==================== -->
+      <section id="screen-dashboard" class="screen hidden">
         <header class="page-head">
-          <div class="overline">Your study stats</div>
-          <h1 class="page-title">Progress</h1>
-          <p id="progressSub" class="page-sub">Synced locally · Sign in to back up scores across devices</p>
+          <div class="overline">All your study progress</div>
+          <h1 class="page-title">Dashboard</h1>
+          <p id="progressSub" class="page-sub">Saved on this device · Sign in to sync across devices</p>
         </header>
 
-        <!-- Totals 3-Column Strip -->
-        <div class="stats-3">
-          <div class="surface-card stat-box">
-            <div id="statMastered" class="stat-num">0</div>
-            <div class="caption">Cards mastered</div>
-          </div>
-          <div class="surface-card stat-box">
-            <div id="statQuizzes" class="stat-num">0</div>
-            <div class="caption">Quizzes taken</div>
-          </div>
-          <div class="surface-card stat-box">
-            <div id="statAvgScore" class="stat-num">—</div>
-            <div class="caption">Avg score</div>
-          </div>
-        </div>
-
-        <!-- Missed Questions Drill CTA -->
-        <div class="surface-card row-between">
-          <div class="row-gap-12 min-w-0">
-            <span class="icon-tile tint-blush" data-ico="refresh"></span>
-            <div class="min-w-0">
-              <div class="card-title">Missed questions drill</div>
-              <div id="progMissedDesc" class="caption">Answer practice questions to build your drill queue.</div>
-            </div>
-          </div>
-          <button id="progDrillBtn" class="btn-secondary btn-sm" type="button">Drill</button>
-        </div>
-
-        <!-- 4-Week Streak Calendar -->
-        <div class="surface-card stack-12">
-          <div class="section-row">
-            <h2 class="section-title">Last 4 weeks</h2>
-            <span id="progStreakBadge" class="streak-chip"><span data-ico="flame"></span><span id="progStreakNum">0 days</span></span>
-          </div>
-          <div id="streakCalendarGrid" class="streak-cal-grid"></div>
-        </div>
-
-        <!-- Mastery per Subject Horizontal Bars -->
-        <div class="surface-card stack-12">
-          <div class="section-row">
-            <h2 class="section-title">Mastery per subject</h2>
-            <span id="progTermBadge" class="caption">Second Term</span>
-          </div>
-          <div id="subjectMasteryBars" class="stack-12"></div>
-        </div>
-
-        <!-- Quiz Score History Line Chart -->
-        <div class="surface-card stack-12">
-          <h2 class="section-title">Quiz score history</h2>
-          <div id="scoreChartWrap" class="chart-wrap"></div>
-        </div>
-
-        <!-- Bibble Chat History (Synced locally & Firestore when signed in) -->
-        <div class="surface-card stack-12">
-          <div class="section-row">
-            <div class="row-gap-8">
-              <span class="icon-tile tint-lilac" data-ico="history"></span>
-              <div>
-                <h2 class="section-title">Bibble chat history</h2>
-                <div id="progChatCount" class="caption">0 saved study chats</div>
-              </div>
-            </div>
-            <button id="progOpenChatBtn" class="btn-secondary btn-sm" type="button">Ask Bibble</button>
-          </div>
-          <div id="progChatHistoryList" class="stack-8"></div>
-        </div>
-
-        <!-- Saved Bibble AI Flashcards -->
-        <div class="surface-card stack-12">
-          <div class="section-row">
-            <div class="row-gap-8">
-              <span class="icon-tile tint-mint" data-ico="bookmarkPlus"></span>
-              <div>
-                <h2 class="section-title">Saved Bibble flashcards</h2>
-                <div id="progAiCardCount" class="caption">0 saved from chat</div>
-              </div>
-            </div>
-          </div>
-          <div id="progAiCardsList" class="stack-8"></div>
-        </div>
-
-        <!-- Upcoming Exams & Lab Deadlines -->
-        <div class="surface-card stack-12">
-          <div class="section-row">
-            <div class="row-gap-8">
-              <span class="icon-tile tint-blush" data-ico="calendar"></span>
-              <div>
-                <h2 class="section-title">Exam &amp; lab countdown</h2>
-                <div class="caption">Track upcoming quizzes, midterms &amp; lab reports</div>
-              </div>
-            </div>
-            <button id="progAddExamBtn" class="btn-secondary btn-sm" type="button">+ Add</button>
-          </div>
-          <div id="progExamsList" class="stack-8"></div>
-        </div>
-
-        <!-- Badges Earned -->
-        <div class="section-block">
-          <h2 class="section-title">Badges earned</h2>
-          <div id="badgesGrid" class="grid-2-fixed"></div>
-        </div>
+        <!-- Dynamic Part D Dashboard Root (rendered by dashboardView.js) -->
+        <div id="dashboardRoot" class="stack-16"></div>
 
         <!-- Settings / Install App Card -->
         <div class="surface-card row-between">
