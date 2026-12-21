@@ -41,6 +41,7 @@ import {
   getStandaloneUrl,
 } from './firebase.js';
 import { extractTextFromFile } from './lib/extractText.js';
+import { createElementPopupController } from './lib/elementPopup.js';
 
 // =========================================================================
 // 1. STATE & HELPERS
@@ -2142,11 +2143,43 @@ function renderToolsScreen() {
   renderFormulaBank();
 }
 
+let elementPopupCtrl = null;
+function getElementPopup() {
+  if (!elementPopupCtrl) {
+    elementPopupCtrl = createElementPopupController({
+      playFx,
+      showToast,
+      onUseMolar: (el) => {
+        playFx('berry');
+        openCalculator('molar', true, { formula: el.symbol });
+      },
+      onAskBibble: (el) => {
+        openTalkSheet();
+        solveBibblePrompt(
+          `Give me a concise ChemE study summary for ${el.name} (${el.symbol}, Z=${el.z}, atomic mass ${el.mass} g/mol): key properties, common lab compounds, and industrial uses.`
+        );
+      },
+      onViewed: (z) => {
+        if (!Array.isArray(progress.viewedElements)) progress.viewedElements = [];
+        if (!progress.viewedElements.includes(z)) {
+          progress.viewedElements.push(z);
+          saveProgress(progress);
+        }
+      },
+    });
+  }
+  return elementPopupCtrl;
+}
+
+function openElementPopupByZ(z, list = PERIODIC_ELEMENTS, sourceEl = null) {
+  selectedElementZ = z;
+  getElementPopup().open(z, list, sourceEl);
+}
+
 function renderPeriodicTable() {
   const chipWrap = document.getElementById('periodicCatChips');
-  const detailWrap = document.getElementById('periodicDetailCard');
   const grid = document.getElementById('periodicGrid');
-  if (!chipWrap || !detailWrap || !grid) return;
+  if (!chipWrap || !grid) return;
 
   chipWrap.innerHTML = '';
   const cats = [
@@ -2177,55 +2210,20 @@ function renderPeriodicTable() {
     return true;
   });
 
-  let activeEl = filtered.find((e) => e.z === selectedElementZ) || filtered[0] || PERIODIC_ELEMENTS[5];
-  if (activeEl) selectedElementZ = activeEl.z;
-
-  const catInfo = ELEMENT_CATEGORIES[activeEl.category] || { label: activeEl.category, cls: '' };
-  detailWrap.innerHTML = `
-    <div class="row-gap-12">
-      <div class="el-detail-tile ${catInfo.cls}">
-        <span class="el-z" style="align-self:center;padding:0;">${activeEl.z}</span>
-        <span class="el-detail-sym">${activeEl.symbol}</span>
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="overline">${catInfo.label} · PERIOD ${activeEl.period}${activeEl.group ? ` · GROUP ${activeEl.group}` : ''}</div>
-        <div class="section-title">${activeEl.name} (${activeEl.symbol})</div>
-        <div class="caption font-mono">${activeEl.mass} g/mol · ${activeEl.phase}</div>
-      </div>
-    </div>
-    <div class="el-meta-pills">
-      <span class="chip-soft font-mono">e⁻: ${activeEl.config}</span>
-      <span class="chip-soft">Z = ${activeEl.z}</span>
-      <span class="chip-soft">Phase: ${activeEl.phase}</span>
-    </div>
-    <div class="row-gap-8">
-      <button id="elUseMolarBtn" class="btn-secondary btn-sm" type="button">${iconSvg('calculator', 15)}<span>Use in Molar Mass</span></button>
-      <button id="elAskBibbleBtn" class="outline-chip-btn btn-sm" type="button">${iconSvg('sparkles', 15)}<span>Ask Bibble</span></button>
-    </div>
-  `;
-
-  detailWrap.querySelector('#elUseMolarBtn').addEventListener('click', () => {
-    playFx('berry');
-    openCalculator('molar', true, { formula: activeEl.symbol });
-  });
-  detailWrap.querySelector('#elAskBibbleBtn').addEventListener('click', () => {
-    openTalkSheet();
-    solveBibblePrompt(
-      `Give me a concise ChemE study summary for ${activeEl.name} (${activeEl.symbol}, Z=${activeEl.z}, atomic mass ${activeEl.mass} g/mol): key properties, common lab compounds, and industrial uses.`
-    );
-  });
-
   grid.innerHTML = '';
   if (!filtered.length) {
     grid.innerHTML = '<div class="caption" style="grid-column:1/-1;">No elements match your search.</div>';
     return;
   }
 
+  const viewedSet = new Set(progress.viewedElements || []);
   filtered.forEach((el) => {
     const info = ELEMENT_CATEGORIES[el.category] || { cls: '' };
     const tile = document.createElement('button');
     tile.type = 'button';
-    tile.className = `el-tile ${info.cls} ${el.z === activeEl.z ? 'is-selected' : ''}`;
+    tile.dataset.z = String(el.z);
+    tile.className = `el-tile ${info.cls} ${el.z === selectedElementZ ? 'is-selected' : ''} ${viewedSet.has(el.z) ? 'is-viewed' : ''}`;
+    tile.setAttribute('aria-label', `${el.name}, symbol ${el.symbol}, atomic number ${el.z}`);
     tile.innerHTML = `
       <span class="el-z">${el.z}</span>
       <span class="el-sym">${el.symbol}</span>
@@ -2235,7 +2233,7 @@ function renderPeriodicTable() {
     tile.addEventListener('click', () => {
       selectedElementZ = el.z;
       playFx('tap');
-      renderPeriodicTable();
+      openElementPopupByZ(el.z, filtered, tile);
     });
     grid.appendChild(tile);
   });
