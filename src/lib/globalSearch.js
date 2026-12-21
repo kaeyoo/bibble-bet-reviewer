@@ -524,19 +524,22 @@ export function createGlobalSearchController({
       return;
     }
 
-    // Group matches by type
+    // Group matches by type and rebuild currentMatches in visual order
     const groups = new Map();
-    currentMatches.forEach((m, idx) => {
+    currentMatches.forEach((m) => {
       if (!groups.has(m.type)) groups.set(m.type, []);
-      groups.get(m.type).push({ item: m, flatIdx: idx });
+      groups.get(m.type).push(m);
     });
 
+    const orderedMatches = [];
     const typeLabelMap = Object.fromEntries(TYPE_META.map((t) => [t.key, t]));
     let html = '';
     for (const [type, list] of groups.entries()) {
       const meta = typeLabelMap[type] || { label: type, icon: 'search' };
       html += `<div class="gsearch-group-hdr">${esc(meta.label)}</div>`;
-      list.forEach(({ item, flatIdx }) => {
+      list.forEach((item) => {
+        const flatIdx = orderedMatches.length;
+        orderedMatches.push(item);
         const tag = [item.subj, item.term && TERM_NAMES[item.term] ? TERM_NAMES[item.term] : '']
           .filter(Boolean)
           .join(' · ');
@@ -552,6 +555,7 @@ export function createGlobalSearchController({
         `;
       });
     }
+    currentMatches = orderedMatches;
     resultsWrap.innerHTML = html;
 
     resultsWrap.querySelectorAll('[data-gidx]').forEach((btn) => {

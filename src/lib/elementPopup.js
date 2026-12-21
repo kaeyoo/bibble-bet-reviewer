@@ -292,9 +292,9 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
         <button id="elPrevBtn" class="el-nav-circle" type="button" aria-label="Previous element">${iconSvg('arrowLeft', 18)}</button>
         <span id="elDialogPos" class="el-dialog-pos font-mono">1 / 118</span>
         <button id="elNextBtn" class="el-nav-circle" type="button" aria-label="Next element">${iconSvg('arrowRight', 18)}</button>
-        <button id="elCloseBtn" class="el-nav-circle el-close-circle" type="button" aria-label="Close element details">${iconSvg('x', 18)}</button>
+        <button id="elCloseBtn" class="el-escape-btn" type="button" aria-label="Close element details (Esc)" title="Close (Esc)"><kbd class="el-esc-kbd">Esc</kbd>${iconSvg('x', 16)}</button>
       </div>
-      <div id="elDialogBody" class="el-dialog-body"></div>
+      <div id="elDialogBody" class="el-dialog-body" tabindex="-1" autofocus></div>
     `;
     document.body.appendChild(dialog);
 
@@ -469,10 +469,14 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
         </div>
         <div class="el-hero-bibble">
           <div id="elBibbleBubble" class="el-bibble-bubble" aria-live="polite">${escapeHtml(defaultLine)}</div>
-          <button id="elBibbleTapBtn" class="el-bibble-stage ${host.anim} ${swapCls}" type="button" aria-label="Tap Bibble for a fun fact about ${escapeHtml(el.name)}">
+          <button id="elBibbleTapBtn" class="el-bibble-stage ${host.anim} ${swapCls}" type="button" aria-label="Bibble holding ${escapeHtml(el.name)} (${el.symbol}) — tap for a fun fact">
             ${renderEffectOverlay(effect, hostKey)}
-            <img id="elBibbleImg" class="el-bibble-img" src="${fallbackSrc}" alt="" />
-            <span class="el-prop-badge font-mono" aria-hidden="true">${el.symbol}</span>
+            <img id="elBibbleImg" class="el-bibble-img" src="${fallbackSrc}" alt="Bibble holding ${escapeHtml(el.name)}" />
+            <span class="el-prop-badge el-held-tile ${catInfo.cls}" aria-hidden="true">
+              <span class="el-held-z font-mono">${el.z}</span>
+              <span class="el-held-sym">${el.symbol}</span>
+              <span class="el-held-name">${escapeHtml(el.name)}</span>
+            </span>
           </button>
         </div>
       </header>

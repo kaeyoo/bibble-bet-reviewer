@@ -714,6 +714,7 @@ subscribeAuth((user) => {
     if (hintEl) hintEl.textContent = 'Signed in · Reviewers sync to your account.';
     const subEl = document.getElementById('progressSub');
     if (subEl) subEl.textContent = `Synced to ${user.email || 'your Google account'}`;
+    renderHome();
 
     unsubProgressDoc = subscribeUserProgressDoc(
       user.uid,
@@ -779,6 +780,7 @@ subscribeAuth((user) => {
     if (hintEl) hintEl.textContent = 'Sign in with Google on save to sync reviewers across devices.';
     const subEl = document.getElementById('progressSub');
     if (subEl) subEl.textContent = 'Saved on this device · Sign in to sync across devices';
+    renderHome();
     renderSavedLibrary();
     renderChatHistoryViews();
     if (currentScreen === 'dashboard') renderProgressScreen();
@@ -961,6 +963,23 @@ document.getElementById('examForm')?.addEventListener('submit', (e) => {
   showToast('Exam saved & day-by-day study plan built!');
 });
 
+function getUserFirstName(user) {
+  if (!user) return '';
+  const raw = (user.displayName || '').trim();
+  if (raw) return raw.split(/\s+/)[0];
+  const emailName = (user.email || '').split('@')[0] || '';
+  if (!emailName) return '';
+  const clean = emailName.replace(/[._-]+/g, ' ').trim().split(/\s+/)[0] || '';
+  return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : '';
+}
+
+function getTimeSalutation(hour = new Date().getHours()) {
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 18) return 'Good afternoon';
+  if (hour >= 18 && hour < 22) return 'Good evening';
+  return 'Late-night lab session';
+}
+
 function renderHome() {
   const data = CURRICULUM[currentTerm] || CURRICULUM.second;
   syncAllStudyPlans(progress, CURRICULUM);
@@ -1035,6 +1054,50 @@ function renderHome() {
   const duePill = document.getElementById('homeDueCardsPill');
   if (dueMeta) dueMeta.textContent = dueCount > 0 ? `${dueCount} card${dueCount === 1 ? '' : 's'} due across decks & chat` : 'All caught up for today!';
   if (duePill) duePill.textContent = dueCount > 0 ? `${dueCount} due` : 'Study';
+
+  // Personalized Jarvis-style welcome & live study briefing
+  const firstName = getUserFirstName(currentUser);
+  const salutation = getTimeSalutation();
+  const lvlInfo = computeLevelInfo(progress.xp || 0);
+  const streakDays = progress.streak || 0;
+  const kickerEl = document.getElementById('homeGreetingKicker');
+  const titleEl = document.getElementById('homeGreetingTitle');
+  const briefEl = document.getElementById('homeBriefingLine');
+  const heroSubEl = document.getElementById('homeHeroSub');
+
+  if (firstName) {
+    if (kickerEl) {
+      kickerEl.innerHTML = `<span class="home-status-dot" aria-hidden="true"></span><span>StudyBibble online · Cloud synced</span>`;
+    }
+    if (titleEl) {
+      titleEl.textContent = `${salutation}, ${firstName}.`;
+    }
+    const parts = [
+      `Level ${lvlInfo.level} ${lvlInfo.title}`,
+      streakDays > 0 ? `${streakDays}-day streak active` : 'Fresh streak ready',
+      dueCount > 0 ? `${dueCount} flashcard${dueCount === 1 ? '' : 's'} queued` : 'Flashcard queue clear',
+    ];
+    if (upcomingExams.length) {
+      const next = upcomingExams[0];
+      const when = next.days === 0 ? 'today' : next.days === 1 ? 'tomorrow' : `in ${next.days}d`;
+      parts.push(`${next.ex.title} ${when}`);
+    }
+    if (briefEl) {
+      briefEl.textContent = `Welcome back, ${firstName}. ${parts.join(' · ')}. All systems ready when you are.`;
+    }
+    if (heroSubEl) {
+      heroSubEl.textContent = `At your service, ${firstName} — ask anything in ChemE, math & lab.`;
+    }
+  } else {
+    if (kickerEl) kickerEl.textContent = 'Your Chem Eng study buddy';
+    if (titleEl) titleEl.textContent = `${salutation}, lab fairy!`;
+    if (briefEl) {
+      briefEl.textContent = `${data.subjects.length} ${data.name} modules online · ${dueCount > 0 ? `${dueCount} flashcards ready` : 'All caught up'}. Sign in with Google for your personal briefing & cloud sync.`;
+    }
+    if (heroSubEl) {
+      heroSubEl.textContent = 'Ask anything — ChemE, math & beyond.';
+    }
+  }
 
   // Next exam study plan row in Today's plan
   const todayPlans = getTodayExamPlanItems(progress);
