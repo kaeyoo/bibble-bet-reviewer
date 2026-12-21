@@ -3875,8 +3875,8 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
       dl.innerHTML = `
         <span class="icon-tile tint-orchid">${iconSvg('fileText', 16)}</span>
         <span class="min-w-0 flex-1">
-          <strong>${escapeHtml(opts.downloadCard.filename)}</strong>
-          <small>${escapeHtml(opts.downloadCard.meta || 'Tap to download')}</small>
+          <strong>${escapeHtmlStr(opts.downloadCard.filename)}</strong>
+          <small>${escapeHtmlStr(opts.downloadCard.meta || 'Tap to download')}</small>
         </span>
         <span class="chip-soft">Download</span>
       `;
