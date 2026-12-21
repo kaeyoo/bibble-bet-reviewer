@@ -12,6 +12,7 @@ import { SPRITES, ALL_RESOURCES } from '../data/curriculum.js';
 import { iconSvg } from './icons.js';
 import { XP_REWARDS } from './levels.js';
 import { recordActivityToday, saveProgress } from './progressStore.js';
+import { renderInteractiveLabStage } from './interactiveLabStage.js';
 
 function esc(s) {
   return String(s ?? '')
@@ -165,6 +166,8 @@ export function createVirtualLabController({
 }) {
   let lab3d = null;
   let webglFallback = false;
+  let stageMode = 'interactive'; // 'interactive' (direct-manipulation SVG bench) | '3d' (fixed-perspective Three.js view)
+  let showGhostDemo = false;
   let currentExp = null;
   let phase = 'intro'; // 'tutorial' | 'intro' | 'running' | 'report'
   let mode = 'guided'; // 'guided' | 'practice'
@@ -306,25 +309,88 @@ export function createVirtualLabController({
     renderBenchScreen();
   }
 
+  function buildStepDataRow(step) {
+    if (!currentExp || !step) return null;
+    if (currentExp.id === 'standard' && step.id === 'weigh') {
+      return { label: 'KHP mass', value: `${chem.khpMass.toFixed(4)} g` };
+    }
+    if (currentExp.id === 'standard' && step.id === 'mark') {
+      const m = chem.khpMass / 204.22 / 0.25;
+      return { label: '[KHP]', value: `${m.toFixed(5)} M` };
+    }
+    if (currentExp.id === 'titration' && step.id === 'init_read') {
+      return { label: 'Initial reading', value: `${chem.vInitial.toFixed(2)} mL` };
+    }
+    if (currentExp.id === 'beer' && step.id === 'cuvette') {
+      return { label: 'A(0.02/0.05/0.10 M)', value: '0.24 / 0.60 / 1.21' };
+    }
+    if (currentExp.id === 'beer' && step.id === 'solve') {
+      return { label: 'Unknown [CuSO₄]', value: `${chem.cuso4Unk.toFixed(4)} M` };
+    }
+    if (currentExp.id === 'buffer' && step.id === 'mix') {
+      return { label: 'Buffer pH', value: '4.76' };
+    }
+    if (currentExp.id === 'buffer' && step.id === 'test') {
+      return { label: 'ΔpH (+HCl / +NaOH)', value: '−0.08 / +0.09' };
+    }
+    if (currentExp.id === 'projectile' && step.id === 'angle30') {
+      return { label: '30° range', value: '3.16 m' };
+    }
+    if (currentExp.id === 'projectile' && step.id === 'angle45') {
+      return { label: '45° range', value: '3.65 m' };
+    }
+    if (currentExp.id === 'projectile' && step.id === 'angle60') {
+      return { label: '60° range', value: '3.19 m' };
+    }
+    return null;
+  }
+
+  function renderInteractiveBench() {
+    const wrap = document.getElementById('lab3dCanvasWrap');
+    if (!wrap || !currentExp || phase !== 'running') return;
+    const step = currentExp.steps[stepIdx];
+    renderInteractiveLabStage(wrap, {
+      exp: currentExp,
+      step,
+      stepIdx,
+      chem,
+      hideGuidance: mode === 'practice',
+      showGhost: showGhostDemo,
+      playFx,
+      onToast: (m) => showToast(m),
+      onSubState: () => {
+        renderInteractiveBench();
+        updateBenchHud();
+      },
+      onCompleteStep: () => {
+        showGhostDemo = false;
+        advanceStep(buildStepDataRow(step));
+      },
+      onWrongAction: (msg) => recordMistake(msg),
+      onTitrate: (kind) => handleTitrationAction(kind),
+      onSwirl: () => handleTitrationAction('swirl'),
+    });
+  }
+
   async function mount3DIfNeeded() {
     const canvasWrap = document.getElementById('lab3dCanvasWrap');
-    if (!canvasWrap || lab3d) return;
-    canvasWrap.innerHTML = '<div class="lab-loading">Loading 3D Virtual Lab bench…</div>';
+    if (!canvasWrap) return;
+    if (stageMode === 'interactive') {
+      cleanup3d();
+      renderInteractiveBench();
+      return;
+    }
+    if (lab3d) return;
+    canvasWrap.innerHTML = '<div class="lab-loading">Loading fixed-perspective 3D Studio view…</div>';
     try {
       const mod = await import('./virtualLab3d.js');
       const instance = mod.createVirtualLab3D(canvasWrap, {
         onEquipTap: (entry) => handleEquipmentTap(entry),
-        onCameraMoved: () => {
-          if (phase === 'tutorial' && tutorialStep === 0) {
-            tutorialStep = 1;
-            playFx('tap');
-            renderBenchScreen();
-          }
-        },
       });
       if (!instance) {
         webglFallback = true;
-        render2DFallbackStage();
+        stageMode = 'interactive';
+        renderInteractiveBench();
       } else {
         webglFallback = false;
         lab3d = instance;
@@ -332,39 +398,22 @@ export function createVirtualLabController({
       }
     } catch {
       webglFallback = true;
-      render2DFallbackStage();
+      stageMode = 'interactive';
+      renderInteractiveBench();
     }
   }
 
   function render2DFallbackStage() {
-    const wrap = document.getElementById('lab3dCanvasWrap');
-    if (!wrap) return;
-    const step = currentExp?.steps?.[stepIdx];
-    const color = phToPhenolphthalein(chem.ph || 1.0);
-    const fillH = Math.max(10, Math.round(((50 - (chem.vInitial + chem.vAdded)) / 50) * 116));
-    wrap.innerHTML = `
-      <div class="lab-2d-fallback">
-        <div class="caption" style="margin-bottom:6px;">2D Illustrated Lab Bench (WebGL fallback — full chemistry &amp; scoring active)</div>
-        <svg viewBox="0 0 560 280" class="lab-2d-svg" role="img" aria-label="2D lab bench illustration">
-          <rect width="560" height="200" fill="#F4ECFA" rx="12"/>
-          <rect y="200" width="560" height="80" fill="#DDD3E8" rx="4"/>
-          <rect x="235" y="34" width="6" height="190" fill="#9A8BB5"/>
-          <rect x="225" y="218" width="80" height="12" rx="4" fill="#6A5A86"/>
-          <rect x="275" y="28" width="16" height="130" rx="4" fill="#fff" stroke="#6A5A86" stroke-width="2"/>
-          <rect x="277" y="${156 - fillH}" width="12" height="${fillH}" fill="#CBEAF4"/>
-          <rect x="271" y="158" width="24" height="8" rx="3" fill="#A63DB8"/>
-          <path d="M262 224l8-36h26l8 36z" fill="#fff" stroke="#6A5A86" stroke-width="2"/>
-          <path d="M264 222l5-20h28l5 20z" fill="${color.css}"/>
-          <text x="310" y="96" font-size="12" font-weight="800" fill="#2A1F4A" font-family="Nunito,sans-serif">${(chem.vInitial + chem.vAdded).toFixed(2)} mL</text>
-          <text x="310" y="120" font-size="11" font-weight="700" fill="#6A5A86" font-family="Nunito,sans-serif">${step ? esc(step.title.length > 28 ? step.title.slice(0, 27) + '…' : step.title) : ''}</text>
-        </svg>
-      </div>
-    `;
+    renderInteractiveBench();
   }
 
   function sync3DState() {
+    if (stageMode === 'interactive') {
+      renderInteractiveBench();
+      return;
+    }
     if (!lab3d || !currentExp) {
-      if (webglFallback) render2DFallbackStage();
+      renderInteractiveBench();
       return;
     }
     const step = currentExp.steps[stepIdx];
@@ -540,6 +589,7 @@ export function createVirtualLabController({
     if (kind === 'swirl') {
       chem.liveStatus = `Swirling flask… pH = ${chem.ph.toFixed(2)} (${phToPhenolphthalein(chem.ph).label})`;
       lab3d?.updateChemistryVisuals({ buretteMl: chem.vInitial + chem.vAdded, flaskColorHex: phToPhenolphthalein(chem.ph).hex, swirling: true });
+      if (stageMode === 'interactive') renderInteractiveBench();
       playFx('tap');
       updateBenchHud();
       return;
@@ -550,7 +600,7 @@ export function createVirtualLabController({
     const col = phToPhenolphthalein(chem.ph);
     chem.liveStatus = `Burette reads ${(chem.vInitial + chem.vAdded).toFixed(2)} mL · pH ${chem.ph.toFixed(2)} · ${col.label}`;
     lab3d?.updateChemistryVisuals({ buretteMl: chem.vInitial + chem.vAdded, flaskColorHex: col.hex, triggerDrop: true });
-    if (webglFallback) render2DFallbackStage();
+    if (stageMode === 'interactive' || webglFallback) renderInteractiveBench();
     playFx('tap');
 
     if (chem.ph > 9.6) {
@@ -653,7 +703,12 @@ export function createVirtualLabController({
       leftEl.querySelector('#labShowMeBtn')?.addEventListener('click', () => {
         hintsUsed++;
         playFx('tap');
-        lab3d?.playShowMeGhost();
+        if (stageMode === 'interactive') {
+          showGhostDemo = true;
+          renderInteractiveBench();
+        } else {
+          lab3d?.playShowMeGhost();
+        }
         showToast(`Demo: ${step.title} — ${step.tip}`);
       });
     }
@@ -1147,7 +1202,7 @@ export function createVirtualLabController({
       return;
     }
 
-    // 4. RUNNING 3D LAB BENCH
+    // 4. RUNNING INTERACTIVE LAB BENCH (with optional Fixed-Perspective 3D Studio View)
     root.innerHTML = `
       <div class="sub-header">
         <button id="labExitBtn" class="back-btn" type="button">${iconSvg('arrowLeft', 18)}<span>Exit bench</span></button>
@@ -1158,13 +1213,17 @@ export function createVirtualLabController({
         <aside id="labLeftPanel" class="surface-card lab-side-panel"></aside>
 
         <div class="surface-card lab-stage-panel">
-          <div class="lab-cam-bar" role="group" aria-label="Camera presets">
-            <button class="filter-chip is-active" data-cam="bench" type="button">Bench</button>
-            <button class="filter-chip" data-cam="burette" type="button">Burette close-up</button>
-            <button class="filter-chip" data-cam="balance" type="button">Balance display</button>
-            <button class="filter-chip" data-cam="spectro" type="button">Spectrophotometer</button>
+          <div class="lab-cam-bar" role="group" aria-label="Simulation stage view">
+            <button class="filter-chip ${stageMode === 'interactive' ? 'is-active' : ''}" data-stage-mode="interactive" type="button">Interactive Bench</button>
+            <button class="filter-chip ${stageMode === '3d' ? 'is-active' : ''}" data-stage-mode="3d" type="button">3D Studio View</button>
+            <span class="lab-3d-cam-group ${stageMode === '3d' ? '' : 'hidden'}">
+              <button class="filter-chip ${activeCamera === 'bench' ? 'is-active' : ''}" data-cam="bench" type="button">Bench</button>
+              <button class="filter-chip ${activeCamera === 'burette' ? 'is-active' : ''}" data-cam="burette" type="button">Burette</button>
+              <button class="filter-chip ${activeCamera === 'balance' ? 'is-active' : ''}" data-cam="balance" type="button">Balance</button>
+              <button class="filter-chip ${activeCamera === 'spectro' ? 'is-active' : ''}" data-cam="spectro" type="button">Spectro</button>
+            </span>
           </div>
-          <div id="lab3dCanvasWrap" class="lab-3d-wrap"></div>
+          <div id="lab3dCanvasWrap" class="lab-3d-wrap ${stageMode === 'interactive' ? 'is-interactive' : ''}"></div>
           <div id="labLiveStatus" class="lab-live-status" aria-live="polite"></div>
           <div id="labActionBar" class="lab-action-bar"></div>
         </div>
@@ -1176,6 +1235,19 @@ export function createVirtualLabController({
     root.querySelector('#labExitBtn')?.addEventListener('click', () => {
       cleanup3d();
       navigateTo('lab');
+    });
+
+    root.querySelectorAll('[data-stage-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextMode = b.dataset.stageMode;
+        if (nextMode === stageMode) return;
+        stageMode = nextMode;
+        playFx('tap');
+        root.querySelectorAll('[data-stage-mode]').forEach((x) => x.classList.toggle('is-active', x === b));
+        root.querySelector('.lab-3d-cam-group')?.classList.toggle('hidden', stageMode !== '3d');
+        root.querySelector('#lab3dCanvasWrap')?.classList.toggle('is-interactive', stageMode === 'interactive');
+        mount3DIfNeeded();
+      });
     });
 
     root.querySelectorAll('[data-cam]').forEach((b) => {

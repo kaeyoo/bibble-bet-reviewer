@@ -12,6 +12,21 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [4.2.0] - 2026-12-21
+
+### Added
+- **Direct-Manipulation Interactive Lab Bench (`src/lib/interactiveLabStage.js`, `src/lib/virtualLab.js`):**
+  - Users now perform every experiment directly **on the live lab bench** across all 6 Virtual Lab simulations (with an optional **3D Studio View** toggle):
+    - **Acid–Base Titration:** Drag PPE onto Bibble, mount the 50 mL burette onto the ring stand clamp, drag & pour NaOH to rinse/fill, tap the burette tip to purge the air bubble, open the eye-level Meniscus Zoom loupe, pipette 25 mL HCl & Phenolphthalein into the flask, pour NaOH dropwise/slow/fast with animated droplets & live phenolphthalein color transitions, and physically drag the Erlenmeyer flask side-to-side to swirl it.
+    - **Standard Solution Preparation:** Drag the weighing boat onto the analytical balance pan, press the working **TARE** button (`0.0000 g`), scoop KHP 3× watching live digital grams climb, transfer to the 250 mL volumetric flask, and dilute to the etched meniscus mark with the wash bottle.
+    - **Beer–Lambert Spectrophotometry:** Dilute 3 blue CuSO₄ standards with the pipette, load the H₂O blank & press **ZERO (`0.000`)**, load the CuSO₄ cuvette by its frosted sides (avoiding the smudged decoy) to fire the 635 nm beam, and fit the calibration curve.
+    - **Buffer & pH Meter:** Drag the glass pH electrode into pH 4.00, 7.00, and 10.00 calibration beakers, mix 1:1 acetic acid + sodium acetate (`pH 4.76`), and challenge with HCl/NaOH droppers.
+    - **Projectile Launcher:** Physically drag the cannon barrel across the protractor to aim `30°`, `45°`, and `60°` and tap **FIRE** to watch animated parabolic trajectories land along the meter track.
+    - **Lab Safety Tour:** Equip PPE on Bibble, inspect volumetric & analytical instruments, cap the open acid bottle by dragging the cap onto it, pull down the fume-hood sash, and clear the aisle box.
+  - Clicking **Show me** renders a pulsing dashed drag-path guide directly across the bench apparatus.
+
+---
+
 ## [4.1.0] - 2026-12-21
 
 ### Fixed

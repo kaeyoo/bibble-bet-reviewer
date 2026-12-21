@@ -5734,6 +5734,79 @@ body.theme-dark .lab-swirl-pad {
   color: #B4E6F0;
 }
 
+/* ==================== DIRECT-MANIPULATION INTERACTIVE LAB BENCH ==================== */
+.lab-3d-cam-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lab-3d-wrap.is-interactive {
+  height: auto;
+  min-height: 290px;
+  background: transparent;
+  overflow: visible;
+}
+.il-stage-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.il-banner {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bibble-orchid-mist, #F7E6F8);
+  color: var(--bibble-orchid-deep, #7A3FA8);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+  border: 1px solid #E9C2EE;
+}
+body.theme-dark .il-banner {
+  background: #332252;
+  color: #F2D8F7;
+  border-color: #553B82;
+}
+.il-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 16px;
+  border: 1.5px solid var(--line, var(--border-soft));
+  background: var(--surface, #FFFFFF);
+  user-select: none;
+  touch-action: pan-y;
+}
+.il-draggable {
+  cursor: grab;
+  touch-action: none;
+  transition: filter 0.14s ease;
+}
+.il-draggable:hover {
+  filter: drop-shadow(0 4px 10px rgba(166, 61, 184, 0.28));
+}
+.il-draggable.is-lifted {
+  cursor: grabbing;
+  filter: drop-shadow(0 10px 18px rgba(42, 31, 74, 0.32));
+}
+.il-clickable {
+  cursor: pointer;
+}
+.il-clickable:hover {
+  filter: brightness(1.06);
+}
+.il-target-pulse {
+  animation: ilPulse 1.8s ease-in-out infinite;
+}
+@keyframes ilPulse {
+  0%, 100% { opacity: 0.96; }
+  50% { opacity: 0.58; }
+}
+.il-ghost-guide {
+  animation: ilPulse 1.2s ease-in-out infinite;
+}
+
 @media print {
   .app-sidebar, .top-bar, .mobile-search-slot, .context-bar, .fab-bibble, .meadow, .sky-sparkles, .sub-header {
     display: none !important;

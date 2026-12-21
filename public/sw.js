@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studybibble-v4.1.1';
+const CACHE_NAME = 'studybibble-v4.2.0';
 
 const PRECACHE_URLS = [
   '/',
