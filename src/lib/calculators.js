@@ -833,6 +833,518 @@ export const CALCULATOR_CATALOG = [
       return balanceChemicalEquation(v.eq || '');
     },
   },
+  // ==================== 14. THERMO & ENERGY BALANCE ====================
+  {
+    id: 'energy',
+    title: 'Thermo & Energy Balance',
+    shortDesc: 'Sensible + latent heat duty & Carnot η',
+    subject: 'THERMO1B-T · CHT130-LEC-T',
+    icon: 'flame',
+    tint: 'tint-blush',
+    equation: 'Q = m·Cₚ·ΔT + m·λ  |  η_Carnot = 1 − (T_C / T_H)',
+    tip: 'Always convert temperatures to Kelvin (K) for Carnot efficiency! Water: Cₚ = 4.184 kJ/kg·K, λ_vap = 2257 kJ/kg.',
+    modes: [
+      { id: 'heat', label: 'Heat Duty Q' },
+      { id: 'carnot', label: 'Carnot Engine' },
+    ],
+    fieldsByMode: {
+      heat: [
+        { key: 'm', label: 'Mass or Flow m (kg or kg/s)', placeholder: '2.0', value: '2.0' },
+        { key: 'cp', label: 'Specific Heat Cₚ (kJ/kg·K)', placeholder: '4.184', value: '4.184' },
+        { key: 't1', label: 'Initial Temp T₁ (°C)', placeholder: '25', value: '25' },
+        { key: 't2', label: 'Final Temp T₂ (°C)', placeholder: '100', value: '100' },
+        { key: 'lam', label: 'Latent Heat λ (kJ/kg, 0 if none)', placeholder: '2257', value: '2257' },
+      ],
+      carnot: [
+        { key: 'th', label: 'Hot Reservoir T_H (°C)', placeholder: '227', value: '227' },
+        { key: 'tc', label: 'Cold Reservoir T_C (°C)', placeholder: '27', value: '27' },
+        { key: 'qh', label: 'Heat Input Q_H (kJ or kW)', placeholder: '1000', value: '1000' },
+      ],
+    },
+    presets: [
+      { label: 'Boil 2 kg water 25→100°C', values: { m: '2', cp: '4.184', t1: '25', t2: '100', lam: '2257' } },
+      { label: 'Geothermal 227°C / 27°C', mode: 'carnot', values: { th: '227', tc: '27', qh: '1000' } },
+    ],
+    solve: (v, mode) => {
+      if (mode === 'carnot') {
+        const tH = parseFloat(v.th) + 273.15;
+        const tC = parseFloat(v.tc) + 273.15;
+        const qH = parseFloat(v.qh);
+        if (!(tH > 0) || !(tC > 0) || !(tH > tC) || !(qH > 0)) {
+          throw new Error('Require T_H > T_C (in Kelvin > 0) and Q_H > 0.');
+        }
+        const eta = 1 - tC / tH;
+        const wNet = eta * qH;
+        const qC = qH - wNet;
+        return {
+          bigNum: `${(eta * 100).toFixed(2)}%`,
+          bigUnit: 'Carnot η_max',
+          equation: `η = 1 − (${tC.toFixed(2)} K / ${tH.toFixed(2)} K) = ${(eta * 100).toFixed(2)}%`,
+          breakdown: [
+            `Max Work Output W = ${wNet.toFixed(2)} kJ (or kW)`,
+            `Heat Rejected Q_C = ${qC.toFixed(2)} kJ (or kW)`,
+            `COP_fridge = ${(tC / (tH - tC)).toFixed(2)}`,
+          ],
+        };
+      }
+      const m = parseFloat(v.m);
+      const cp = parseFloat(v.cp);
+      const t1 = parseFloat(v.t1);
+      const t2 = parseFloat(v.t2);
+      const lam = parseFloat(v.lam) || 0;
+      if (!(m > 0) || !(cp > 0) || Number.isNaN(t1) || Number.isNaN(t2)) {
+        throw new Error('Enter positive mass m, specific heat Cₚ, and valid T₁, T₂.');
+      }
+      const dT = t2 - t1;
+      const qSens = m * cp * dT;
+      const qLat = m * lam;
+      const qTot = qSens + qLat;
+      return {
+        bigNum: `${qTot.toFixed(2)} kJ`,
+        bigUnit: '(or kW if kg/s)',
+        equation: `Q = ${qSens.toFixed(2)} (sensible) + ${qLat.toFixed(2)} (latent) = ${qTot.toFixed(2)} kJ`,
+        breakdown: [
+          `ΔT = ${dT.toFixed(2)} K`,
+          `Q_sensible = ${qSens.toFixed(2)} kJ`,
+          `Q_latent = ${qLat.toFixed(2)} kJ`,
+        ],
+      };
+    },
+  },
+  // ==================== 15. FLUID FLOW, REYNOLDS & PUMP ====================
+  {
+    id: 'fluids',
+    title: 'Fluids, Reynolds & Pump',
+    shortDesc: 'Re, Darcy–Weisbach ΔP & pump power',
+    subject: 'CHT131A-T · Unit Ops 1',
+    icon: 'sliders',
+    tint: 'tint-mint',
+    equation: 'Re = ρvD/μ  |  h_f = f(L/D)(v²/2g)  |  P = ρgQH/η',
+    tip: 'Pipe diameter in meters (e.g., 50 mm = 0.05 m). Haaland approximation automatically computes turbulent Darcy friction factor f!',
+    modes: [
+      { id: 'reynolds', label: 'Reynolds & Pipe ΔP' },
+      { id: 'pump', label: 'Pump Power' },
+    ],
+    fieldsByMode: {
+      reynolds: [
+        { key: 'rho', label: 'Fluid Density ρ (kg/m³)', placeholder: '1000', value: '1000' },
+        { key: 'vel', label: 'Velocity v (m/s)', placeholder: '2.0', value: '2.0' },
+        { key: 'diam', label: 'Pipe ID D (m)', placeholder: '0.05', value: '0.05' },
+        { key: 'mu', label: 'Viscosity μ (Pa·s)', placeholder: '0.001', value: '0.001' },
+        { key: 'len', label: 'Pipe Length L (m)', placeholder: '80', value: '80' },
+        { key: 'eps', label: 'Roughness ε (mm, steel=0.045)', placeholder: '0.045', value: '0.045' },
+      ],
+      pump: [
+        { key: 'qLs', label: 'Flow Rate Q (L/s)', placeholder: '10', value: '10' },
+        { key: 'head', label: 'Total Dynamic Head H (m)', placeholder: '25', value: '25' },
+        { key: 'rho', label: 'Fluid Density ρ (kg/m³)', placeholder: '1000', value: '1000' },
+        { key: 'eff', label: 'Pump Efficiency η (%)', placeholder: '72', value: '72' },
+      ],
+    },
+    presets: [
+      { label: 'Water 50 mm steel pipe', values: { rho: '1000', vel: '2.0', diam: '0.05', mu: '0.001', len: '80', eps: '0.045' } },
+      { label: 'Laminar glycerol', values: { rho: '1260', vel: '0.4', diam: '0.05', mu: '0.95', len: '20', eps: '0.045' } },
+      { label: '10 L/s Pump @ 25 m', mode: 'pump', values: { qLs: '10', head: '25', rho: '1000', eff: '72' } },
+    ],
+    solve: (v, mode) => {
+      if (mode === 'pump') {
+        const q = parseFloat(v.qLs) / 1000;
+        const H = parseFloat(v.head);
+        const rho = parseFloat(v.rho);
+        const eff = parseFloat(v.eff) / 100;
+        if (!(q > 0) || !(H > 0) || !(rho > 0) || !(eff > 0 && eff <= 1)) {
+          throw new Error('Enter Q > 0, Head > 0, Density > 0, and Efficiency between 1 and 100%.');
+        }
+        const pHydW = rho * 9.81 * q * H;
+        const pShaftW = pHydW / eff;
+        return {
+          bigNum: `${(pShaftW / 1000).toFixed(3)} kW`,
+          bigUnit: `${(pShaftW / 745.7).toFixed(2)} hp shaft`,
+          equation: `P_shaft = (ρgQH)/η = (${rho}×9.81×${q.toFixed(4)}×${H}) / ${eff.toFixed(2)} = ${(pShaftW / 1000).toFixed(3)} kW`,
+          breakdown: [
+            `Hydraulic Power: ${(pHydW / 1000).toFixed(3)} kW`,
+            `Shaft Power: ${(pShaftW / 1000).toFixed(3)} kW (${(pShaftW / 745.7).toFixed(2)} hp)`,
+            `Mass Flow ṁ = ${(rho * q).toFixed(2)} kg/s`,
+          ],
+        };
+      }
+      const rho = parseFloat(v.rho);
+      const vel = parseFloat(v.vel);
+      const D = parseFloat(v.diam);
+      const mu = parseFloat(v.mu);
+      const L = parseFloat(v.len);
+      const epsM = (parseFloat(v.eps) || 0) / 1000;
+      if (!(rho > 0) || !(vel > 0) || !(D > 0) || !(mu > 0) || !(L >= 0)) {
+        throw new Error('Enter positive ρ, v, D, μ and L ≥ 0.');
+      }
+      const Re = (rho * vel * D) / mu;
+      const regime = Re < 2100 ? 'Laminar' : Re <= 4000 ? 'Transitional' : 'Turbulent';
+      let f;
+      if (Re < 2100) {
+        f = 64 / Re;
+      } else {
+        // Haaland explicit approximation of Colebrook–White
+        const term = Math.pow((epsM / D) / 3.7, 1.11) + 6.9 / Re;
+        f = 1 / Math.pow(-1.8 * Math.log10(term), 2);
+      }
+      const hf = f * (L / D) * ((vel * vel) / (2 * 9.81));
+      const dP = rho * 9.81 * hf;
+      return {
+        bigNum: Re >= 10000 ? Re.toExponential(3) : Re.toFixed(0),
+        bigUnit: `Re (${regime})`,
+        equation: `f_Darcy = ${f.toFixed(4)}  ·  h_f = ${hf.toFixed(2)} m  ·  ΔP = ${(dP / 1000).toFixed(2)} kPa`,
+        breakdown: [
+          `Flow Regime: ${regime}`,
+          `Darcy Friction Factor f = ${f.toFixed(4)}`,
+          `Friction Head Loss h_f = ${hf.toFixed(2)} m`,
+          `Pressure Drop ΔP = ${(dP / 1000).toFixed(2)} kPa`,
+        ],
+      };
+    },
+  },
+  // ==================== 16. HEAT EXCHANGER LMTD & ARRHENIUS ====================
+  {
+    id: 'lmtd',
+    title: 'Heat Exchanger LMTD & Kinetics',
+    shortDesc: 'Counter-current Q = U·A·ΔT_lm & Arrhenius k',
+    subject: 'CHT212A-T · PCHE231-LEC-T',
+    icon: 'zap',
+    tint: 'tint-lilac',
+    equation: 'ΔT_lm = (ΔT₁ − ΔT₂)/ln(ΔT₁/ΔT₂)  |  ln(k₂/k₁) = −(Ea/R)(1/T₂ − 1/T₁)',
+    tip: 'Counter-current end differences: ΔT₁ = T_h,in − T_c,out and ΔT₂ = T_h,out − T_c,in.',
+    modes: [
+      { id: 'hx', label: 'LMTD & Area' },
+      { id: 'arrhenius', label: 'Arrhenius k(T)' },
+    ],
+    fieldsByMode: {
+      hx: [
+        { key: 'thin', label: 'Hot Inlet T_h,in (°C)', placeholder: '140', value: '140' },
+        { key: 'thout', label: 'Hot Outlet T_h,out (°C)', placeholder: '80', value: '80' },
+        { key: 'tcin', label: 'Cold Inlet T_c,in (°C)', placeholder: '30', value: '30' },
+        { key: 'tcout', label: 'Cold Outlet T_c,out (°C)', placeholder: '70', value: '70' },
+        { key: 'qKw', label: 'Heat Duty Q (kW)', placeholder: '120', value: '120' },
+        { key: 'U', label: 'Overall U (W/m²·K)', placeholder: '450', value: '450' },
+      ],
+      arrhenius: [
+        { key: 'k1', label: 'Rate Constant k₁', placeholder: '0.015', value: '0.015' },
+        { key: 't1', label: 'Temp T₁ (°C)', placeholder: '25', value: '25' },
+        { key: 't2', label: 'Target Temp T₂ (°C)', placeholder: '55', value: '55' },
+        { key: 'ea', label: 'Activation Energy Eₐ (kJ/mol)', placeholder: '53.6', value: '53.6' },
+      ],
+    },
+    presets: [
+      { label: 'Oil Cooler (120 kW)', values: { thin: '140', thout: '80', tcin: '30', tcout: '70', qKw: '120', U: '450' } },
+      { label: 'Arrhenius 25→55°C', mode: 'arrhenius', values: { k1: '0.015', t1: '25', t2: '55', ea: '53.6' } },
+    ],
+    solve: (v, mode) => {
+      if (mode === 'arrhenius') {
+        const k1 = parseFloat(v.k1);
+        const T1 = parseFloat(v.t1) + 273.15;
+        const T2 = parseFloat(v.t2) + 273.15;
+        const Ea = parseFloat(v.ea) * 1000;
+        if (!(k1 > 0) || !(T1 > 0) || !(T2 > 0) || !(Ea > 0)) {
+          throw new Error('Enter k₁ > 0, Eₐ > 0, and valid temperatures above absolute zero.');
+        }
+        const ratio = Math.exp((-Ea / 8.31446) * (1 / T2 - 1 / T1));
+        const k2 = k1 * ratio;
+        return {
+          bigNum: k2 < 0.001 || k2 > 1e4 ? k2.toExponential(3) : k2.toFixed(4),
+          bigUnit: `k₂ (${ratio.toFixed(2)}× k₁)`,
+          equation: `k₂ = ${k1} × exp[−(${(Ea / 1000).toFixed(1)}×10³ / 8.314)(1/${T2.toFixed(2)} − 1/${T1.toFixed(2)})]`,
+          breakdown: [
+            `T₁ = ${T1.toFixed(2)} K → T₂ = ${T2.toFixed(2)} K`,
+            `Speedup Factor k₂/k₁ = ${ratio.toFixed(3)}×`,
+            `1st-Order t₁/₂ at T₂ = ${(Math.LN2 / k2).toFixed(2)} time units`,
+          ],
+        };
+      }
+      const thin = parseFloat(v.thin);
+      const thout = parseFloat(v.thout);
+      const tcin = parseFloat(v.tcin);
+      const tcout = parseFloat(v.tcout);
+      const qKw = parseFloat(v.qKw);
+      const U = parseFloat(v.U);
+      const dT1 = thin - tcout;
+      const dT2 = thout - tcin;
+      if (!(dT1 > 0) || !(dT2 > 0)) {
+        throw new Error('Temperature cross detected! Require T_h,in > T_c,out and T_h,out > T_c,in.');
+      }
+      if (!(qKw > 0) || !(U > 0)) throw new Error('Heat duty Q and overall U must be > 0.');
+      const lmtd = Math.abs(dT1 - dT2) < 1e-6 ? dT1 : (dT1 - dT2) / Math.log(dT1 / dT2);
+      const area = (qKw * 1000) / (U * lmtd);
+      return {
+        bigNum: `${area.toFixed(2)} m²`,
+        bigUnit: `LMTD = ${lmtd.toFixed(2)} K`,
+        equation: `A = (${qKw}×10³ W) / (${U} × ${lmtd.toFixed(2)} K) = ${area.toFixed(2)} m²`,
+        breakdown: [
+          `ΔT₁ (Hot end) = ${dT1.toFixed(2)} K`,
+          `ΔT₂ (Cold end) = ${dT2.toFixed(2)} K`,
+          `Counter-current ΔT_lm = ${lmtd.toFixed(2)} K`,
+        ],
+      };
+    },
+  },
+  // ==================== 17. PROCESS CONTROL & PID TUNING ====================
+  {
+    id: 'pid',
+    title: 'Process Control & PID Tuning',
+    shortDesc: 'Ziegler–Nichols PID & 1st/2nd-order response',
+    subject: 'PDC221-T · PCDC322-T',
+    icon: 'cpu',
+    tint: 'tint-doodle',
+    equation: 'PID: K_c = 0.6K_u · τ_I = P_u/2 · τ_D = P_u/8  |  OS = e^(−πζ/√(1−ζ²))',
+    tip: 'Use PI tuning (τ_D = 0) on noisy flow/pressure loops; PID shines on smooth slow temperature loops.',
+    modes: [
+      { id: 'zn', label: 'Ziegler–Nichols PID' },
+      { id: 'step', label: '1st/2nd-Order Step' },
+    ],
+    fieldsByMode: {
+      zn: [
+        { key: 'ku', label: 'Ultimate Gain K_u', placeholder: '8.0', value: '8.0' },
+        { key: 'pu', label: 'Ultimate Period P_u (min)', placeholder: '4.0', value: '4.0' },
+      ],
+      step: [
+        { key: 'K', label: 'Process Gain K', placeholder: '2.5', value: '2.5' },
+        { key: 'tau', label: 'Time Constant τ (min)', placeholder: '4.0', value: '4.0' },
+        { key: 'M', label: 'Step Input Magnitude M', placeholder: '2.0', value: '2.0' },
+        { key: 't', label: 'Time t (min)', placeholder: '4.0', value: '4.0' },
+        { key: 'zeta', label: 'Damping Ratio ζ (2nd-order, 0 for 1st)', placeholder: '0.4', value: '0.4' },
+      ],
+    },
+    presets: [
+      { label: 'Column Temp Loop (Ku=8, Pu=4)', values: { ku: '8.0', pu: '4.0' } },
+      { label: 'Underdamped ζ=0.4', mode: 'step', values: { K: '2.5', tau: '4.0', M: '2.0', t: '4.0', zeta: '0.4' } },
+    ],
+    solve: (v, mode) => {
+      if (mode === 'step') {
+        const K = parseFloat(v.K);
+        const tau = parseFloat(v.tau);
+        const M = parseFloat(v.M);
+        const t = parseFloat(v.t);
+        const zeta = parseFloat(v.zeta) || 0;
+        if (!(tau > 0) || !(t >= 0) || Number.isNaN(K) || Number.isNaN(M)) {
+          throw new Error('Enter τ > 0, t ≥ 0, and valid K and M.');
+        }
+        const yFinal = K * M;
+        const y1 = yFinal * (1 - Math.exp(-t / tau));
+        const pct1 = (1 - Math.exp(-t / tau)) * 100;
+        const extra = [
+          `1st-Order y(${t}) = ${y1.toFixed(3)} (${pct1.toFixed(1)}% of ${yFinal.toFixed(2)})`,
+          `Settling (~95% at 3τ) = ${(3 * tau).toFixed(2)} min`,
+        ];
+        if (zeta > 0 && zeta < 1) {
+          const os = Math.exp((-Math.PI * zeta) / Math.sqrt(1 - zeta * zeta)) * 100;
+          const tp = (Math.PI * tau) / Math.sqrt(1 - zeta * zeta);
+          extra.push(`2nd-Order (ζ=${zeta}): Underdamped · Overshoot = ${os.toFixed(1)}% · Peak t_p = ${tp.toFixed(2)} min`);
+        } else if (zeta >= 1) {
+          extra.push(`2nd-Order (ζ=${zeta}): ${zeta === 1 ? 'Critically damped (fastest non-oscillatory)' : 'Overdamped (no overshoot)'}`);
+        }
+        return {
+          bigNum: y1.toFixed(3),
+          bigUnit: `${pct1.toFixed(1)}% of final`,
+          equation: `y_final = K·M = ${yFinal.toFixed(3)}  |  1st-order y(t) = ${yFinal.toFixed(2)}(1 − e^(−${t}/${tau}))`,
+          breakdown: extra,
+        };
+      }
+      const ku = parseFloat(v.ku);
+      const pu = parseFloat(v.pu);
+      if (!(ku > 0) || !(pu > 0)) throw new Error('Ultimate gain K_u and period P_u must be > 0.');
+      return {
+        bigNum: `Kc ${(0.6 * ku).toFixed(2)}`,
+        bigUnit: `τI ${(pu / 2).toFixed(2)} · τD ${(pu / 8).toFixed(2)}`,
+        equation: `ZN PID: K_c = ${(0.6 * ku).toFixed(3)},  τ_I = ${(pu / 2).toFixed(3)} min,  τ_D = ${(pu / 8).toFixed(3)} min`,
+        breakdown: [
+          `P-only: K_c = ${(0.5 * ku).toFixed(3)}`,
+          `PI (gentler): K_c = ${(0.45 * ku).toFixed(3)}, τ_I = ${(pu / 1.2).toFixed(3)} min`,
+          `PID (classic): K_c = ${(0.6 * ku).toFixed(3)}, τ_I = ${(pu / 2).toFixed(3)}, τ_D = ${(pu / 8).toFixed(3)} min`,
+        ],
+      };
+    },
+  },
+  // ==================== 18. NUCLEAR DECAY & HALF-LIFE ====================
+  {
+    id: 'nuclear',
+    title: 'Nuclear Decay & Half-Life',
+    shortDesc: 'N(t) = N₀e^(−λt), Activity Bq/Ci & t₁/₂',
+    subject: 'CHTS2-T · Nuclear Chem',
+    icon: 'atom',
+    tint: 'tint-orchid',
+    equation: 'N(t) = N₀·e^(−λt)  |  λ = ln(2)/t₁/₂  |  1 Ci = 3.7×10¹⁰ Bq',
+    tip: 'Keep elapsed time t and half-life t₁/₂ in matching units (sec, hours, days, or years)!',
+    modes: [
+      { id: 'decay', label: 'Remaining N(t)' },
+      { id: 'halflife', label: 'Find Half-Life' },
+    ],
+    fieldsByMode: {
+      decay: [
+        { key: 'n0', label: 'Initial Amount / Activity N₀', placeholder: '800', value: '800' },
+        { key: 'thalf', label: 'Half-Life t₁/₂ (any time unit)', placeholder: '6.0', value: '6.0' },
+        { key: 't', label: 'Elapsed Time t (same unit)', placeholder: '18.0', value: '18.0' },
+      ],
+      halflife: [
+        { key: 'n0', label: 'Initial Amount / Activity N₀', placeholder: '100', value: '100' },
+        { key: 'nt', label: 'Remaining Amount N(t)', placeholder: '12.5', value: '12.5' },
+        { key: 't', label: 'Elapsed Time t', placeholder: '24', value: '24' },
+      ],
+    },
+    presets: [
+      { label: 'Tc-99m (6h half-life, 18h)', values: { n0: '800', thalf: '6.0', t: '18.0' } },
+      { label: 'I-131 (8.02d, 24.06d)', values: { n0: '400', thalf: '8.02', t: '24.06' } },
+      { label: 'C-14 (5730y, 11460y)', values: { n0: '100', thalf: '5730', t: '11460' } },
+    ],
+    solve: (v, mode) => {
+      if (mode === 'halflife') {
+        const n0 = parseFloat(v.n0);
+        const nt = parseFloat(v.nt);
+        const t = parseFloat(v.t);
+        if (!(n0 > 0) || !(nt > 0) || !(nt < n0) || !(t > 0)) {
+          throw new Error('Require N₀ > N(t) > 0 and elapsed time t > 0.');
+        }
+        const lam = Math.log(n0 / nt) / t;
+        const thalf = Math.LN2 / lam;
+        return {
+          bigNum: thalf.toFixed(3),
+          bigUnit: 'half-life t₁/₂',
+          equation: `λ = ln(${n0}/${nt}) / ${t} = ${lam.toFixed(5)}  ⇒  t₁/₂ = ${thalf.toFixed(3)}`,
+          breakdown: [
+            `Decay Constant λ = ${lam.toFixed(5)} per time unit`,
+            `Elapsed Half-Lives n = ${(t / thalf).toFixed(2)}`,
+            `Mean Lifetime τ_mean = ${(1 / lam).toFixed(3)}`,
+          ],
+        };
+      }
+      const n0 = parseFloat(v.n0);
+      const thalf = parseFloat(v.thalf);
+      const t = parseFloat(v.t);
+      if (!(n0 > 0) || !(thalf > 0) || !(t >= 0)) {
+        throw new Error('Require N₀ > 0, t₁/₂ > 0, and t ≥ 0.');
+      }
+      const lam = Math.LN2 / thalf;
+      const nt = n0 * Math.exp(-lam * t);
+      const pct = (nt / n0) * 100;
+      return {
+        bigNum: nt < 0.01 ? nt.toExponential(3) : nt.toFixed(3),
+        bigUnit: `${pct.toFixed(2)}% remaining`,
+        equation: `N(${t}) = ${n0} × e^(−${lam.toFixed(5)}×${t}) = ${nt.toFixed(3)}`,
+        breakdown: [
+          `Decay Constant λ = ${lam.toFixed(5)} / unit time`,
+          `Elapsed Half-Lives n = ${(t / thalf).toFixed(2)}`,
+          `Decayed Fraction = ${(100 - pct).toFixed(2)}%`,
+        ],
+      };
+    },
+  },
+  // ==================== 19. WASTEWATER BOD, BIOGAS, BOILER & TEROTECHNOLOGY ====================
+  {
+    id: 'envtero',
+    title: 'Wastewater, Boiler & Reliability',
+    shortDesc: 'BOD₅, Biogas CH₄, Boiler η & MTBF/OEE',
+    subject: 'CHT-IWM321 · CHTS1 · TERO331',
+    icon: 'shield',
+    tint: 'tint-aqua',
+    equation: 'BOD₅ = ΔDO/P  |  A = MTBF/(MTBF+MTTR)  |  η_boiler = ṁ_sΔh/(ṁ_f·HHV)',
+    tip: 'Switch tabs between DENR BOD₅/Biogas, Terotechnology Availability/OEE, and Steam Boiler Thermal Efficiency!',
+    modes: [
+      { id: 'bod', label: 'BOD₅ & Biogas' },
+      { id: 'tero', label: 'MTBF & OEE' },
+      { id: 'boiler', label: 'Boiler η' },
+    ],
+    fieldsByMode: {
+      bod: [
+        { key: 'doi', label: 'Initial DOᵢ (mg/L)', placeholder: '8.2', value: '8.2' },
+        { key: 'dof', label: '5-Day Final DO_f (mg/L)', placeholder: '3.2', value: '3.2' },
+        { key: 'vsamp', label: 'Sample Vol in 300 mL Bottle (mL)', placeholder: '10', value: '10' },
+        { key: 'flow', label: 'Plant Flow Q (m³/day, for biogas)', placeholder: '100', value: '100' },
+      ],
+      tero: [
+        { key: 'opHrs', label: 'Total Operating Hours', placeholder: '1920', value: '1920' },
+        { key: 'fails', label: 'Number of Failures', placeholder: '4', value: '4' },
+        { key: 'downHrs', label: 'Total Repair Downtime (hrs)', placeholder: '40', value: '40' },
+        { key: 'perf', label: 'Performance × Quality % (for OEE)', placeholder: '90', value: '90' },
+      ],
+      boiler: [
+        { key: 'ms', label: 'Steam Output ṁ_s (kg/h)', placeholder: '2000', value: '2000' },
+        { key: 'hs', label: 'Steam Enthalpy h_s (kJ/kg)', placeholder: '2778', value: '2778' },
+        { key: 'hf', label: 'Feedwater Enthalpy h_f (kJ/kg)', placeholder: '251', value: '251' },
+        { key: 'mf', label: 'Fuel Rate ṁ_fuel (kg/h)', placeholder: '145', value: '145' },
+        { key: 'hhv', label: 'Fuel HHV (kJ/kg, diesel≈44800)', placeholder: '42000', value: '42000' },
+      ],
+    },
+    presets: [
+      { label: 'Food Plant Effluent BOD₅', values: { doi: '8.2', dof: '3.2', vsamp: '10', flow: '100' } },
+      { label: 'Feed Pump Reliability', mode: 'tero', values: { opHrs: '1920', fails: '4', downHrs: '40', perf: '90' } },
+      { label: '2 TPH Steam Boiler', mode: 'boiler', values: { ms: '2000', hs: '2778', hf: '251', mf: '145', hhv: '42000' } },
+    ],
+    solve: (v, mode) => {
+      if (mode === 'tero') {
+        const op = parseFloat(v.opHrs);
+        const n = parseFloat(v.fails);
+        const down = parseFloat(v.downHrs);
+        const pq = (parseFloat(v.perf) || 100) / 100;
+        if (!(op > 0) || !(n > 0) || !(down >= 0)) {
+          throw new Error('Enter operating hours > 0, failures > 0, and downtime ≥ 0.');
+        }
+        const mtbf = op / n;
+        const mttr = down / n;
+        const avail = mtbf / (mtbf + mttr);
+        const oee = avail * pq;
+        return {
+          bigNum: `${(avail * 100).toFixed(2)}%`,
+          bigUnit: 'Inherent Availability',
+          equation: `MTBF = ${mtbf.toFixed(1)} h · MTTR = ${mttr.toFixed(1)} h · A = ${(avail * 100).toFixed(2)}%`,
+          breakdown: [
+            `MTBF = ${mtbf.toFixed(1)} hrs/failure`,
+            `MTTR = ${mttr.toFixed(1)} hrs/repair`,
+            `Est. OEE = ${(oee * 100).toFixed(1)}% (${oee >= 0.85 ? 'World-class ≥85%' : 'Room for PdM'})`,
+          ],
+        };
+      }
+      if (mode === 'boiler') {
+        const ms = parseFloat(v.ms);
+        const hs = parseFloat(v.hs);
+        const hf = parseFloat(v.hf);
+        const mf = parseFloat(v.mf);
+        const hhv = parseFloat(v.hhv);
+        if (!(ms > 0) || !(mf > 0) || !(hhv > 0) || !(hs > hf)) {
+          throw new Error('Check positive steam/fuel rates, HHV > 0, and h_s > h_f.');
+        }
+        const qOut = ms * (hs - hf);
+        const qIn = mf * hhv;
+        const eff = (qOut / qIn) * 100;
+        return {
+          bigNum: `${eff.toFixed(2)}%`,
+          bigUnit: 'Boiler Efficiency η',
+          equation: `η = [${ms}×(${hs}−${hf})] / (${mf}×${hhv}) = ${eff.toFixed(2)}%`,
+          breakdown: [
+            `Steam Duty = ${(qOut / 3600).toFixed(1)} kW`,
+            `Fuel Heat Input = ${(qIn / 3600).toFixed(1)} kW`,
+            `Evaporation Ratio = ${(ms / mf).toFixed(2)} kg steam / kg fuel`,
+          ],
+        };
+      }
+      const doi = parseFloat(v.doi);
+      const dof = parseFloat(v.dof);
+      const vs = parseFloat(v.vsamp);
+      const flow = parseFloat(v.flow) || 0;
+      if (!(vs > 0 && vs <= 300) || !(doi > dof) || dof < 0) {
+        throw new Error('Require DOᵢ > DO_f ≥ 0 and sample volume 0 < V ≤ 300 mL.');
+      }
+      const P = vs / 300;
+      const bod = (doi - dof) / P;
+      const kgBodDay = (bod * flow) / 1000;
+      const ch4Day = kgBodDay * 0.35; // ~0.35 Nm3 CH4 per kg BOD/COD anaerobically converted
+      return {
+        bigNum: `${bod.toFixed(1)} mg/L`,
+        bigUnit: 'BOD₅',
+        equation: `BOD₅ = (${doi} − ${dof}) / (${vs}/300) = ${bod.toFixed(1)} mg/L`,
+        breakdown: [
+          `Dilution Fraction P = ${P.toFixed(4)} (ΔDO = ${(doi - dof).toFixed(2)} mg/L)`,
+          `DENR Class C (50 mg/L): ${bod <= 50 ? 'PASS (Compliant)' : 'EXCEEDS — needs biological treatment'}`,
+          flow > 0 ? `Load: ${kgBodDay.toFixed(1)} kg BOD/d · Potential CH₄ ≈ ${ch4Day.toFixed(1)} Nm³/d` : 'Enter plant flow Q to estimate biogas CH₄ yield',
+        ],
+      };
+    },
+  },
 ];
 
 // Exact BigInt Rational Arithmetic Helpers for Chemical Equation Balancing

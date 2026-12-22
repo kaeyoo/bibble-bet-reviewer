@@ -3,20 +3,20 @@ rules_version = '2';
 // Assumed Data Model:
 // 1. Collection resources (ID: auto-ID)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
-//    - term: string (required, enum: 'first' | 'second' | 'third' | 'custom')
+//    - term: string (required, enum: 'first' | 'second' | 'third' | 'y2t1'..'y4t2' | 'custom')
 //    - subjectCode: string (required, size 1..40)
 //    - subjectTitle: string (required, size 1..140)
 //    - title: string (required, size 1..160)
 //    - fileName: string (optional, size 0..160)
 //    - sourceType: string (optional, enum: 'file' | 'notes')
 //    - content: string (required, size 1..40000)
-//    - createdAt: number (required, immutable, > 0)
-//    - updatedAt: number (required, >= createdAt, monotonic on update)
+//    - createdAt: int (required, immutable, > 0)
+//    - updatedAt: int (required, >= createdAt, monotonic on update)
 //
 // 2. Collection reviewers (ID: auto-ID)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
-//    - resourceId: string (required, immutable, exists in resources owned by caller, size 1..128)
-//    - term: string (required, enum: 'first' | 'second' | 'third' | 'custom')
+//    - resourceId: string (required, immutable, single-segment doc ID without '/', exists in resources owned by caller, size 1..128)
+//    - term: string (required, enum: 'first' | 'second' | 'third' | 'y2t1'..'y4t2' | 'custom')
 //    - subjectCode: string (required, size 1..40)
 //    - subjectTitle: string (optional, size 1..140)
 //    - title: string (required, size 1..160)
@@ -24,7 +24,7 @@ rules_version = '2';
 //    - keyConcepts: list (required, size <= 30)
 //    - flashcards: list (required, size <= 30)
 //    - quizQuestions: list (required, size <= 25)
-//    - createdAt: number (required, immutable, > 0)
+//    - createdAt: int (required, immutable, > 0)
 //
 // 3. Collection quizAttempts (ID: auto-ID)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
@@ -32,15 +32,15 @@ rules_version = '2';
 //    - sourceTitle: string (required, size 1..160)
 //    - score: int (required, >= 0, <= total)
 //    - total: int (required, 1..500)
-//    - createdAt: number (required, immutable, > 0)
+//    - createdAt: int (required, immutable, > 0)
 //
 // 4. Collection chatSessions (ID: session ID)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
 //    - title: string (required, size 1..140)
-//    - term: string (required, enum: 'first' | 'second' | 'third' | 'custom')
+//    - term: string (required, enum: 'first' | 'second' | 'third' | 'y2t1'..'y4t2' | 'custom')
 //    - messages: list (required, size 1..40)
-//    - createdAt: number (required, immutable, > 0)
-//    - updatedAt: number (required, >= createdAt, monotonic on update)
+//    - createdAt: int (required, immutable, > 0)
+//    - updatedAt: int (required, >= createdAt, monotonic on update)
 //
 // 5. Collection userProgress (ID: userId == request.auth.uid)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
@@ -49,7 +49,18 @@ rules_version = '2';
 //    - weeklyGoalMin: int (required, 1..10080)
 //    - labTutorialDone: bool (required)
 //    - bounded lists & maps matching client persistence limits
-//    - updatedAt: number (required, > 0, monotonic on update)
+//    - updatedAt: int (required, > 0, monotonic on update)
+//
+// 6. Collection ojtProfiles (ID: userId == request.auth.uid)
+//    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//    - version: int (required, == 1)
+//    - profile: map (required, size <= 12)
+//    - applications: list (required, size <= 40)
+//    - dtrLogs: list (required, size <= 150)
+//    - activeClockIn: map or null (required, if map size <= 5)
+//    - journals: list (required, size <= 150)
+//    - docs: map (required, size <= 20)
+//    - updatedAt: int (required, > 0, monotonic on update)
 //
 // Access Matrix:
 // - resources:    get/list/delete: owner only; create: authenticated (ownerId == auth.uid) + schema; update: owner + immutable(ownerId, createdAt) + monotonic updatedAt + schema.
@@ -57,6 +68,7 @@ rules_version = '2';
 // - quizAttempts: get/list/delete: owner only; create: authenticated (ownerId == auth.uid) + schema; update: denied (immutable score record).
 // - chatSessions: get/list/delete: owner only; create: authenticated (ownerId == auth.uid) + schema; update: owner + immutable(ownerId, createdAt) + monotonic updatedAt + schema.
 // - userProgress: get/delete: self (uid == userId); list: denied; create/update: self + immutable(ownerId) + strict bounded schema + monotonic updatedAt.
+// - ojtProfiles:  get/delete: self (uid == userId); list: denied; create/update: self + immutable(ownerId) + strict bounded schema + monotonic updatedAt.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -85,11 +97,20 @@ service cloud.firestore {
     }
 
     function isValidTerm(term) {
-      return term is string && (term == 'first' || term == 'second' || term == 'third' || term == 'custom');
+      return term is string && (
+        term == 'first' || term == 'second' || term == 'third' ||
+        term == 'y2t1' || term == 'y2t2' || term == 'y2t3' ||
+        term == 'y3t1' || term == 'y3t2' || term == 'y3t3' ||
+        term == 'y4t1' || term == 'y4t2' || term == 'custom'
+      );
     }
 
     function isNonEmptyString(val, maxLen) {
       return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidDocId(val) {
+      return isNonEmptyString(val, 128) && !val.matches('.*[/].*');
     }
 
     function isValidResource(data) {
@@ -109,8 +130,8 @@ service cloud.firestore {
         && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160))
         && (!('sourceType' in data) || (data.sourceType is string && (data.sourceType == 'file' || data.sourceType == 'notes')))
         && isNonEmptyString(data.content, 40000)
-        && data.createdAt is number && data.createdAt > 0
-        && data.updatedAt is number && data.updatedAt >= data.createdAt;
+        && data.createdAt is int && data.createdAt > 0
+        && data.updatedAt is int && data.updatedAt >= data.createdAt;
     }
 
     function isValidReviewer(data) {
@@ -123,7 +144,7 @@ service cloud.firestore {
           'summary', 'keyConcepts', 'flashcards', 'quizQuestions', 'createdAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
-        && isNonEmptyString(data.resourceId, 128)
+        && isValidDocId(data.resourceId)
         && isValidTerm(data.term)
         && isNonEmptyString(data.subjectCode, 40)
         && (!('subjectTitle' in data) || isNonEmptyString(data.subjectTitle, 140))
@@ -132,7 +153,7 @@ service cloud.firestore {
         && data.keyConcepts is list && data.keyConcepts.size() <= 30
         && data.flashcards is list && data.flashcards.size() <= 30
         && data.quizQuestions is list && data.quizQuestions.size() <= 25
-        && data.createdAt is number && data.createdAt > 0;
+        && data.createdAt is int && data.createdAt > 0;
     }
 
     function ownsParentResource(resourceId) {
@@ -153,7 +174,7 @@ service cloud.firestore {
         && data.score is int && data.score >= 0
         && data.total is int && data.total >= 1 && data.total <= 500
         && data.score <= data.total
-        && data.createdAt is number && data.createdAt > 0;
+        && data.createdAt is int && data.createdAt > 0;
     }
 
     function isValidChatSession(data) {
@@ -167,8 +188,8 @@ service cloud.firestore {
         && isNonEmptyString(data.title, 140)
         && isValidTerm(data.term)
         && data.messages is list && data.messages.size() >= 1 && data.messages.size() <= 40
-        && data.createdAt is number && data.createdAt > 0
-        && data.updatedAt is number && data.updatedAt >= data.createdAt;
+        && data.createdAt is int && data.createdAt > 0
+        && data.updatedAt is int && data.updatedAt >= data.createdAt;
     }
 
     function isValidUserProgress(data) {
@@ -190,7 +211,7 @@ service cloud.firestore {
           'missedQuizItems', 'deletedExamIds', 'updatedAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
-        && data.version == 3
+        && data.version is int && data.version == 3
         && data.xp is int && data.xp >= 0 && data.xp <= 10000000
         && data.weeklyGoalMin is int && data.weeklyGoalMin >= 1 && data.weeklyGoalMin <= 10080
         && data.calcRuns is int && data.calcRuns >= 0 && data.calcRuns <= 1000000
@@ -214,7 +235,27 @@ service cloud.firestore {
         && data.lastVisited is map && data.lastVisited.size() <= 10
         && (!('missedQuizItems' in data) || (data.missedQuizItems is list && data.missedQuizItems.size() <= 60))
         && (!('deletedExamIds' in data) || (data.deletedExamIds is list && data.deletedExamIds.size() <= 80))
-        && data.updatedAt is number && data.updatedAt > 0;
+        && data.updatedAt is int && data.updatedAt > 0;
+    }
+
+    function isValidOjtProfile(data) {
+      return hasRequiredFields([
+          'ownerId', 'version', 'profile', 'applications',
+          'dtrLogs', 'activeClockIn', 'journals', 'docs', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'version', 'profile', 'applications',
+          'dtrLogs', 'activeClockIn', 'journals', 'docs', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && data.version is int && data.version == 1
+        && data.profile is map && data.profile.size() <= 12
+        && data.applications is list && data.applications.size() <= 40
+        && data.dtrLogs is list && data.dtrLogs.size() <= 150
+        && (data.activeClockIn == null || (data.activeClockIn is map && data.activeClockIn.size() <= 5))
+        && data.journals is list && data.journals.size() <= 150
+        && data.docs is map && data.docs.size() <= 20
+        && data.updatedAt is int && data.updatedAt > 0;
     }
 
     match /resources/{resourceId} {
@@ -272,6 +313,19 @@ service cloud.firestore {
         && areImmutableFieldsUnchanged(['ownerId'])
         && request.resource.data.updatedAt >= resource.data.updatedAt
         && isValidUserProgress(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /ojtProfiles/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidOjtProfile(request.resource.data);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && request.resource.data.updatedAt >= resource.data.updatedAt
+        && isValidOjtProfile(request.resource.data);
       allow delete: if isOwner(userId);
     }
 

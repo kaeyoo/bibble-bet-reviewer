@@ -141,6 +141,12 @@
 
       <div class="sidebar-spacer desk-only" aria-hidden="true"></div>
 
+      <!-- Quick OJT Hub Pill (Desktop Sidebar) -->
+      <button id="sidebarOjtBtn" class="sidebar-ojt-pill desk-only" data-nav="ojt" type="button" aria-label="Open 720-Hour OJT Hub">
+        <span data-ico="briefcase"></span>
+        <span>OJT Hub · 720h</span>
+      </button>
+
       <!-- Bibble's Corner Mini Card (Desktop Sidebar, displays unlocked level accessory) -->
       <button id="sidebarTalkCard" class="sidebar-bibble-card desk-only" type="button" aria-label="Talk to Bibble">
         <span class="sidebar-bibble-thumb">
@@ -154,6 +160,11 @@
       </button>
 
       <div id="sidebarAccountSlot" class="sidebar-account-slot desk-only"></div>
+      <div class="sidebar-legal-links desk-only">
+        <button class="link-btn legal-trigger" data-legal-tab="privacy" type="button">Data Privacy</button>
+        <span aria-hidden="true">·</span>
+        <button class="link-btn legal-trigger" data-legal-tab="terms" type="button">Terms &amp; Conditions</button>
+      </div>
       <div class="sidebar-meadow desk-only" aria-hidden="true"></div>
     </aside>
 
@@ -184,7 +195,7 @@
                   aria-controls="globalSearchResults"
                   aria-autocomplete="list"
                   autocomplete="off"
-                  placeholder="Search subjects, formulas, cards…"
+                  placeholder="Search subjects, dictionary, formulas…"
                   aria-label="Global search across StudyBibble"
                 />
                 <button id="globalSearchClearBtn" class="gsearch-clear-btn hidden" type="button" aria-label="Clear search">
@@ -201,11 +212,8 @@
                 <div class="gsearch-filter-row">
                   <label class="gsearch-dd-wrap">
                     <span class="gsearch-dd-label">Term:</span>
-                    <select id="globalSearchTermFilter" class="gsearch-dd-select" aria-label="Filter results by term">
-                      <option value="all">All terms</option>
-                      <option value="first">First Term</option>
-                      <option value="second">Second Term</option>
-                      <option value="third">Third Term</option>
+                    <select id="globalSearchTermFilter" class="gsearch-dd-select" aria-label="Filter results by year and term">
+                      <option value="all">All years &amp; terms</option>
                     </select>
                   </label>
                   <label class="gsearch-dd-wrap">
@@ -238,21 +246,35 @@
         </div>
       </header>
 
-      <!-- MOBILE CLEAN TERM & SEARCH BAR (No account/sign-out clutter; Profile lives in Dashboard) -->
+      <!-- MOBILE CLEAN YEAR + TERM & OJT BAR (Paired dropdowns reparent to Desktop Sidebar) -->
       <div class="context-bar">
         <div class="context-bar-inner">
           <div id="mobileTermSlot" class="term-select-wrap">
-            <select id="termSelect" class="term-chip-select" aria-label="Select Term">
-              <option value="first">First Term</option>
-              <option value="second" selected>Second Term</option>
-              <option value="third">Third Term</option>
-            </select>
+            <div id="yearTermGroup" class="year-term-group">
+              <select id="yearSelect" class="term-chip-select year-chip-select" aria-label="Select Year Level">
+                <option value="y1" selected>1st Year</option>
+                <option value="y2">2nd Year</option>
+                <option value="y3">3rd Year</option>
+                <option value="y4">4th Year</option>
+              </select>
+              <select id="termSelect" class="term-chip-select" aria-label="Select Term">
+                <option value="first">1st Term</option>
+                <option value="second" selected>2nd Term</option>
+                <option value="third">3rd Term</option>
+              </select>
+            </div>
           </div>
 
-          <button id="mobileLevelPill" class="mobile-level-pill" data-nav="dashboard" type="button" aria-label="Open Dashboard and Profile">
-            <span data-ico="sparkles"></span>
-            <span id="mobileLevelText">Lv 1 · Profile</span>
-          </button>
+          <div class="row-gap-6">
+            <button id="mobileOjtPill" class="mobile-ojt-pill" data-nav="ojt" type="button" aria-label="Open 720-Hour OJT Hub">
+              <span data-ico="briefcase"></span>
+              <span>OJT</span>
+            </button>
+            <button id="mobileLevelPill" class="mobile-level-pill" data-nav="dashboard" type="button" aria-label="Open Dashboard and Profile">
+              <span data-ico="sparkles"></span>
+              <span id="mobileLevelText">Lv 1 · Profile</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -312,7 +334,7 @@
           </div>
         </div>
 
-        <!-- Talk to Bibble Orchid Hero Card -->
+        <!-- Fresh Year & Term Welcome Companion Hero Card -->
         <div class="berry-hero-card">
           <div class="chem-hero-stage" aria-hidden="true">
             <span class="hero-aqua-glow"></span>
@@ -322,17 +344,30 @@
             <svg class="hero-spark hs4" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0L9.6 6.4L16 8L9.6 9.6L8 16L6.4 9.6L0 8L6.4 6.4Z" /></svg>
           </div>
           <div class="berry-hero-copy">
-            <div class="hero-kicker">Bibble's corner</div>
-            <h2 class="hero-card-title">Talk to Bibble</h2>
+            <div id="homeHeroKicker" class="hero-kicker">Analytical Bench Mate</div>
+            <h2 id="homeHeroTitle" class="hero-card-title">Talk to Bibble</h2>
             <p id="homeHeroSub" class="hero-card-sub">Ask anything — ChemE, math &amp; beyond.</p>
-            <button id="homeTalkBtn" class="btn-yellow" type="button">
-              <span>Tap Bibble</span>
-              <span data-ico="arrowRight"></span>
-            </button>
+            <div class="row-gap-8" style="flex-wrap:wrap;">
+              <button id="homeTalkBtn" class="btn-yellow" type="button">
+                <span>Tap Bibble</span>
+                <span data-ico="arrowRight"></span>
+              </button>
+              <button id="homeOjtCtaBtn" class="outline-chip-btn btn-sm hero-ojt-btn hidden" data-nav="ojt" type="button">
+                <span data-ico="briefcase"></span>
+                <span>Open OJT Hub (720h)</span>
+              </button>
+            </div>
           </div>
           <button id="homeBibbleSpriteBtn" class="hero-bibble-btn" type="button" aria-label="Poke Bibble">
             <img id="homeBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="Bibble mascot" class="hero-bibble-img" />
           </button>
+        </div>
+
+        <!-- Year/Term Milestone Strip -->
+        <div id="homeMilestoneStrip" class="home-milestone-strip">
+          <span class="chip-soft" id="homeYearBadge">1st Year · 2nd Term</span>
+          <span class="caption flex-1 min-w-0" id="homeMilestoneText">1st Year Core: Analytical Chem 1 &amp; Calculus 1</span>
+          <button class="link-btn" data-nav="ojt" type="button">OJT Hub →</button>
         </div>
 
         <!-- Today's Plan + Continue Where You Left Off -->
@@ -782,12 +817,13 @@
           <h1 class="page-title">Lab</h1>
         </header>
 
-        <!-- Segment: Experiments | Calculators | Periodic table | Formulas -->
-        <div class="seg-control seg-4" role="tablist" aria-label="Lab sections">
+        <!-- Segment: Labs | Calcs (19) | Elements | Formulas | Dictionary -->
+        <div class="seg-control seg-5" role="tablist" aria-label="Lab sections">
           <button class="seg-btn is-active" data-toolseg="experiments" type="button" role="tab" aria-selected="true">Labs</button>
-          <button class="seg-btn" data-toolseg="calcs" type="button" role="tab" aria-selected="false">Calcs (13)</button>
+          <button class="seg-btn" data-toolseg="calcs" type="button" role="tab" aria-selected="false">Calcs (19)</button>
           <button class="seg-btn" data-toolseg="periodic" type="button" role="tab" aria-selected="false">Elements</button>
           <button class="seg-btn" data-toolseg="formulas" type="button" role="tab" aria-selected="false">Formulas</button>
+          <button class="seg-btn" data-toolseg="dict" type="button" role="tab" aria-selected="false">Dictionary</button>
         </div>
 
         <!-- Segment 1: 3D Virtual Lab Hub + Online PhET Simulations (Part I) -->
@@ -813,10 +849,10 @@
           </div>
         </div>
 
-        <!-- Unified Search (shown for Calculators, Periodic table & Formulas) -->
+        <!-- Unified Search (shown for Calculators, Periodic table, Formulas & Dictionary) -->
         <div id="labToolSearchWrap" class="search-field hidden">
           <span data-ico="search"></span>
-          <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators, elements, formulas…" aria-label="Search calculators, elements, and formulas" />
+          <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators, elements, formulas, dictionary…" aria-label="Search calculators, elements, formulas, and dictionary" />
         </div>
 
         <!-- Segment 2: Calculators -->
@@ -867,6 +903,20 @@
         <div id="tools-seg-formulas" class="stack-12 hidden">
           <div id="formulaTermChips" class="chip-scroller"></div>
           <div id="formulaList" class="stack-12"></div>
+        </div>
+
+        <!-- Segment 5: A–Z ChemE & BET Technical Dictionary -->
+        <div id="tools-seg-dict" class="stack-12 hidden">
+          <div class="surface-card dict-hero-banner">
+            <img src="/sprites/bibble_scholar_dict.webp" alt="Scholar Bibble with Chemical Engineering Handbook" class="dict-hero-sprite" />
+            <div class="min-w-0 flex-1">
+              <div class="overline">Years 1–4 + OJT Reference</div>
+              <div class="card-title">A–Z ChemE &amp; BET Technical Dictionary</div>
+              <p class="caption">Instant definitions &amp; formulas for Balances, Thermo, Unit Ops, Process Control, Polymers, Waste, Nuclear, Safety &amp; OJT.</p>
+            </div>
+          </div>
+          <div id="dictCatChips" class="chip-scroller" aria-label="Filter dictionary by domain"></div>
+          <div id="dictList" class="stack-8"></div>
         </div>
       </section>
 
@@ -946,6 +996,38 @@
           </div>
           <button id="settingsInstallBtn" class="btn-secondary btn-sm" type="button">Install</button>
         </div>
+
+        <!-- OJT Hub Shortcut Card -->
+        <div class="surface-card row-between">
+          <div class="row-gap-12 min-w-0">
+            <span class="icon-tile tint-orchid" data-ico="briefcase"></span>
+            <div class="min-w-0">
+              <div class="card-title">720-Hour OJT Hub (SIT-OJT-T)</div>
+              <div class="caption">Company finder, applications, live DTR, daily journal &amp; Word/PDF exports</div>
+            </div>
+          </div>
+          <button class="btn-secondary btn-sm" data-nav="ojt" type="button">Open OJT</button>
+        </div>
+
+        <!-- Data Privacy & Terms Card -->
+        <div class="surface-card row-between">
+          <div class="row-gap-12 min-w-0">
+            <span class="icon-tile tint-aqua" data-ico="shield"></span>
+            <div class="min-w-0">
+              <div class="card-title">Data Privacy &amp; Terms</div>
+              <div class="caption">RA 10173 Data Privacy Policy, AI processing notice &amp; Terms of Use</div>
+            </div>
+          </div>
+          <div class="row-gap-6">
+            <button class="outline-chip-btn btn-xs legal-trigger" data-legal-tab="privacy" type="button">Privacy</button>
+            <button class="outline-chip-btn btn-xs legal-trigger" data-legal-tab="terms" type="button">T&amp;C</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. 720-HOUR OJT COMMAND CENTER (SIT-OJT-T) ==================== -->
+      <section id="screen-ojt" class="screen hidden">
+        <div id="ojtHubRoot" class="stack-16"></div>
       </section>
       </main>
     </div>
@@ -1162,6 +1244,70 @@
           <li>Open <strong>bibble-cheme-hub.cloud.run</strong> in Chrome or Edge.</li>
           <li>Tap <strong>Install App</strong> above, or menu → <strong>Add to Home screen</strong>.</li>
         </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- DATA PRIVACY POLICY (RA 10173) & TERMS AND CONDITIONS MODAL -->
+  <div id="legalModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+    <div class="bottom-sheet-card legal-sheet-card">
+      <div class="section-row">
+        <div>
+          <div class="overline">StudyBibble Legal &amp; Compliance</div>
+          <h2 id="legalModalTitle" class="section-title">Data Privacy &amp; Terms</h2>
+        </div>
+        <button id="closeLegalModal" class="icon-sq-btn" type="button" aria-label="Close legal dialog"></button>
+      </div>
+
+      <div class="seg-control seg-2" role="tablist" aria-label="Legal document tabs">
+        <button id="legalTabPrivacy" class="seg-btn is-active" data-legal-view="privacy" type="button" role="tab" aria-selected="true">Data Privacy Policy</button>
+        <button id="legalTabTerms" class="seg-btn" data-legal-view="terms" type="button" role="tab" aria-selected="false">Terms &amp; Conditions</button>
+      </div>
+
+      <div id="legalBodyPrivacy" class="legal-scroll-body stack-10">
+        <div class="caption"><strong>Effective Date:</strong> December 22, 2026 · Aligned with the <strong>Philippine Data Privacy Act of 2012 (Republic Act No. 10173)</strong></div>
+        <div class="legal-section">
+          <h3>1. Information We Collect</h3>
+          <p>StudyBibble works offline-first without requiring an account. When you voluntarily sign in with Google (via Firebase Authentication), we receive your basic Google profile (name, email, photo URL, and Firebase UID) solely to personalize your study companion and sync your data across devices.</p>
+          <p>Study data you choose to save — including flashcard SRS schedules, quiz history, uploaded lecture reviewers, saved Bibble chats, and <strong>OJT Hub records</strong> (company applications, DTR timestamps, daily journals, and requirement checklists) — is stored locally in your browser (<code>localStorage</code>) and, when signed in, synced strictly to your owner-isolated Google Cloud Firestore records.</p>
+        </div>
+        <div class="legal-section">
+          <h3>2. AI Chat &amp; Document Studio Processing</h3>
+          <p>Messages, photos, or documents you send to <strong>Talk to Bibble</strong> or <strong>Bibble Document Studio</strong> (PDF ↔ Word, Photo → PDF) are transmitted over HTTPS and processed transiently in server memory to generate your answer or converted file. StudyBibble does <strong>not</strong> permanently store uploaded conversion files on the server. Do not upload confidential company NDAs, trade secrets, or sensitive personal IDs (e.g., government IDs, passwords, medical records) to AI chat or document converters.</p>
+        </div>
+        <div class="legal-section">
+          <h3>3. Security &amp; Access Controls</h3>
+          <p>All cloud collections (<code>/resources</code>, <code>/reviewers</code>, <code>/quizAttempts</code>, <code>/chatSessions</code>, <code>/userProgress</code>, and <code>/ojtProfiles</code>) enforce strict owner-only Firestore Security Rules so no other student or third party can view, modify, or delete your personal records. We never sell, rent, or trade your data for advertising.</p>
+        </div>
+        <div class="legal-section">
+          <h3>4. Your Rights Under RA 10173</h3>
+          <p>You have the right to be informed, access, rectify, export (via DTR/Journal/Reviewer downloads), and erase your data at any time. You can sign out, delete individual chats/reviewers/OJT logs inside the app, or clear local browser data anytime.</p>
+        </div>
+      </div>
+
+      <div id="legalBodyTerms" class="legal-scroll-body stack-10 hidden">
+        <div class="caption"><strong>Effective Date:</strong> December 22, 2026 · Applies to StudyBibble Web &amp; PWA</div>
+        <div class="legal-section">
+          <h3>1. Educational Purpose &amp; Unofficial Companion</h3>
+          <p>StudyBibble is an independent student study companion built for <strong>Bachelor of Engineering Technology major in Chemical Engineering Technology (BET-ChemE)</strong> learners. It is not an official university portal and does not replace official course syllabi, faculty instructions, or registrar/OJT coordinator guidelines.</p>
+        </div>
+        <div class="legal-section">
+          <h3>2. Engineering Calculations, Lab &amp; Safety Disclaimer</h3>
+          <p>Built-in calculators, virtual lab simulations, dictionary entries, and AI tutor explanations are provided for <strong>academic review and learning only</strong>. Always verify critical lab procedures, chemical safety (SDS/HAZOP), regulatory limits (DENR/PNRI/OSHA), and industrial plant operations with your instructor, licensed Chemical Engineer, or plant supervisor.</p>
+        </div>
+        <div class="legal-section">
+          <h3>3. OJT Monitoring &amp; Confidentiality (NDA)</h3>
+          <p>The OJT Hub helps you organize company applications, DTR hours, daily journals, and narrative drafts. Official credit for 720 hours depends solely on your university’s official forms and signed supervisor verification. When logging OJT journals or taking documentation notes, always obey your Host Training Establishment’s Non-Disclosure Agreement (NDA) and plant safety rules.</p>
+        </div>
+        <div class="legal-section">
+          <h3>4. Academic Integrity &amp; Fair Use</h3>
+          <p>Use Bibble AI and Document Studio ethically to learn concepts, check your work, and format your own notes — never to misrepresent AI-generated work as original research or falsify OJT DTR records. Rate limits apply to AI and document conversion endpoints to keep the service free and fast for everyone.</p>
+        </div>
+      </div>
+
+      <div class="row-between" style="padding-top:4px;">
+        <span class="caption">StudyBibble v5.0 · Free Student Companion</span>
+        <button id="legalAcceptBtn" class="btn-primary btn-sm" type="button">Got it</button>
       </div>
     </div>
   </div>

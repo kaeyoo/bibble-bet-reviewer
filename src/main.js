@@ -2,6 +2,9 @@ import './styles.css';
 import {
   SPRITES,
   CURRICULUM,
+  ACADEMIC_YEARS,
+  ALL_TERM_KEYS,
+  getYearForTerm,
   FORMULAS,
   BUILTIN_QUIZZES,
   ALL_RESOURCES,
@@ -9,6 +12,7 @@ import {
   cleanValue,
 } from './data/curriculum.js';
 import { SUBJECT_PACKS } from './data/subjectHandouts.js';
+import { CHEME_DICTIONARY, CHEME_DICT_CATEGORIES } from './data/chemeDictionary.js';
 import { generateStudyPacket } from './lib/reviewerGenerator.js';
 import { computeMolarMass } from './lib/molarMass.js';
 import { playBibbleEffect } from './lib/bibbleVoice.js';
@@ -36,6 +40,12 @@ import {
   registerProgressSyncHook,
 } from './lib/progressStore.js';
 import {
+  loadOjtState,
+  saveOjtState,
+  mergeCloudOjt,
+  registerOjtSyncHook,
+} from './lib/ojtStore.js';
+import {
   ensureSignedIn,
   signInWithGooglePopup,
   signOutUser,
@@ -47,6 +57,8 @@ import {
   getStandaloneUrl,
   subscribeUserProgressDoc,
   saveUserProgressDoc,
+  subscribeOjtDoc,
+  saveOjtDoc,
 } from './firebase.js';
 import { extractTextFromFile } from './lib/extractText.js';
 import { createElementPopupController } from './lib/elementPopup.js';
@@ -66,13 +78,15 @@ import { renderDashboardView } from './lib/dashboardView.js';
 import { createPracticeModesController } from './lib/practiceModes.js';
 import { createGlobalSearchController } from './lib/globalSearch.js';
 import { createVirtualLabController } from './lib/virtualLab.js';
+import { createOjtHubController } from './lib/ojtHub.js';
 
 // =========================================================================
 // 1. STATE & HELPERS
 // =========================================================================
 let progress = loadProgress();
+let ojtState = loadOjtState();
 let currentUser = null;
-let currentTerm = ['first', 'second', 'third'].includes(progress.term) ? progress.term : 'second';
+let currentTerm = ALL_TERM_KEYS.includes(progress.term) ? progress.term : 'second';
 let soundOn = progress.soundOn !== false;
 let themeMode = progress.theme === 'dark' ? 'dark' : 'light';
 
@@ -93,6 +107,8 @@ let unsubResources = null;
 let unsubReviewers = null;
 let unsubAttempts = null;
 let unsubChats = null;
+let unsubOjt = null;
+let dictCatFilter = 'all';
 
 // Practice quiz state
 let activeDeckKey = 'all';
@@ -238,8 +254,8 @@ function getSubjectCards(subj) {
 }
 
 function getSubjectByCode(code) {
-  for (const termKey of ['first', 'second', 'third']) {
-    const found = CURRICULUM[termKey].subjects.find(
+  for (const termKey of ALL_TERM_KEYS) {
+    const found = (CURRICULUM[termKey]?.subjects || []).find(
       (s) => s.code === code || s.labCode === code
     );
     if (found) return { termKey, subject: found };
@@ -264,6 +280,8 @@ function hydrateStaticIcons() {
   document.getElementById('closeInstallModal').innerHTML = iconSvg('x', 20);
   document.getElementById('closeCameraModal').innerHTML = iconSvg('x', 20);
   document.getElementById('closeExamModal').innerHTML = iconSvg('x', 20);
+  const closeLegal = document.getElementById('closeLegalModal');
+  if (closeLegal) closeLegal.innerHTML = iconSvg('x', 20);
   document.getElementById('chatHistoryBtn').innerHTML = iconSvg('history', 18);
   document.getElementById('chatClearBtn').innerHTML = iconSvg('refresh', 18);
   const toolsBtn = document.getElementById('chatToolsBtn');
@@ -339,6 +357,7 @@ const ALL_SCREENS = [
   'lab-bench',
   'calc-detail',
   'dashboard',
+  'ojt',
 ];
 
 const SUB_SCREENS_WITH_STICKY = new Set([
@@ -353,6 +372,7 @@ let currentLabSeg = 'experiments';
 let practiceModesCtrl = null;
 let globalSearchCtrl = null;
 let virtualLabCtrl = null;
+let ojtHubCtrl = null;
 
 function awardXp(amount, reason = '') {
   const pts = Math.max(0, Math.round(Number(amount) || 0));
@@ -491,7 +511,7 @@ function ownerTabFor(screen) {
   if (['library', 'subject-detail', 'reviewer'].includes(screen)) return 'library';
   if (screen === 'practice') return 'practice';
   if (['lab', 'lab-bench', 'calc-detail', 'sim'].includes(screen)) return 'lab';
-  if (screen === 'dashboard') return 'dashboard';
+  if (screen === 'dashboard' || screen === 'ojt') return 'dashboard';
   return 'home';
 }
 
@@ -528,6 +548,9 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
   if (currentScreen === 'lab-bench' && screen !== 'lab-bench') {
     virtualLabCtrl?.cleanup3d();
   }
+  if (currentScreen === 'ojt' && screen !== 'ojt') {
+    ojtHubCtrl?.cleanup();
+  }
 
   currentScreen = screen;
 
@@ -559,6 +582,7 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
     setToolsSegment(currentLabSeg);
     renderToolsScreen();
   } else if (screen === 'dashboard') renderProgressScreen();
+  else if (screen === 'ojt') ojtHubCtrl?.render();
 
   syncLevelAndBadgesUi();
 }
@@ -717,6 +741,16 @@ registerProgressSyncHook((state) => {
   }, 1200);
 });
 
+let ojtSyncTimer = null;
+registerOjtSyncHook((state) => {
+  if (!currentUser) return;
+  clearTimeout(ojtSyncTimer);
+  ojtSyncTimer = setTimeout(async () => {
+    if (!currentUser) return;
+    await saveOjtDoc(currentUser.uid, state);
+  }, 1200);
+});
+
 subscribeAuth((user) => {
   currentUser = user;
   if (unsubResources) { unsubResources(); unsubResources = null; }
@@ -724,6 +758,7 @@ subscribeAuth((user) => {
   if (unsubAttempts) { unsubAttempts(); unsubAttempts = null; }
   if (unsubChats) { unsubChats(); unsubChats = null; }
   if (unsubProgressDoc) { unsubProgressDoc(); unsubProgressDoc = null; }
+  if (unsubOjt) { unsubOjt(); unsubOjt = null; }
 
   if (user) {
     clearAuthBanner();
@@ -775,6 +810,24 @@ subscribeAuth((user) => {
               if (currentScreen === 'dashboard') renderProgressScreen();
             }
           });
+        }
+      },
+      () => {}
+    );
+
+    let initialOjtHydrated = false;
+    unsubOjt = subscribeOjtDoc(
+      user.uid,
+      (cloudOjt, exists) => {
+        if (exists && cloudOjt) {
+          const merged = mergeCloudOjt(ojtState, cloudOjt);
+          Object.assign(ojtState, merged);
+          saveOjtState(ojtState, { skipCloud: true });
+          if (currentScreen === 'ojt') ojtHubCtrl?.render();
+        }
+        if (!initialOjtHydrated) {
+          initialOjtHydrated = true;
+          saveOjtDoc(user.uid, ojtState).catch(() => {});
         }
       },
       () => {}
@@ -835,17 +888,29 @@ subscribeAuth((user) => {
 });
 
 // =========================================================================
-// 5. TERM SWITCHING (First, Second, Third — Persisted)
+// 5. PAIRED YEAR + TERM SWITCHING (1st–4th Year Trisem + OJT — Persisted)
 // =========================================================================
+const yearSelect = document.getElementById('yearSelect');
 const termSelect = document.getElementById('termSelect');
-termSelect.value = currentTerm;
+
+function syncYearTermDropdowns(termKey) {
+  const yr = getYearForTerm(termKey);
+  if (yearSelect) yearSelect.value = yr.id;
+  if (termSelect) {
+    termSelect.innerHTML = yr.terms
+      .map((t) => `<option value="${t.key}">${t.label}</option>`)
+      .join('');
+    termSelect.value = yr.terms.some((t) => t.key === termKey) ? termKey : yr.terms[0].key;
+  }
+}
+syncYearTermDropdowns(currentTerm);
 
 function applyTerm(termKey, notify = true) {
   if (!CURRICULUM[termKey]) return;
   currentTerm = termKey;
   progress.term = termKey;
   saveProgress(progress);
-  termSelect.value = termKey;
+  syncYearTermDropdowns(termKey);
   resSubjFilter = 'all';
   activeDeckKey = 'all';
 
@@ -854,6 +919,13 @@ function applyTerm(termKey, notify = true) {
   globalSearchCtrl?.syncTermFromPicker(termKey);
   syncLevelAndBadgesUi();
 
+  if (CURRICULUM[termKey].isOjtTerm && notify) {
+    playFx('celebrate');
+    showToast(`OJT Term ready! Opening your 720-Hour OJT Hub.`);
+    navigateTo('ojt');
+    return;
+  }
+
   if (currentScreen === 'home') renderHome();
   else if (currentScreen === 'library') setLibrarySegment(currentLibrarySeg);
   else if (currentScreen === 'practice') setPracticeSegment(currentPracticeSeg);
@@ -861,12 +933,17 @@ function applyTerm(termKey, notify = true) {
   else if (currentScreen === 'dashboard') renderProgressScreen();
 
   if (notify) {
+    const comp = CURRICULUM[termKey].companion;
     playFx('hmp');
-    showToast(`Switched to ${CURRICULUM[termKey].name}`);
+    showToast(`${CURRICULUM[termKey].name} · ${comp?.persona || 'Fresh companion ready!'}`);
   }
 }
 
-termSelect.addEventListener('change', (e) => applyTerm(e.target.value, true));
+yearSelect?.addEventListener('change', (e) => {
+  const yr = ACADEMIC_YEARS.find((y) => y.id === e.target.value) || ACADEMIC_YEARS[0];
+  applyTerm(yr.terms[0].key, true);
+});
+termSelect?.addEventListener('change', (e) => applyTerm(e.target.value, true));
 
 // =========================================================================
 // 6. HOME SCREEN, DAILY QUEST, EXAM COUNTDOWN & STUDY FEED
@@ -900,10 +977,10 @@ function populateExamSubjects() {
   const sel = document.getElementById('examSubjSelect');
   if (!sel) return;
   sel.innerHTML = '';
-  ['first', 'second', 'third'].forEach((tKey) => {
+  ALL_TERM_KEYS.forEach((tKey) => {
     const grp = document.createElement('optgroup');
     grp.label = CURRICULUM[tKey].name;
-    CURRICULUM[tKey].subjects.forEach((s) => {
+    (CURRICULUM[tKey].subjects || []).forEach((s) => {
       const opt = document.createElement('option');
       opt.value = s.code;
       opt.textContent = `${s.code} · ${s.short}`;
@@ -1103,7 +1180,32 @@ function renderHome() {
   if (dueMeta) dueMeta.textContent = dueCount > 0 ? `${dueCount} card${dueCount === 1 ? '' : 's'} due across decks & chat` : 'All caught up for today!';
   if (duePill) duePill.textContent = dueCount > 0 ? `${dueCount} due` : 'Study';
 
-  // Personalized Jarvis-style welcome & live study briefing
+  // Personalized Jarvis-style welcome & live study briefing + Fresh Year/Term Companion
+  const comp = data.companion || {
+    sprite: 'welcome',
+    persona: 'ChemE Study Companion',
+    headline: 'Talk to Bibble',
+    tagline: 'Ask anything — ChemE, math & beyond.',
+    milestone: `${data.name} ready`,
+  };
+  const compSprite = SPRITES[comp.sprite] || SPRITES.welcome;
+  const heroKickerEl = document.getElementById('homeHeroKicker');
+  const heroTitleEl = document.getElementById('homeHeroTitle');
+  const heroSubEl = document.getElementById('homeHeroSub');
+  const homeBibbleImg = document.getElementById('homeBibbleImg');
+  const sidebarBibbleImg = document.getElementById('sidebarBibbleImg');
+  const homeYearBadge = document.getElementById('homeYearBadge');
+  const homeMilestoneText = document.getElementById('homeMilestoneText');
+  const homeOjtCtaBtn = document.getElementById('homeOjtCtaBtn');
+
+  if (heroKickerEl) heroKickerEl.textContent = `${data.name} · ${comp.persona}`;
+  if (heroTitleEl) heroTitleEl.textContent = comp.headline;
+  if (homeBibbleImg) homeBibbleImg.src = compSprite;
+  if (sidebarBibbleImg) sidebarBibbleImg.src = compSprite;
+  if (homeYearBadge) homeYearBadge.textContent = data.name;
+  if (homeMilestoneText) homeMilestoneText.textContent = comp.milestone;
+  if (homeOjtCtaBtn) homeOjtCtaBtn.classList.toggle('hidden', !(data.year === 'y4' || data.isOjtTerm));
+
   const firstName = getUserFirstName(currentUser);
   const salutation = getTimeSalutation();
   const lvlInfo = computeLevelInfo(progress.xp || 0);
@@ -1111,11 +1213,10 @@ function renderHome() {
   const kickerEl = document.getElementById('homeGreetingKicker');
   const titleEl = document.getElementById('homeGreetingTitle');
   const briefEl = document.getElementById('homeBriefingLine');
-  const heroSubEl = document.getElementById('homeHeroSub');
 
   if (firstName) {
     if (kickerEl) {
-      kickerEl.innerHTML = `<span class="home-status-dot" aria-hidden="true"></span><span>StudyBibble online · Cloud synced</span>`;
+      kickerEl.innerHTML = `<span class="home-status-dot" aria-hidden="true"></span><span>StudyBibble online · ${escapeHtmlStr(data.name)}</span>`;
     }
     if (titleEl) {
       titleEl.textContent = `${salutation}, ${firstName}.`;
@@ -1134,16 +1235,16 @@ function renderHome() {
       briefEl.textContent = `Welcome back, ${firstName}. ${parts.join(' · ')}. All systems ready when you are.`;
     }
     if (heroSubEl) {
-      heroSubEl.textContent = `At your service, ${firstName} — ask anything in ChemE, math & lab.`;
+      heroSubEl.textContent = comp.tagline || `At your service, ${firstName} — ask anything in ChemE, math & lab.`;
     }
   } else {
-    if (kickerEl) kickerEl.textContent = 'Your Chem Eng study buddy';
+    if (kickerEl) kickerEl.textContent = `${data.name} · ${comp.persona}`;
     if (titleEl) titleEl.textContent = `${salutation}, lab fairy!`;
     if (briefEl) {
-      briefEl.textContent = `${data.subjects.length} ${data.name} modules online · ${dueCount > 0 ? `${dueCount} flashcards ready` : 'All caught up'}. Sign in with Google for your personal briefing & cloud sync.`;
+      briefEl.textContent = `${data.subjects.length} ${data.name} modules online · ${dueCount > 0 ? `${dueCount} flashcards ready` : 'All caught up'}. Sign in with Google for cloud sync & OJT backup.`;
     }
     if (heroSubEl) {
-      heroSubEl.textContent = 'Ask anything — ChemE, math & beyond.';
+      heroSubEl.textContent = comp.tagline || 'Ask anything — ChemE, math & beyond.';
     }
   }
 
@@ -1772,10 +1873,10 @@ const fileInput = document.getElementById('fileInput');
 
 function populateUploadSubjects() {
   uploadSubjectSelect.innerHTML = '';
-  ['first', 'second', 'third'].forEach((tKey) => {
+  ALL_TERM_KEYS.forEach((tKey) => {
     const grp = document.createElement('optgroup');
     grp.label = CURRICULUM[tKey].name;
-    CURRICULUM[tKey].subjects.forEach((s) => {
+    (CURRICULUM[tKey].subjects || []).forEach((s) => {
       const opt = document.createElement('option');
       opt.value = JSON.stringify({ term: tKey, code: s.code, title: s.title });
       opt.textContent = `${s.code} — ${s.short}`;
@@ -2448,10 +2549,10 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
 });
 
 // =========================================================================
-// 10. LAB (3D VIRTUAL LAB EXPERIMENTS + 12 CALCULATORS + PERIODIC + FORMULAS)
+// 10. LAB (3D VIRTUAL LAB + 19 CALCULATORS + PERIODIC + FORMULAS + DICTIONARY)
 // =========================================================================
 function setToolsSegment(seg = 'experiments') {
-  currentLabSeg = ['experiments', 'calcs', 'periodic', 'formulas'].includes(seg) ? seg : 'experiments';
+  currentLabSeg = ['experiments', 'calcs', 'periodic', 'formulas', 'dict'].includes(seg) ? seg : 'experiments';
   document.querySelectorAll('#screen-lab .seg-btn').forEach((b) => {
     const active = b.dataset.toolseg === currentLabSeg;
     b.classList.toggle('is-active', active);
@@ -2461,11 +2562,13 @@ function setToolsSegment(seg = 'experiments') {
   document.getElementById('tools-seg-calcs')?.classList.toggle('hidden', currentLabSeg !== 'calcs');
   document.getElementById('tools-seg-periodic')?.classList.toggle('hidden', currentLabSeg !== 'periodic');
   document.getElementById('tools-seg-formulas')?.classList.toggle('hidden', currentLabSeg !== 'formulas');
+  document.getElementById('tools-seg-dict')?.classList.toggle('hidden', currentLabSeg !== 'dict');
   document.getElementById('labToolSearchWrap')?.classList.toggle('hidden', currentLabSeg === 'experiments');
 
   if (currentLabSeg === 'experiments') virtualLabCtrl?.renderLabExperimentsHub();
   if (currentLabSeg === 'periodic') renderPeriodicTable();
   if (currentLabSeg === 'formulas') renderFormulaBank();
+  if (currentLabSeg === 'dict') renderDictionaryTab();
 }
 
 document.querySelectorAll('#screen-lab .seg-btn').forEach((b) => {
@@ -2480,13 +2583,17 @@ document.getElementById('toolsSearch')?.addEventListener('input', (e) => {
   renderToolsScreen();
   renderPeriodicTable();
   renderFormulaBank();
+  renderDictionaryTab();
 });
 
 function renderToolsScreen() {
   const q = toolsSearchQuery.trim().toLowerCase();
-  const matching = CALCULATOR_CATALOG.filter(
-    (c) => !q || `${c.name} ${c.shortDesc} ${c.subj} ${c.formula}`.toLowerCase().includes(q)
-  );
+  const matching = CALCULATOR_CATALOG.filter((c) => {
+    const nm = c.name || c.title || '';
+    const sb = c.subj || c.subject || '';
+    const eq = c.formula || c.equation || '';
+    return !q || `${nm} ${c.shortDesc} ${sb} ${eq}`.toLowerCase().includes(q);
+  });
 
   const essWrap = document.getElementById('essentialsCalcList');
   const moreWrap = document.getElementById('moreCalcGrid');
@@ -2504,7 +2611,7 @@ function renderToolsScreen() {
       <div class="row-gap-12 min-w-0 flex-1">
         <span class="icon-tile ${c.tint}">${iconSvg(c.icon, 20)}</span>
         <div class="min-w-0">
-          <div class="card-title">${c.name}</div>
+          <div class="card-title">${c.name || c.title}</div>
           <div class="caption">${c.shortDesc}</div>
         </div>
       </div>
@@ -2523,8 +2630,8 @@ function renderToolsScreen() {
     tile.className = 'module-tile';
     tile.innerHTML = `
       <span class="icon-tile ${c.tint}">${iconSvg(c.icon, 20)}</span>
-      <span class="card-title">${c.name}</span>
-      <span class="caption">${c.subj}</span>
+      <span class="card-title">${c.name || c.title}</span>
+      <span class="caption">${c.subj || c.subject || 'ChemE'}</span>
     `;
     tile.addEventListener('click', () => {
       playFx('tap');
@@ -2535,6 +2642,7 @@ function renderToolsScreen() {
 
   renderPeriodicTable();
   renderFormulaBank();
+  renderDictionaryTab();
 }
 
 let elementPopupCtrl = null;
@@ -2714,18 +2822,22 @@ function renderPeriodicTable() {
 
 function renderFormulaBank() {
   const chipWrap = document.getElementById('formulaTermChips');
+  if (!chipWrap) return;
   chipWrap.innerHTML = '';
-  const activeTermTarget = formulaTermFilter === 'current' ? currentTerm : formulaTermFilter;
+  const activeTarget = formulaTermFilter === 'current' ? currentTerm : formulaTermFilter;
   const termFilters = [
-    { key: 'all', label: 'All Terms' },
-    { key: 'first', label: 'First Term' },
-    { key: 'second', label: 'Second Term' },
-    { key: 'third', label: 'Third Term' },
+    { key: 'all', label: 'All Years' },
+    { key: 'current', label: `This Term (${CURRICULUM[currentTerm]?.shortName || 'Current'})` },
+    { key: 'y1', label: '1st Year' },
+    { key: 'y2', label: '2nd Year' },
+    { key: 'y3', label: '3rd Year' },
+    { key: 'y4', label: '4th Year' },
   ];
   termFilters.forEach((tf) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `filter-chip ${activeTermTarget === tf.key ? 'is-active' : ''}`;
+    const isAct = formulaTermFilter === tf.key || (tf.key === 'current' && formulaTermFilter === currentTerm);
+    b.className = `filter-chip ${isAct ? 'is-active' : ''}`;
     b.textContent = tf.label;
     b.addEventListener('click', () => {
       formulaTermFilter = tf.key;
@@ -2739,14 +2851,26 @@ function renderFormulaBank() {
   const list = document.getElementById('formulaList');
   list.innerHTML = '';
 
+  const yearTermSet = (yrId) => {
+    const yr = ACADEMIC_YEARS.find((y) => y.id === yrId);
+    return yr ? new Set(yr.terms.map((t) => t.key)) : null;
+  };
+
   const items = FORMULAS.filter((f) => {
-    if (activeTermTarget !== 'all' && f.term !== activeTermTarget) return false;
+    if (activeTarget !== 'all') {
+      if (['y1', 'y2', 'y3', 'y4'].includes(activeTarget)) {
+        const set = yearTermSet(activeTarget);
+        if (set && !set.has(f.term)) return false;
+      } else if (f.term !== activeTarget) {
+        return false;
+      }
+    }
     if (q && !`${f.subj} ${f.name} ${f.expr} ${f.tip}`.toLowerCase().includes(q)) return false;
     return true;
   });
 
   if (!items.length) {
-    list.innerHTML = '<div class="caption">No matching formulas found.</div>';
+    list.innerHTML = '<div class="caption">No matching formulas found. Try "All Years" above!</div>';
     return;
   }
 
@@ -2756,13 +2880,13 @@ function renderFormulaBank() {
     card.innerHTML = `
       <div class="row-between">
         <div class="min-w-0 flex-1">
-          <span class="chip-soft">${f.subj}</span>
-          <div class="card-title" style="margin-top:6px;">${f.name}</div>
+          <span class="chip-soft">${escapeHtmlStr(f.subj)}</span>
+          <div class="card-title" style="margin-top:6px;">${escapeHtmlStr(f.name)}</div>
         </div>
         <button class="icon-sq-btn copy-formula-btn" type="button" aria-label="Copy formula">${iconSvg('copy', 18)}</button>
       </div>
-      <div class="formula-expr font-mono">${f.expr}</div>
-      <div class="caption">${f.tip}</div>
+      <div class="formula-expr font-mono">${escapeHtmlStr(f.expr)}</div>
+      <div class="caption">${escapeHtmlStr(f.tip)}</div>
     `;
     card.querySelector('.copy-formula-btn').addEventListener('click', () => {
       if (navigator.clipboard) navigator.clipboard.writeText(`${f.name}: ${f.expr}`).catch(() => {});
@@ -2773,15 +2897,69 @@ function renderFormulaBank() {
   });
 }
 
+function renderDictionaryTab() {
+  const chipWrap = document.getElementById('dictCatChips');
+  const listWrap = document.getElementById('dictList');
+  if (!chipWrap || !listWrap) return;
+
+  chipWrap.innerHTML = '';
+  CHEME_DICT_CATEGORIES.forEach((cat) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `filter-chip ${dictCatFilter === cat.id ? 'is-active' : ''}`;
+    b.textContent = cat.label;
+    b.addEventListener('click', () => {
+      dictCatFilter = cat.id;
+      playFx('tap');
+      renderDictionaryTab();
+    });
+    chipWrap.appendChild(b);
+  });
+
+  const q = toolsSearchQuery.trim().toLowerCase();
+  const filtered = CHEME_DICTIONARY.filter((d) => {
+    if (dictCatFilter !== 'all' && d.cat !== dictCatFilter) return false;
+    if (q && !`${d.term} ${d.def} ${d.formula || ''} ${d.subj}`.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => a.term.localeCompare(b.term));
+
+  listWrap.innerHTML = '';
+  if (!filtered.length) {
+    listWrap.innerHTML = '<div class="surface-card caption">No matching ChemE dictionary terms found.</div>';
+    return;
+  }
+
+  filtered.forEach((d) => {
+    const card = document.createElement('div');
+    card.className = 'surface-card dict-term-card';
+    card.innerHTML = `
+      <div class="row-between" style="gap:8px; flex-wrap:wrap;">
+        <div class="card-title">${escapeHtmlStr(d.term)}</div>
+        <span class="chip-soft">${escapeHtmlStr(d.subj)}</span>
+      </div>
+      <p class="body-text" style="margin:4px 0 0;">${escapeHtmlStr(d.def)}</p>
+      ${d.formula ? `<div class="formula-expr font-mono" style="margin-top:6px;">${escapeHtmlStr(d.formula)}</div>` : ''}
+      <div class="row-gap-8" style="margin-top:8px;">
+        <button type="button" class="outline-chip-btn btn-xs dict-ask-btn">${iconSvg('sparkles', 12)}<span>Ask Bibble for example</span></button>
+      </div>
+    `;
+    card.querySelector('.dict-ask-btn')?.addEventListener('click', () => {
+      openTalkSheet();
+      solveBibblePrompt(`Explain "${d.term}" (${d.subj}) in simple terms with a short worked Chemical Engineering example.`);
+    });
+    listWrap.appendChild(card);
+  });
+}
+
 function openCalculator(calcId, pushHash = true, prefillValues = null) {
   const calc = CALCULATOR_CATALOG.find((c) => c.id === calcId) || CALCULATOR_CATALOG[0];
   activeCalcId = calc.id;
   activeCalcMode = calc.modes ? calc.modes[0].id : null;
 
-  document.getElementById('calcFormulaChip').textContent = calc.formula;
-  document.getElementById('calcSubjOverline').textContent = calc.subj;
-  document.getElementById('calcScreenTitle').textContent = calc.name;
-  document.getElementById('calcTipText').textContent = calc.tip;
+  document.getElementById('calcFormulaChip').textContent = calc.formula || calc.equation || '';
+  document.getElementById('calcSubjOverline').textContent = calc.subj || calc.subject || 'ChemE';
+  document.getElementById('calcScreenTitle').textContent = calc.name || calc.title || calc.id;
+  document.getElementById('calcTipText').textContent = calc.tip || '';
 
   renderCalculatorForm(calc, prefillValues);
   runActiveCalculator(calc, true);
@@ -2815,17 +2993,19 @@ function renderCalculatorForm(calc, prefillValues = null) {
   const grid = document.createElement('div');
   grid.className = 'grid-2-inputs';
 
-  fields.forEach((f) => {
+  (fields || []).forEach((f) => {
+    const fId = f.id || f.key;
+    const fType = f.type || 'number';
     const group = document.createElement('div');
     group.className = 'field-group';
     if (f.full) group.style.gridColumn = '1 / -1';
-    const inpId = `calc-in-${f.id}`;
-    const initVal = prefillValues && prefillValues[f.id] !== undefined ? prefillValues[f.id] : f.value;
+    const inpId = `calc-in-${fId}`;
+    const initVal = prefillValues && prefillValues[fId] !== undefined ? prefillValues[fId] : f.value;
     const unitTag = f.unit ? `<span class="input-unit-tag">${f.unit}</span>` : '';
     group.innerHTML = `
       <label for="${inpId}" class="field-label">${f.label}</label>
       <div class="input-with-unit">
-        <input id="${inpId}" data-field="${f.id}" type="${f.type}" step="any" value="${escapeHtmlStr(initVal)}" placeholder="${escapeHtmlStr(f.placeholder || '')}" class="bet-input ${f.type === 'number' || calc.id === 'molar' || calc.id === 'balancer' ? 'font-mono' : ''}" ${!f.unit ? 'style="padding-right:14px;"' : ''} />
+        <input id="${inpId}" data-field="${fId}" type="${fType}" step="any" value="${escapeHtmlStr(initVal)}" placeholder="${escapeHtmlStr(f.placeholder || '')}" class="bet-input ${fType === 'number' || calc.id === 'molar' || calc.id === 'balancer' ? 'font-mono' : ''}" ${!f.unit ? 'style="padding-right:14px;"' : ''} />
         ${unitTag}
       </div>
     `;
@@ -2834,17 +3014,26 @@ function renderCalculatorForm(calc, prefillValues = null) {
   });
   wrap.appendChild(grid);
 
-  const showPresets = calc.presets && (!calc.modes || activeCalcMode === calc.modes[0].id);
-  if (showPresets) {
+  if (calc.presets && calc.presets.length) {
     const row = document.createElement('div');
     row.className = 'chip-scroller';
     calc.presets.forEach((p) => {
+      const isObj = typeof p === 'object' && p !== null;
+      const targetMode = isObj && p.mode ? p.mode : calc.modes ? calc.modes[0].id : null;
+      if (calc.modes && !p.mode && activeCalcMode !== calc.modes[0].id && !calc.presets.some((x) => x?.mode)) {
+        return;
+      }
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'filter-chip';
-      const isObj = typeof p === 'object' && p !== null;
       b.textContent = isObj ? p.label : p;
       b.addEventListener('click', () => {
+        if (calc.modes && targetMode && targetMode !== activeCalcMode) {
+          activeCalcMode = targetMode;
+          renderCalculatorForm(calc, isObj ? p.values : null);
+          runActiveCalculator(calc, false);
+          return;
+        }
         if (isObj && p.values) {
           Object.entries(p.values).forEach(([k, v]) => {
             const inp = wrap.querySelector(`[data-field="${k}"]`);
@@ -2858,7 +3047,7 @@ function renderCalculatorForm(calc, prefillValues = null) {
       });
       row.appendChild(b);
     });
-    wrap.appendChild(row);
+    if (row.children.length) wrap.appendChild(row);
   }
 
   const runBtn = document.createElement('button');
@@ -3046,7 +3235,7 @@ function persistActiveChatSession(incrementCount = false) {
   const cleanTitle = firstUser.replace(/^\[Attached [^\]]+\]\s*/i, '').trim().slice(0, 64) || 'Bibble study chat';
   const now = Math.max(Date.now(), activeChatCreatedAt, activeChatUpdatedAt);
   activeChatUpdatedAt = now;
-  const termVal = ['first', 'second', 'third'].includes(currentTerm) ? currentTerm : 'custom';
+  const termVal = ALL_TERM_KEYS.includes(currentTerm) ? currentTerm : 'custom';
 
   const session = {
     id: activeChatId,
@@ -3249,7 +3438,7 @@ talkBackdrop.addEventListener('click', closeTalkSheet);
 const desktopLayoutMq = window.matchMedia('(min-width: 1024px)');
 function syncResponsiveSlots(isDesktop = desktopLayoutMq.matches) {
   const brandBtnEl = document.getElementById('brandBtn');
-  const termSelEl = document.getElementById('termSelect');
+  const termGroupEl = document.getElementById('yearTermGroup');
   const topAvatarEl = document.getElementById('topAvatarBtn');
   const searchHostEl = document.getElementById('globalSearchHost');
 
@@ -3261,8 +3450,8 @@ function syncResponsiveSlots(isDesktop = desktopLayoutMq.matches) {
   if (brandBtnEl && brandTarget && brandBtnEl.parentElement !== brandTarget) {
     brandTarget.appendChild(brandBtnEl);
   }
-  if (termSelEl && termTarget && termSelEl.parentElement !== termTarget) {
-    termTarget.appendChild(termSelEl);
+  if (termGroupEl && termTarget && termGroupEl.parentElement !== termTarget) {
+    termTarget.appendChild(termGroupEl);
   }
   if (searchHostEl && searchTarget && searchHostEl.parentElement !== searchTarget) {
     searchTarget.appendChild(searchHostEl);
@@ -3302,6 +3491,8 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('timerModal').classList.add('hidden');
   } else if (!document.getElementById('installModal')?.classList.contains('hidden')) {
     document.getElementById('installModal').classList.add('hidden');
+  } else if (!document.getElementById('legalModal')?.classList.contains('hidden')) {
+    document.getElementById('legalModal').classList.add('hidden');
   }
 });
 
@@ -4653,6 +4844,54 @@ virtualLabCtrl = createVirtualLabController({
   onStatsChanged: () => syncLevelAndBadgesUi(),
 });
 
+ojtHubCtrl = createOjtHubController({
+  getOjtState: () => ojtState,
+  getCurrentUser: () => currentUser,
+  playFx,
+  awardXp,
+  showToast,
+  exportDocument: (format, mdText, title) =>
+    format === 'docx'
+      ? exportTextToDocument('docx', mdText, title)
+      : exportTextToPdf(mdText, title),
+  askBibble: (promptText) => {
+    openTalkSheet();
+    solveBibblePrompt(promptText);
+  },
+});
+
+const legalModalEl = document.getElementById('legalModal');
+function setLegalTab(tab) {
+  const isTerms = tab === 'terms';
+  document.getElementById('legalTabPrivacy')?.classList.toggle('is-active', !isTerms);
+  document.getElementById('legalTabPrivacy')?.setAttribute('aria-selected', String(!isTerms));
+  document.getElementById('legalTabTerms')?.classList.toggle('is-active', isTerms);
+  document.getElementById('legalTabTerms')?.setAttribute('aria-selected', String(isTerms));
+  document.getElementById('legalBodyPrivacy')?.classList.toggle('hidden', isTerms);
+  document.getElementById('legalBodyTerms')?.classList.toggle('hidden', !isTerms);
+}
+function openLegalModal(tab = 'privacy') {
+  setLegalTab(tab);
+  legalModalEl?.classList.remove('hidden');
+  playFx('tap');
+}
+document.querySelectorAll('.legal-trigger').forEach((btn) => {
+  btn.addEventListener('click', () => openLegalModal(btn.dataset.legalTab || 'privacy'));
+});
+document.getElementById('legalTabPrivacy')?.addEventListener('click', () => {
+  setLegalTab('privacy');
+  playFx('tap');
+});
+document.getElementById('legalTabTerms')?.addEventListener('click', () => {
+  setLegalTab('terms');
+  playFx('tap');
+});
+document.getElementById('closeLegalModal')?.addEventListener('click', () => legalModalEl?.classList.add('hidden'));
+document.getElementById('legalAcceptBtn')?.addEventListener('click', () => legalModalEl?.classList.add('hidden'));
+legalModalEl?.addEventListener('click', (e) => {
+  if (e.target === legalModalEl) legalModalEl.classList.add('hidden');
+});
+
 globalSearchCtrl = createGlobalSearchController({
   getProgress: () => progress,
   getCurrentTerm: () => currentTerm,
@@ -4689,6 +4928,13 @@ globalSearchCtrl = createGlobalSearchController({
       const tInput = document.getElementById('toolsSearch');
       if (tInput) tInput.value = toolsSearchQuery;
       currentLabSeg = 'formulas';
+      navigateTo('lab');
+    } else if (p.kind === 'dictionary') {
+      dictCatFilter = 'All';
+      toolsSearchQuery = p.query || '';
+      const tInput = document.getElementById('toolsSearch');
+      if (tInput) tInput.value = toolsSearchQuery;
+      currentLabSeg = 'dict';
       navigateTo('lab');
     } else if (p.kind === 'resource' && p.resource) {
       if (isEmbeddableSim(p.resource)) openSimulation(p.resource, 'library');

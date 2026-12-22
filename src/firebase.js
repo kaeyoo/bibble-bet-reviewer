@@ -220,3 +220,39 @@ export async function saveUserProgressDoc(uid, state) {
     return false;
   }
 }
+
+export function subscribeOjtDoc(uid, onData, onError) {
+  const ref = doc(db, 'ojtProfiles', uid);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      onData(snap.exists() ? snap.data() : null, snap.exists());
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveOjtDoc(uid, ojtState) {
+  try {
+    const nextUpdatedAt = Math.max(Date.now(), (Number(ojtState._cloudUpdatedAt) || 0) + 1);
+    const payload = {
+      ownerId: uid,
+      version: 1,
+      profile: ojtState.profile && typeof ojtState.profile === 'object' ? sliceMap(ojtState.profile, 12) : {},
+      applications: (ojtState.applications || []).slice(0, 40),
+      dtrLogs: (ojtState.dtrLogs || []).slice(0, 150),
+      activeClockIn: ojtState.activeClockIn && typeof ojtState.activeClockIn === 'object' ? sliceMap(ojtState.activeClockIn, 5) : null,
+      journals: (ojtState.journals || []).slice(0, 150),
+      docs: sliceMap(ojtState.docs, 20),
+      updatedAt: nextUpdatedAt,
+    };
+    await setDoc(doc(db, 'ojtProfiles', uid), payload);
+    ojtState._cloudUpdatedAt = nextUpdatedAt;
+    return true;
+  } catch (err) {
+    console.warn('Could not sync ojtProfiles:', err?.message || err);
+    return false;
+  }
+}

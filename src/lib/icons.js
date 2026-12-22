@@ -72,6 +72,11 @@ const PATHS = {
   beaker: '<path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   rotateCcw: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',
+  clipboardCheck: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+  cpu: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
 };
 
 export function iconSvg(name, size = 20, cls = '') {
@@ -81,23 +86,29 @@ export function iconSvg(name, size = 20, cls = '') {
 
 export function subjectIcon(code) {
   const c = (code || '').toUpperCase();
-  if (c.includes('CHEM') || c.includes('CHET') || c.includes('ACHE') || c.includes('OCHE')) return 'flask';
-  if (c.includes('MATH') || c.includes('FEM')) return 'sigma';
-  if (c.includes('PHYS')) return 'atom';
+  if (c.includes('OJT') || c.includes('SIT-')) return 'briefcase';
+  if (c.includes('PDC') || c.includes('PCDC') || c.includes('AIET') || c.includes('COMP') || c.includes('CADCHT')) return 'cpu';
+  if (c.includes('TERO')) return 'wrench';
+  if (c.includes('THERMO') || c.includes('CHTS1')) return 'flame';
+  if (c.includes('CHTS2') || c.includes('PHYS') || c.includes('PCHE')) return 'atom';
+  if (c.includes('LEPS') || c.includes('NSTP') || c.includes('IWM')) return 'shield';
+  if (c.includes('CHEM') || c.includes('CHET') || c.includes('ACHE') || c.includes('OCHE') || c.includes('CHB') || c.includes('CHM') || c.includes('PCH') || c.includes('CHT') || c.includes('CHPI')) return 'flask';
+  if (c.includes('MATH') || c.includes('FEM') || c.includes('ES1')) return 'sigma';
   if (c.includes('FMSE')) return 'layers';
   if (c.includes('CAD')) return 'ruler';
   if (c.includes('PATHFIT')) return 'activity';
-  if (c.includes('GEC6')) return 'palette';
-  if (c.includes('NSTP')) return 'shield';
-  if (c.includes('OTB')) return 'graduationCap';
+  if (c.includes('GEC6') || c.includes('GEE13')) return 'palette';
+  if (c.includes('SPV')) return 'building';
+  if (c.includes('OTB') || c.includes('TR-') || c.includes('CHTP')) return 'graduationCap';
   return 'bookOpen';
 }
 
 export function subjectTint(code) {
   const c = (code || '').toUpperCase();
-  if (c.includes('CHEM') || c.includes('ACHE') || c.includes('CHET') || c.includes('OCHE')) return 'tint-mint';
-  if (c.includes('MATH') || c.includes('FEM') || c.includes('CAD')) return 'tint-lilac';
-  if (c.includes('PHYS') || c.includes('FMSE')) return 'tint-doodle';
+  if (c.includes('OJT') || c.includes('SIT-') || c.includes('CHTP')) return 'tint-orchid';
+  if (c.includes('CHEM') || c.includes('ACHE') || c.includes('CHET') || c.includes('OCHE') || c.includes('CHT') || c.includes('CHB') || c.includes('CHM') || c.includes('PCH') || c.includes('CHPI')) return 'tint-mint';
+  if (c.includes('MATH') || c.includes('FEM') || c.includes('CAD') || c.includes('PDC') || c.includes('AIET') || c.includes('COMP')) return 'tint-lilac';
+  if (c.includes('PHYS') || c.includes('FMSE') || c.includes('THERMO') || c.includes('PCHE') || c.includes('TERO') || c.includes('ES1')) return 'tint-doodle';
   return 'tint-blush';
 }
 

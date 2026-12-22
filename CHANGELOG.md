@@ -12,6 +12,33 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [5.0.0] - 2026-12-22
+
+### Added
+- **Complete 4-Year TUP BET Chemical Engineering Technology Trisemester Curriculum (`src/data/years2to4-data.js`, `src/data/years2to4-resources.js`, `src/data/curriculum.js`, `src/data/subjectHandouts.js`):**
+  - Expanded StudyBibble from 1st Year (3 terms) to all **4 Years · 11 Terms** (`1st Year 1st–3rd Term`, `2nd Year 1st–3rd Term`, `3rd Year 1st–3rd Term`, `4th Year 1st Term`, and `4th Year 2nd Term · OJT 720h`), including `TERO331-T` (lecture) + `TERO331L-T` (lab) and `SIT-OJT-T` (6 units · 720 hours).
+  - Added full study packs (notes, worked examples, flashcards, quizzes, formula banks, daily quests) and curated authoritative free STEM/ChemE/Philippine regulatory resources for every Year 2–4 and OJT subject.
+- **Paired Year + Term Selector & Fresh Companion Persona per Term (`index.html`, `src/main.js`, `src/styles.css`):**
+  - Added paired `[1st–4th Year ▾]` and `[Term ▾]` dropdowns in the sidebar/header plus a quick-jump **OJT Hub · 720h** pill.
+  - Switching Year/Term dynamically refreshes Bibble's welcoming companion sprite, headline, tagline, milestone strip, quick chat chips, subjects, flashcards, quizzes, and resources.
+- **4 New Custom On-Model Bibble Sprites (`public/sprites/`, `public/sw.js`):**
+  - Added `bibble_ojt_hardhat`, `bibble_process_control`, `bibble_capstone_grad`, and `bibble_scholar_dict` (512×512 transparent `.png` + `.webp`, precached in `studybibble-v5.0.0`).
+- **6 New Year 2–4 ChemE Calculators (`src/lib/calculators.js` — 19 Total):**
+  - Added **Thermo & Energy Balance**, **Fluids, Reynolds & Pump Power**, **Heat Exchanger LMTD & Arrhenius**, **Process Control & PID Tuning (Ziegler–Nichols)**, **Nuclear Decay & Half-Life**, and **Wastewater BOD₅ / Biogas / Terotechnology MTBF & OEE**.
+- **Searchable A–Z ChemE & BET Technical Dictionary (`src/data/chemeDictionary.js`, `src/lib/globalSearch.js`):**
+  - Added a 5th Lab tab (**Dictionary**) with 80+ A–Z chemical engineering, instrumentation, polymer, environmental, nuclear, safety, and OJT terms, category filters, formulas, and full Global Search (`Ctrl+K`) indexing.
+- **720-Hour OJT Command Center (`src/lib/ojtStore.js`, `src/lib/ojtHub.js`, `src/firebase.js`):**
+  - End-to-end `SIT-OJT-T` workspace: Philippine ChemE HTE Company Directory (12 companies), Application Pipeline tracker, Live Clock-In/Out + manual **720-Hour DTR Tracker** with ETA, **Daily Engineering Journal**, **TUP OJT Documentation Vault** (11 checklist items), and 1-tap **Word (`.docx`) / PDF** exports for DTR, Journal, and Final Narrative Report Draft.
+  - Added cross-device cloud sync for OJT data under owner-isolated `/ojtProfiles/{userId}`.
+- **Data Privacy Policy (RA 10173) & Terms and Conditions (`index.html`, `src/main.js`, `src/styles.css`):**
+  - Added an accessible Legal & Compliance modal (`#legalModal`) reachable from both the Desktop Sidebar and Dashboard.
+
+### Security
+- **Firestore Rules (`firestore.rules`):**
+  - Expanded `isValidTerm()` to all 11 Year/Term keys + `custom`, added strict owner-only `/ojtProfiles/{userId}` with schema & size bounds and monotonic `updatedAt`, enforced integer timestamps (`is int`), and blocked slash-injection in `reviewers.resourceId`.
+
+---
+
 ## [4.3.0] - 2026-12-22
 
 ### Added

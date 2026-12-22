@@ -3,7 +3,14 @@ import {
   FIRST_TERM_QUIZ,
   FIRST_TERM_FORMULAS,
 } from './first-term-data.js';
-import { ALL_RESOURCES } from './all-resources-data.js';
+import { ALL_RESOURCES as YEAR1_RESOURCES } from './all-resources-data.js';
+import {
+  YEARS_2_TO_4_CURRICULUM,
+  YEARS_2_TO_4_FORMULAS,
+  YEARS_2_TO_4_QUIZ,
+  YEARS_2_TO_4_DAILY_QUESTS,
+} from './years2to4-data.js';
+import { YEARS_2_TO_4_RESOURCES } from './years2to4-resources.js';
 
 export function cleanValue(val) {
   if (val == null) return '—';
@@ -38,10 +45,15 @@ export const SPRITES = {
   pouring: '/sprites/bibble_burette_titration.webp',
   safety_stop: '/sprites/bibble_safety_stop.webp',
   lab_success: '/sprites/bibble_lab_success.webp',
-  // Group 3 & 4: Dashboard, study & app states (mapped to matching generated sprites until remaining 9 are rendered)
+  // Group 3: v5.0 Years 2–4, Dictionary & OJT Companion sprites
+  ojt_hardhat: '/sprites/bibble_ojt_hardhat.webp',
+  process_control: '/sprites/bibble_process_control.webp',
+  capstone_grad: '/sprites/bibble_capstone_grad.webp',
+  scholar_dict: '/sprites/bibble_scholar_dict.webp',
+  // Group 4: Dashboard, study & app states
   trophy: '/sprites/bibble_celebrate_berries.png',
   lantern: '/sprites/bibble_spark_startled.webp',
-  books: '/sprites/bibble_thinking_goggles.png',
+  books: '/sprites/bibble_scholar_dict.webp',
   flashcards: '/sprites/bibble_welcome_flask.png',
   exam_clock: '/sprites/bibble_thinking_goggles.png',
   telescope: '/sprites/bibble_magnifier_detective.webp',
@@ -49,12 +61,63 @@ export const SPRITES = {
   unplugged: '/sprites/bibble_side_eye.png',
 };
 
+export const ACADEMIC_YEARS = [
+  {
+    id: 'y1',
+    label: '1st Year',
+    shortLabel: 'Year 1',
+    badge: 'Foundation Lab Fairy',
+    terms: [
+      { key: 'first', label: '1st Term' },
+      { key: 'second', label: '2nd Term' },
+      { key: 'third', label: '3rd Term' },
+    ],
+  },
+  {
+    id: 'y2',
+    label: '2nd Year',
+    shortLabel: 'Year 2',
+    badge: 'Process Apprentice',
+    terms: [
+      { key: 'y2t1', label: '1st Term' },
+      { key: 'y2t2', label: '2nd Term' },
+      { key: 'y2t3', label: '3rd Term' },
+    ],
+  },
+  {
+    id: 'y3',
+    label: '3rd Year',
+    shortLabel: 'Year 3',
+    badge: 'Control & Plant Tech',
+    terms: [
+      { key: 'y3t1', label: '1st Term' },
+      { key: 'y3t2', label: '2nd Term' },
+      { key: 'y3t3', label: '3rd Term' },
+    ],
+  },
+  {
+    id: 'y4',
+    label: '4th Year',
+    shortLabel: 'Year 4',
+    badge: 'Capstone & OJT Senior',
+    terms: [
+      { key: 'y4t1', label: '1st Term' },
+      { key: 'y4t2', label: '2nd Term · OJT (720h)' },
+    ],
+  },
+];
+
+export const ALL_TERM_KEYS = ACADEMIC_YEARS.flatMap((y) => y.terms.map((t) => t.key));
+
+export function getYearForTerm(termKey) {
+  return ACADEMIC_YEARS.find((y) => y.terms.some((t) => t.key === termKey)) || ACADEMIC_YEARS[0];
+}
+
 export function getElementSpritePath(z, symbol) {
   const num = String(z).padStart(3, '0');
   const sym = String(symbol || '').toLowerCase();
   return `/sprites/elements/bibble-el-${num}-${sym}.webp`;
 }
-
 
 export const MOODS = {
   welcome: { pill: 'Ready to study', sound: 'poke' },
@@ -67,7 +130,18 @@ export const MOODS = {
 
 const CLEAN_FIRST_TERM = {
   ...FIRST_TERM,
+  name: '1st Year · 1st Term',
+  shortName: '1st Term',
+  year: 'y1',
+  yearLabel: '1st Year',
   unitsBadge: cleanValue(FIRST_TERM.unitsBadge),
+  companion: {
+    sprite: 'welcome',
+    persona: 'Freshman Lab Fairy',
+    headline: 'Welcome to 1st Year — Let’s Build Your ChemE Foundations!',
+    tagline: 'Stoichiometry, foundation math, and your very first lab coat — Bibble’s right beside you!',
+    milestone: 'Freshman Start: Master Stoichiometry & Lab Safety',
+  },
   subjects: FIRST_TERM.subjects.map((s) => ({
     ...s,
     title: cleanValue(s.title),
@@ -79,11 +153,21 @@ const CLEAN_FIRST_TERM = {
 export const CURRICULUM = {
   first: CLEAN_FIRST_TERM,
   second: {
-    name: 'Second Term',
-    heading: 'Second Term Subjects',
-    unitsBadge: 'SY 2627 · 16 Units (+3 NSTP)',
+    name: '1st Year · 2nd Term',
+    shortName: '2nd Term',
+    year: 'y1',
+    yearLabel: '1st Year',
+    heading: '1st Year · 2nd Term Subjects',
+    unitsBadge: '1st Year · 16 Units (+3 NSTP)',
+    companion: {
+      sprite: 'lab_coat',
+      persona: 'Analytical Bench Mate',
+      headline: 'Welcome Back! Titration, Calculus & Physics Time!',
+      tagline: 'Buffers, derivatives, and projectile motion — grab your burette and let’s ace 2nd Term!',
+      milestone: '1st Year Core: Analytical Chem 1 & Calculus 1',
+    },
     announcement:
-      'Second Term it is! 6 subjects: Analytical Chem 1 (Lec & Lab), Calculus 1, Physics (Lec & Lab), PATHFIT 2, Purposive Comm, NSTP 2.',
+      '1st Year, 2nd Term! 6 subjects: Analytical Chem 1 (Lec & Lab), Calculus 1, Physics (Lec & Lab), PATHFIT 2, Purposive Comm, NSTP 2.',
     quickChips: [
       { label: 'Upload notes → Quiz!', text: 'open upload' },
       { label: 'Quiz me!', text: 'quiz me' },
@@ -260,11 +344,21 @@ export const CURRICULUM = {
     ],
   },
   third: {
-    name: 'Third Term',
-    heading: 'Third Term Subjects',
-    unitsBadge: '17 Units',
+    name: '1st Year · 3rd Term',
+    shortName: '3rd Term',
+    year: 'y1',
+    yearLabel: '1st Year',
+    heading: '1st Year · 3rd Term Subjects',
+    unitsBadge: '1st Year · 17 Units',
+    companion: {
+      sprite: 'crystal',
+      persona: 'Spectroscopy & CAD Explorer',
+      headline: '1st Year Finale: UV-Vis, Organic 1, Materials & CAD!',
+      tagline: 'Beer–Lambert curves, crystal lattices, and AutoCAD blueprints — ready to level up to 2nd Year!',
+      milestone: '1st Year Finale: Instrumentation & Organic Foundations',
+    },
     announcement:
-      'Third Term unlocked! 7 subjects: Analytical Chem 2 (Lec & Lab), Calculus 2, Organic Chem 1 (Lec & Lab), Materials Science (FMSE), CAD Lab, Art Appreciation, PATHFIT 3!',
+      '1st Year, 3rd Term unlocked! 7 subjects: Analytical Chem 2 (Lec & Lab), Calculus 2, Organic Chem 1 (Lec & Lab), Materials Science (FMSE), CAD Lab, Art Appreciation, PATHFIT 3!',
     quickChips: [
       { label: 'Upload notes → Quiz!', text: 'open upload' },
       { label: 'Quiz me!', text: 'quiz me' },
@@ -467,6 +561,7 @@ export const CURRICULUM = {
       },
     ],
   },
+  ...YEARS_2_TO_4_CURRICULUM,
 };
 
 const SECOND_THIRD_FORMULAS = [
@@ -491,6 +586,7 @@ const SECOND_THIRD_FORMULAS = [
 export const FORMULAS = [
   ...FIRST_TERM_FORMULAS.map((f) => ({ term: 'first', ...f })),
   ...SECOND_THIRD_FORMULAS,
+  ...YEARS_2_TO_4_FORMULAS,
 ];
 
 export const BUILTIN_QUIZZES = [
@@ -517,9 +613,10 @@ export const BUILTIN_QUIZZES = [
   { term: 'third', subj: 'CAD1L-T', q: 'Which function key toggles Object Snap (OSNAP) in AutoCAD?', opts: ['F1', 'F3', 'F8', 'F12'], ans: 1, exp: 'F3 toggles OSNAP; F8 toggles ORTHO mode.' },
   { term: 'third', subj: 'GEC6-T', q: 'In Feldman’s 4-step Art Critique method, which step comes FIRST?', opts: ['Judgment', 'Interpretation', 'Description', 'Analysis'], ans: 2, exp: 'Start with objective Description before Analysis, Interpretation, and Judgment.' },
   { term: 'third', subj: 'PATHFIT3-T', q: 'Which Philippine folk dance arm movement turns the hand gracefully from the wrist?', opts: ['Hayon-hayon', 'Kumintang', 'Bilao', 'Salok'], ans: 1, exp: 'Kumintang is the graceful wrist-turning gesture in Filipino folk dances.' },
+  ...YEARS_2_TO_4_QUIZ,
 ];
 
-export { ALL_RESOURCES };
+export const ALL_RESOURCES = [...YEAR1_RESOURCES, ...YEARS_2_TO_4_RESOURCES];
 export const VERIFIED_RESOURCES = ALL_RESOURCES;
 
 export const DAILY_QUESTS = {
@@ -607,5 +704,6 @@ export const DAILY_QUESTS = {
       tip: 'Shortcut: 1 N / mm² equals 1 MPa directly—no messy 10⁻⁶ conversions needed!',
     },
   ],
+  ...YEARS_2_TO_4_DAILY_QUESTS,
 };
 

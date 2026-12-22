@@ -7,10 +7,11 @@
  *   elements (name/symbol/Z), resources, lab experiments, and app screens.
  */
 
-import { CURRICULUM, FORMULAS, ALL_RESOURCES, SPRITES } from '../data/curriculum.js';
+import { CURRICULUM, FORMULAS, ALL_RESOURCES, ALL_TERM_KEYS, SPRITES } from '../data/curriculum.js';
 import { SUBJECT_PACKS } from '../data/subjectHandouts.js';
 import { CALCULATOR_CATALOG } from './calculators.js';
 import { PERIODIC_ELEMENTS, ELEMENT_CATEGORIES } from '../data/periodicTable.js';
+import { CHEME_DICTIONARY } from '../data/chemeDictionary.js';
 import { iconSvg } from './icons.js';
 import { saveProgress } from './progressStore.js';
 
@@ -26,6 +27,7 @@ export const LAB_EXPERIMENT_INDEX = [
 const TYPE_META = [
   { key: 'all', label: 'All', icon: 'search' },
   { key: 'subject', label: 'Subjects', icon: 'bookOpen' },
+  { key: 'dict', label: 'Dictionary', icon: 'book' },
   { key: 'note', label: 'Notes', icon: 'fileText' },
   { key: 'card', label: 'Cards', icon: 'zap' },
   { key: 'formula', label: 'Formulas', icon: 'sigma' },
@@ -34,12 +36,10 @@ const TYPE_META = [
   { key: 'experiment', label: 'Experiments', icon: 'flask' },
 ];
 
-const TERM_NAMES = {
-  first: 'First Term',
-  second: 'Second Term',
-  third: 'Third Term',
-  all: 'All terms',
-};
+const TERM_NAMES = Object.fromEntries([
+  ['all', 'All years & terms'],
+  ...ALL_TERM_KEYS.map((k) => [k, CURRICULUM[k]?.name || k]),
+]);
 
 function esc(s) {
   return String(s ?? '')
@@ -318,12 +318,27 @@ export function createGlobalSearchController({
       });
     });
 
+    // A-Z ChemE & BET Technical Dictionary
+    (CHEME_DICTIONARY || []).forEach((d, i) => {
+      items.push({
+        type: 'dict',
+        id: `dict:${i}`,
+        title: d.term,
+        sub: `${d.subj} · ${d.def}`,
+        term: '',
+        subj: d.subj || '',
+        keywords: `${d.term} ${d.def} ${d.formula || ''} ${d.subj || ''} ${d.cat || ''} dictionary glossary`,
+        payload: { kind: 'dictionary', query: d.term },
+      });
+    });
+
     // App screens
     [
-      { title: 'Home (Today)', sub: 'Daily quest, due cards, continue', screen: 'home' },
-      { title: 'Library', sub: 'Subjects, my notes & 89 resources', screen: 'library' },
+      { title: 'Home (Today)', sub: 'Year/Term companion, Daily quest, due cards, continue', screen: 'home' },
+      { title: 'Library', sub: 'Years 1–4 subjects, my notes & curated resources', screen: 'library' },
       { title: 'Practice', sub: 'Quiz, smart flashcards, missed drill, mock exam', screen: 'practice' },
-      { title: 'Lab', sub: '3D Virtual Lab, 12 calculators, periodic table, formulas', screen: 'lab' },
+      { title: 'Lab', sub: '3D Virtual Lab, 19 calculators, periodic table, formulas & ChemE dictionary', screen: 'lab' },
+      { title: 'OJT Hub (720 hrs)', sub: 'Company finder, application tracker, live DTR, daily journal & Word/PDF export', screen: 'ojt' },
       { title: 'Dashboard', sub: 'Bibble level, 12-week heatmap, mastery, exams, badges', screen: 'dashboard' },
     ].forEach((sc) => {
       items.push({
@@ -341,6 +356,17 @@ export function createGlobalSearchController({
     indexCache = items;
     return items;
   }
+
+  function populateTermDropdown() {
+    if (!termSelect) return;
+    const opts = [
+      '<option value="all">All years &amp; terms</option>',
+      ...ALL_TERM_KEYS.map((k) => `<option value="${esc(k)}">${esc(CURRICULUM[k]?.name || k)}</option>`),
+    ];
+    termSelect.innerHTML = opts.join('');
+    termSelect.value = termFilter === 'all' || ALL_TERM_KEYS.includes(termFilter) ? termFilter : 'all';
+  }
+  populateTermDropdown();
 
   function populateSubjectDropdown() {
     if (!subjSelect) return;

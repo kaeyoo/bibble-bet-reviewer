@@ -6,6 +6,7 @@
  * - Direct Verified External Study Links per Subject
  */
 import { FIRST_TERM, FIRST_TERM_EXTRAS } from './first-term-data.js';
+import { YEARS_2_TO_4_PACKS } from './years2to4-data.js';
 
 const FIRST_TERM_PACKS = {};
 FIRST_TERM.subjects.forEach((s) => {
@@ -29,6 +30,7 @@ FIRST_TERM.subjects.forEach((s) => {
 
 export const SUBJECT_PACKS = {
   ...FIRST_TERM_PACKS,
+  ...YEARS_2_TO_4_PACKS,
   // ======================= SECOND TERM =======================
   'ACHE1A-T': {
     extraCards: [
