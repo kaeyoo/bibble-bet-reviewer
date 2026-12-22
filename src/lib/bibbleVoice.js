@@ -7,16 +7,37 @@
  */
 
 let audioCtx = null;
+let masterBus = null;
 let noiseBuffer = null;
 let tapCycle = 0;
 let pokeCycle = 0;
+let lastPlayTs = 0;
 
 function getAudioCtx() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return null;
-  if (!audioCtx) audioCtx = new Ctx();
-  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  if (!audioCtx || audioCtx.state === 'closed') {
+    audioCtx = new Ctx();
+    masterBus = null;
+    noiseBuffer = null;
+  }
+  if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+    audioCtx.resume().catch(() => {});
+  }
   return audioCtx;
+}
+
+function getMasterBus(ctx) {
+  if (masterBus && masterBus.context === ctx) return masterBus;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.setValueAtTime(-12, ctx.currentTime);
+  comp.knee.setValueAtTime(18, ctx.currentTime);
+  comp.ratio.setValueAtTime(6, ctx.currentTime);
+  comp.attack.setValueAtTime(0.003, ctx.currentTime);
+  comp.release.setValueAtTime(0.12, ctx.currentTime);
+  comp.connect(ctx.destination);
+  masterBus = comp;
+  return comp;
 }
 
 function getSoftNoiseBuffer(ctx) {
@@ -78,9 +99,11 @@ function scheduleBibbleSyllable(
     trillDepth = 0,
   } = {}
 ) {
+  const out = getMasterBus(ctx);
   const t0 = startTime;
-  const tPeak = t0 + duration * 0.4;
-  const tEnd = t0 + duration;
+  const safeDur = Math.max(0.04, duration);
+  const tPeak = t0 + safeDur * 0.4;
+  const tEnd = t0 + safeDur;
   const v = VOWELS[vowel] || VOWELS.mm;
 
   // 1. Optional soft breathy "h-" / "p-" air puff onset
@@ -92,16 +115,18 @@ function scheduleBibbleSyllable(
     breathFilter.frequency.setValueAtTime(v.f2, t0);
     breathFilter.Q.setValueAtTime(2.0, t0);
 
+    const attack = Math.min(0.012, safeDur * 0.2);
+    const decay = Math.max(attack + 0.01, Math.min(0.048, safeDur * 0.42));
     const breathGain = ctx.createGain();
     breathGain.gain.setValueAtTime(0.0001, t0);
-    breathGain.gain.linearRampToValueAtTime(gain * breath, t0 + 0.012);
-    breathGain.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(0.048, duration * 0.42));
+    breathGain.gain.linearRampToValueAtTime(gain * breath, t0 + attack);
+    breathGain.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
 
     noiseSrc.connect(breathFilter);
     breathFilter.connect(breathGain);
-    breathGain.connect(ctx.destination);
+    breathGain.connect(out);
     noiseSrc.start(t0);
-    noiseSrc.stop(t0 + 0.06);
+    noiseSrc.stop(t0 + decay + 0.015);
   }
 
   // 2. Glottal source (bright sawtooth/triangle + warm sub-body sine)
@@ -182,19 +207,24 @@ function scheduleBibbleSyllable(
   g2.connect(formantSum);
   g3.connect(formantSum);
 
-  // Master syllable amplitude envelope (+ optional rolled-tongue purr/trill AM)
+  // Master syllable amplitude envelope (+ optional smooth rolled-tongue purr/trill AM)
+  const attackEnd = t0 + Math.min(0.02, safeDur * 0.2);
+  const releaseStart = Math.max(attackEnd + 0.005, tEnd - 0.024);
   const envGain = ctx.createGain();
   envGain.gain.setValueAtTime(0.0001, t0);
-  envGain.gain.linearRampToValueAtTime(gain, t0 + Math.min(0.02, duration * 0.2));
-  envGain.gain.setValueAtTime(gain * 0.92, Math.max(t0 + 0.021, tEnd - 0.024));
+  envGain.gain.linearRampToValueAtTime(gain, attackEnd);
+  envGain.gain.linearRampToValueAtTime(gain * 0.92, releaseStart);
   envGain.gain.exponentialRampToValueAtTime(0.0001, tEnd + 0.018);
 
-  if (trillHz > 0 && trillDepth > 0) {
+  if (trillHz > 0 && trillDepth > 0 && releaseStart > attackEnd) {
     const trillOsc = ctx.createOscillator();
     const trillGain = ctx.createGain();
     trillOsc.type = 'sine';
-    trillOsc.frequency.setValueAtTime(trillHz, t0);
-    trillGain.gain.setValueAtTime(gain * trillDepth, t0);
+    trillOsc.frequency.setValueAtTime(trillHz, attackEnd);
+    const safeDepth = Math.min(0.35, trillDepth);
+    trillGain.gain.setValueAtTime(0, t0);
+    trillGain.gain.linearRampToValueAtTime(gain * safeDepth, attackEnd + 0.01);
+    trillGain.gain.linearRampToValueAtTime(0, releaseStart);
     trillOsc.connect(trillGain);
     trillGain.connect(envGain.gain);
     trillOsc.start(t0);
@@ -203,7 +233,7 @@ function scheduleBibbleSyllable(
 
   formantSum.connect(warmLp);
   warmLp.connect(envGain);
-  envGain.connect(ctx.destination);
+  envGain.connect(out);
 
   oscMain.start(t0);
   oscBody.start(t0);
@@ -227,7 +257,7 @@ function scheduleBibbleSyllable(
     popGain.gain.linearRampToValueAtTime(gain * 0.42, popT + 0.006);
     popGain.gain.exponentialRampToValueAtTime(0.0001, popT + 0.028);
     popOsc.connect(popGain);
-    popGain.connect(ctx.destination);
+    popGain.connect(out);
     popOsc.start(popT);
     popOsc.stop(popT + 0.032);
   }
@@ -237,6 +267,7 @@ function scheduleBibbleSyllable(
  * Tiny chemistry flask bubble "bloop!" + optional fairy chime sparkle
  */
 function scheduleFlaskBloop(ctx, startTime, baseFreq = 520, gain = 0.065) {
+  const out = getMasterBus(ctx);
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = 'sine';
@@ -246,12 +277,13 @@ function scheduleFlaskBloop(ctx, startTime, baseFreq = 520, gain = 0.065) {
   g.gain.linearRampToValueAtTime(gain, startTime + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.065);
   o.connect(g);
-  g.connect(ctx.destination);
+  g.connect(out);
   o.start(startTime);
   o.stop(startTime + 0.07);
 }
 
 function scheduleFairyChime(ctx, startTime, freqs = [1046.5, 1318.5, 1568], gain = 0.04) {
+  const out = getMasterBus(ctx);
   freqs.forEach((freq, idx) => {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -262,7 +294,7 @@ function scheduleFairyChime(ctx, startTime, freqs = [1046.5, 1318.5, 1568], gain
     g.gain.linearRampToValueAtTime(gain, st + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, st + 0.24);
     o.connect(g);
-    g.connect(ctx.destination);
+    g.connect(out);
     o.start(st);
     o.stop(st + 0.26);
   });
@@ -270,28 +302,21 @@ function scheduleFairyChime(ctx, startTime, freqs = [1046.5, 1318.5, 1568], gain
 
 /**
  * Plays an expressive Fairytopia Bibble sound effect matched to the user's touch interaction.
- * Supported types:
- *  - 'tap' / 'bloop'    : cycles 3 cute bouncy "bup!" / "bloop!" / "bip!" noises
- *  - 'hmp' / 'welcome'  : classic double Fairytopia "mhm-hmp!"
- *  - 'poke'             : cycles playful giggle, excited chatter, curious trill, and Mermaidia deep-berry Easter egg!
- *  - 'giggle'           : rapid fluttering "hee-hee-bup-bup!" fairy giggle
- *  - 'celebrate'/'happy': joyful "yip-a-loo!" cheer + sparkling fairy chime
- *  - 'side_eye'/'wrong' : sassy indignant "eh-eh-eh! mmmph!" scold
- *  - 'thinking'/'chatter': inquisitive "hmm-bwoop?" + bubbling flask pop
- *  - 'curious'          : soft "ooh-mhm?" + double reagent bubble (AI thinking)
- *  - 'sparkle'          : bright cheerful "bup-hee!" (AI reply arrived)
- *  - 'berry'            : cute "nom-nom-yip!" (uploads / quest step / badges)
- *  - 'panic'            : iconic Mermaidia opera-berry "BWAAAH-la-la-LAAA!"
- *  - 'sleepy'           : cozy descending "pfff... mmm-brrr..." purr-sigh
- *  - 'deep_berry'       : Mermaidia voice-changing berry smooth baritone "mhm-mm!" Easter egg
- *
- * Returns approximate duration in ms so the UI can animate Bibble in sync!
  */
 export function playBibbleEffect(type = 'hmp', enabled = true) {
   if (!enabled) return 0;
   try {
+    const nowMs = Date.now();
+    // Prevent polyphony spam / audio distortion on rapid taps
+    if (nowMs - lastPlayTs < 45) return 0;
     const ctx = getAudioCtx();
     if (!ctx) return 0;
+    // Never schedule stacked bursts while AudioContext is suspended/interrupted
+    if (ctx.state !== 'running') {
+      ctx.resume().catch(() => {});
+      return 0;
+    }
+    lastPlayTs = nowMs;
     const now = ctx.currentTime + 0.008;
 
     // 1. Light touch / navigation tap (cycles 3 cute puffball sounds so every tap feels fresh!)

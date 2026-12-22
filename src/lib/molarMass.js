@@ -1,37 +1,62 @@
 /**
- * IUPAC Atomic Weights & Chemical Formula Molar Mass Parser
- * Supports parentheses e.g. Ca(OH)2, Al2(SO4)3, hydrates CuSO4*5H2O / CuSO4.5H2O
+ * IUPAC Atomic Weights (all 118 elements) & Chemical Formula Molar Mass Parser
+ * Supports parentheses & brackets e.g. Ca(OH)2, Al2(SO4)3, K4[Fe(CN)6],
+ * Unicode subscripts (CH₃COOH, CuSO₄·5H₂O), and integer or fractional hydrates
+ * (CuSO4*5H2O, CuSO4.5H2O, CaSO4·0.5H2O).
  */
+import { PERIODIC_ELEMENTS } from '../data/periodicTable.js';
 
-export const ATOMIC_WEIGHTS = {
-  H: 1.008, He: 4.0026, Li: 6.94, Be: 9.0122, B: 10.81, C: 12.011, N: 14.007,
-  O: 15.999, F: 18.998, Ne: 20.18, Na: 22.99, Mg: 24.305, Al: 26.982, Si: 28.085,
-  P: 30.974, S: 32.06, Cl: 35.45, Ar: 39.948, K: 39.098, Ca: 40.078, Sc: 44.956,
-  Ti: 47.867, V: 50.942, Cr: 51.996, Mn: 54.938, Fe: 55.845, Co: 58.933, Ni: 58.693,
-  Cu: 63.546, Zn: 65.38, Ga: 69.723, Ge: 72.63, As: 74.922, Se: 78.971, Br: 79.904,
-  Kr: 83.798, Rb: 85.468, Sr: 87.62, Y: 88.906, Zr: 91.224, Nb: 92.906, Mo: 95.95,
-  Ag: 107.868, Cd: 112.414, In: 114.818, Sn: 118.71, Sb: 121.76, Te: 127.6, I: 126.904,
-  Xe: 131.293, Cs: 132.905, Ba: 137.327, Pt: 195.084, Au: 196.967, Hg: 200.592,
-  Pb: 207.2, Bi: 208.98, U: 238.029,
+export const ATOMIC_WEIGHTS = Object.fromEntries(
+  PERIODIC_ELEMENTS.map((el) => [el.symbol, el.mass])
+);
+
+const SUB_TO_ASCII = {
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4',
+  '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
 };
 
+const MATCHING_BRACKET = { ')': '(', ']': '[' };
+
+export function normalizeChemicalFormula(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (c) => SUB_TO_ASCII[c] || c)
+    .replace(/\((?:s|l|g|aq)\)\s*$/i, '')
+    .trim();
+}
+
+function splitHydrateSegments(cleaned) {
+  // Split on * · • × or an ASCII period hydrate separator (keeping decimal hydrate coeffs like 0.5H2O intact)
+  return cleaned
+    .split(/[*·•×]|(?<=[A-Za-z)\]]\d*)\.(?=(?:\d+(?:\.\d+)?)?\s*[A-Z(\[])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function parseSegment(segment) {
-  const stack = [{}];
+  const stack = [{ open: null, counts: {} }];
   let i = 0;
   while (i < segment.length) {
     const ch = segment[i];
     if (ch === '(' || ch === '[') {
-      stack.push({});
+      stack.push({ open: ch, counts: {} });
       i++;
     } else if (ch === ')' || ch === ']') {
-      if (stack.length < 2) throw new Error('Unmatched closing parenthesis.');
+      if (stack.length < 2) throw new Error('Unmatched closing bracket.');
+      const top = stack.pop();
+      if (top.open !== MATCHING_BRACKET[ch]) {
+        throw new Error(`Mismatched brackets "${top.open}...${ch}" in formula.`);
+      }
+      if (Object.keys(top.counts).length === 0) {
+        throw new Error('Empty parentheses in formula.');
+      }
       i++;
       let numStr = '';
       while (i < segment.length && /\d/.test(segment[i])) numStr += segment[i++];
       const mult = numStr ? parseInt(numStr, 10) : 1;
-      const top = stack.pop();
-      const target = stack[stack.length - 1];
-      for (const [el, cnt] of Object.entries(top)) {
+      if (mult <= 0) throw new Error('Subscript multiplier must be at least 1.');
+      const target = stack[stack.length - 1].counts;
+      for (const [el, cnt] of Object.entries(top.counts)) {
         target[el] = (target[el] || 0) + cnt * mult;
       }
     } else if (/[A-Z]/.test(ch)) {
@@ -44,7 +69,8 @@ function parseSegment(segment) {
       let numStr = '';
       while (i < segment.length && /\d/.test(segment[i])) numStr += segment[i++];
       const cnt = numStr ? parseInt(numStr, 10) : 1;
-      const target = stack[stack.length - 1];
+      if (cnt <= 0) throw new Error(`Element "${sym}" cannot have a zero subscript.`);
+      const target = stack[stack.length - 1].counts;
       target[sym] = (target[sym] || 0) + cnt;
     } else if (/\s/.test(ch)) {
       i++;
@@ -52,23 +78,22 @@ function parseSegment(segment) {
       throw new Error(`Unexpected character "${ch}" in formula.`);
     }
   }
-  if (stack.length !== 1) throw new Error('Unclosed parenthesis in formula.');
-  return stack[0];
+  if (stack.length !== 1) throw new Error('Unclosed bracket in formula.');
+  return stack[0].counts;
 }
 
 export function computeMolarMass(formulaRaw) {
-  const cleaned = String(formulaRaw || '').trim();
+  const cleaned = normalizeChemicalFormula(formulaRaw);
   if (!cleaned) throw new Error('Enter a chemical formula like CH3COOH or Ca(OH)2.');
 
-  // Support hydrates separated by * or · or .
-  const parts = cleaned.split(/[*·.]/);
+  const parts = splitHydrateSegments(cleaned);
+  if (!parts.length) throw new Error('No elements found in formula.');
   const totalCounts = {};
 
-  for (const rawPart of parts) {
-    const part = rawPart.trim();
-    if (!part) continue;
-    const leadMatch = part.match(/^(\d+)(.+)$/);
-    const coeff = leadMatch ? parseInt(leadMatch[1], 10) : 1;
+  for (const part of parts) {
+    const leadMatch = part.match(/^(\d+(?:\.\d+)?)\s*([A-Z(\[].*)$/);
+    const coeff = leadMatch ? parseFloat(leadMatch[1]) : 1;
+    if (!(coeff > 0)) throw new Error('Leading hydrate/stoichiometric coefficient must be greater than 0.');
     const body = leadMatch ? leadMatch[2] : part;
     const counts = parseSegment(body);
     for (const [el, cnt] of Object.entries(counts)) {
@@ -76,7 +101,7 @@ export function computeMolarMass(formulaRaw) {
     }
   }
 
-  const entries = Object.entries(totalCounts);
+  const entries = Object.entries(totalCounts).filter(([, cnt]) => cnt > 0);
   if (entries.length === 0) throw new Error('No elements found in formula.');
 
   let molarMass = 0;
@@ -85,6 +110,8 @@ export function computeMolarMass(formulaRaw) {
     molarMass += mass;
     return { element: el, count, atomicWeight: ATOMIC_WEIGHTS[el], mass };
   });
+
+  if (!(molarMass > 0)) throw new Error('Calculated molar mass must be positive.');
 
   breakdown.forEach((b) => {
     b.percent = (b.mass / molarMass) * 100;

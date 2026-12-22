@@ -153,13 +153,18 @@ export function showLevelUpPopup(newLevel, newAccessory, { playFx } = {}) {
   modal.classList.remove('hidden');
   if (playFx) playFx('berry');
 
-  const close = () => modal.classList.add('hidden');
+  const close = () => {
+    modal.classList.add('hidden');
+    modal.removeEventListener('click', onBackdrop);
+    document.removeEventListener('keydown', onEsc);
+  };
+  const onBackdrop = (e) => {
+    if (e.target === modal) close();
+  };
+  const onEsc = (e) => {
+    if (e.key === 'Escape') close();
+  };
   modal.querySelector('#levelUpCloseBtn')?.addEventListener('click', close);
-  modal.addEventListener(
-    'click',
-    (e) => {
-      if (e.target === modal) close();
-    },
-    { once: true }
-  );
+  modal.addEventListener('click', onBackdrop);
+  document.addEventListener('keydown', onEsc);
 }

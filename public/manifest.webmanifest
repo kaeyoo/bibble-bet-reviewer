@@ -7,7 +7,7 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#FFF6F9",
   "theme_color": "#FFF6F9",
   "categories": ["education", "utilities", "productivity"],

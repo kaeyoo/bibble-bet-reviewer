@@ -15,7 +15,6 @@ import {
   doc,
   query,
   where,
-  orderBy,
   onSnapshot,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -162,12 +161,19 @@ export async function removeUserDoc(colName, docId) {
   }
 }
 
+function sliceMap(obj, maxEntries) {
+  if (!obj || typeof obj !== 'object') return {};
+  const entries = Object.entries(obj);
+  if (entries.length <= maxEntries) return obj;
+  return Object.fromEntries(entries.slice(-maxEntries));
+}
+
 export function subscribeUserProgressDoc(uid, onData, onError) {
   const ref = doc(db, 'userProgress', uid);
   return onSnapshot(
     ref,
     (snap) => {
-      if (snap.exists()) onData(snap.data());
+      onData(snap.exists() ? snap.data() : null, snap.exists());
     },
     (err) => {
       if (onError) onError(err);
@@ -177,13 +183,14 @@ export function subscribeUserProgressDoc(uid, onData, onError) {
 
 export async function saveUserProgressDoc(uid, state) {
   try {
+    const nextUpdatedAt = Math.max(Date.now(), (Number(state._cloudUpdatedAt) || 0) + 1);
     const payload = {
       ownerId: uid,
       version: 3,
-      xp: state.xp || 0,
-      weeklyGoalMin: state.weeklyGoalMin || 300,
-      calcRuns: state.calcRuns || 0,
-      chatQuestionsCount: state.chatQuestionsCount || 0,
+      xp: Math.min(10000000, Math.max(0, Math.floor(Number(state.xp) || 0))),
+      weeklyGoalMin: Math.min(10080, Math.max(1, Math.floor(Number(state.weeklyGoalMin) || 300))),
+      calcRuns: Math.min(1000000, Math.max(0, Math.floor(Number(state.calcRuns) || 0))),
+      chatQuestionsCount: Math.min(1000000, Math.max(0, Math.floor(Number(state.chatQuestionsCount) || 0))),
       labTutorialDone: Boolean(state.labTutorialDone),
       activityDays: (state.activityDays || []).slice(-120),
       masteredCards: (state.masteredCards || []).slice(0, 500),
@@ -191,19 +198,22 @@ export async function saveUserProgressDoc(uid, state) {
       doneResources: (state.doneResources || []).slice(0, 200),
       viewedElements: (state.viewedElements || []).slice(0, 118),
       unlockedAccessories: (state.unlockedAccessories || []).slice(0, 20),
-      completedQuests: state.completedQuests || {},
-      srs: state.srs || {},
-      studyMinutes: state.studyMinutes || {},
+      completedQuests: sliceMap(state.completedQuests, 400),
+      srs: sliceMap(state.srs, 1000),
+      studyMinutes: sliceMap(state.studyMinutes, 400),
       exams: (state.exams || []).slice(0, 40),
       mockExams: (state.mockExams || []).slice(0, 40),
-      studyPlans: state.studyPlans || {},
+      studyPlans: sliceMap(state.studyPlans, 40),
       labRuns: (state.labRuns || []).slice(0, 40),
       aiFlashcards: (state.aiFlashcards || []).slice(0, 120),
       recentSearches: (state.recentSearches || []).slice(0, 5),
-      lastVisited: state.lastVisited || {},
-      updatedAt: Date.now(),
+      lastVisited: sliceMap(state.lastVisited, 10),
+      missedQuizItems: (state.missedQuizItems || []).slice(0, 60),
+      deletedExamIds: (state.deletedExamIds || []).slice(-80),
+      updatedAt: nextUpdatedAt,
     };
-    await setDoc(doc(db, 'userProgress', uid), payload, { merge: true });
+    await setDoc(doc(db, 'userProgress', uid), payload);
+    state._cloudUpdatedAt = nextUpdatedAt;
     return true;
   } catch (err) {
     console.warn('Could not sync userProgress:', err?.message || err);

@@ -166,7 +166,8 @@ export function createGlobalSearchController({
             payload: { kind: 'subject', code: s.code, term: tk },
           });
         });
-        (s.cards || []).forEach((c, i) => {
+        const mergedCards = [...(s.cards || []), ...(SUBJECT_PACKS?.[s.code]?.extraCards || [])];
+        mergedCards.forEach((c, i) => {
           items.push({
             type: 'card',
             id: `card:${s.code}#${i}`,

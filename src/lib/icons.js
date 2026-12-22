@@ -70,6 +70,8 @@ const PATHS = {
   printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   beaker: '<path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  rotateCcw: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
 };
 
 export function iconSvg(name, size = 20, cls = '') {
@@ -93,7 +95,7 @@ export function subjectIcon(code) {
 
 export function subjectTint(code) {
   const c = (code || '').toUpperCase();
-  if (c.includes('ACHE') || c.includes('CHET') || c.includes('OCHE')) return 'tint-mint';
+  if (c.includes('CHEM') || c.includes('ACHE') || c.includes('CHET') || c.includes('OCHE')) return 'tint-mint';
   if (c.includes('MATH') || c.includes('FEM') || c.includes('CAD')) return 'tint-lilac';
   if (c.includes('PHYS') || c.includes('FMSE')) return 'tint-doodle';
   return 'tint-blush';

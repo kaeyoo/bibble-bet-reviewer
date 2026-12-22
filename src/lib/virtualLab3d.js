@@ -10,7 +10,7 @@ import * as THREE from 'three';
 
 export const CAMERA_PRESETS = {
   bench: { pos: [0, 3.1, 6.2], target: [0, 1.3, 0], label: 'Bench' },
-  burette: { pos: [-0.25, 2.35, 2.15], target: [-0.35, 2.2, 0.25], label: 'Burette close-up' },
+  burette: { pos: [-0.25, 2.58, 2.95], target: [-0.35, 2.48, 0.25], label: 'Burette close-up' },
   balance: { pos: [2.35, 2.15, 2.55], target: [2.25, 1.35, 0.2], label: 'Balance display' },
   spectro: { pos: [-2.4, 2.1, 2.7], target: [-2.35, 1.35, 0.1], label: 'Spectrophotometer' },
 };
@@ -30,10 +30,11 @@ export function createVirtualLab3D(container, { onEquipTap }) {
     return null;
   }
 
-  const isPhone = window.innerWidth < 768;
+  const initW = container.clientWidth || Math.min(640, Math.max(280, window.innerWidth - 32));
+  const initH = container.clientHeight || 380;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(container.clientWidth || 640, container.clientHeight || 380);
-  renderer.shadowMap.enabled = !isPhone;
+  renderer.setSize(initW, initH);
+  renderer.shadowMap.enabled = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Allow natural vertical page scroll when swiping on mobile without ever moving the 3D camera
   renderer.domElement.style.touchAction = 'pan-y';
@@ -45,12 +46,7 @@ export function createVirtualLab3D(container, { onEquipTap }) {
   scene.background = new THREE.Color(isDark ? 0x1a1330 : 0xf6edf9);
   scene.fog = new THREE.Fog(isDark ? 0x1a1330 : 0xf6edf9, 12, 24);
 
-  const camera = new THREE.PerspectiveCamera(
-    42,
-    (container.clientWidth || 640) / Math.max(1, container.clientHeight || 380),
-    0.1,
-    40
-  );
+  const camera = new THREE.PerspectiveCamera(42, initW / Math.max(1, initH), 0.1, 40);
   const camTarget = new THREE.Vector3(...CAMERA_PRESETS.bench.target);
   camera.position.set(...CAMERA_PRESETS.bench.pos);
   camera.lookAt(camTarget);
@@ -452,6 +448,10 @@ export function createVirtualLab3D(container, { onEquipTap }) {
     buretteLiquid.scale.y = fillFrac;
     buretteLiquid.position.y = 1.72 + (1.6 * fillFrac) / 2;
     meniscusRing.position.y = 1.72 + 1.6 * fillFrac;
+    // Update both the active cloned mesh material and the base material so color changes always render!
+    if (flaskLiquid.material && flaskLiquid.material.color) {
+      flaskLiquid.material.color.setHex(flaskColorHex);
+    }
     flaskLiquidMat.color.setHex(flaskColorHex);
     if (triggerDrop) {
       dropAnimTime = 1.0;
@@ -472,31 +472,60 @@ export function createVirtualLab3D(container, { onEquipTap }) {
     ghostAnim = 1.6;
   }
 
-  // Animation loop with visibility pause
+  // Animation loop with real visibility pause & WebGL context recovery
   let rafId = 0;
-  let paused = false;
-  let clock = new THREE.Clock();
+  let disposed = false;
+  let contextLost = false;
+  const clock = new THREE.Clock();
+
+  function onContextLost(e) {
+    e.preventDefault();
+    contextLost = true;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  function onContextRestored() {
+    contextLost = false;
+    clock.getDelta();
+    if (!disposed && !document.hidden && !rafId) animate();
+  }
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
   function onVisChange() {
-    paused = document.hidden;
+    if (document.hidden) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    } else if (!disposed && !contextLost && !rafId) {
+      clock.getDelta();
+      animate();
+    }
   }
   document.addEventListener('visibilitychange', onVisChange);
 
   function onResize() {
-    if (!container || !renderer) return;
-    const w = container.clientWidth || 640;
+    if (!container || !renderer || disposed) return;
+    const w = container.clientWidth || Math.min(640, Math.max(280, window.innerWidth - 32));
     const h = container.clientHeight || 380;
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
   }
   window.addEventListener('resize', onResize);
+  let resizeObs = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObs = new ResizeObserver(() => onResize());
+    resizeObs.observe(container);
+  }
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function animate() {
+    if (disposed || contextLost || document.hidden) {
+      rafId = 0;
+      return;
+    }
     rafId = requestAnimationFrame(animate);
-    if (paused) return;
     const dt = Math.min(0.05, clock.getDelta());
     const t = clock.elapsedTime;
 
@@ -510,7 +539,8 @@ export function createVirtualLab3D(container, { onEquipTap }) {
     }
 
     if (!reducedMotion) {
-      stirBar.rotation.y += swirlSpeed;
+      stirBar.rotation.order = 'YXZ';
+      stirBar.rotation.y += swirlSpeed * dt * 60;
       if (glowRing.visible) {
         const s = 1 + Math.sin(t * 4) * 0.09;
         glowRing.scale.set(s, s, 1);
@@ -536,16 +566,28 @@ export function createVirtualLab3D(container, { onEquipTap }) {
   animate();
 
   function dispose() {
+    disposed = true;
     cancelAnimationFrame(rafId);
+    rafId = 0;
     document.removeEventListener('visibilitychange', onVisChange);
     window.removeEventListener('resize', onResize);
+    resizeObs?.disconnect();
+    renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     renderer.domElement.removeEventListener('pointerup', onPointerUp);
+    const disposedMats = new Set();
+    const disposeMat = (m) => {
+      if (!m || disposedMats.has(m)) return;
+      disposedMats.add(m);
+      m.dispose?.();
+    };
     scene.traverse((obj) => {
       if (obj.isMesh) {
         obj.geometry?.dispose();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material?.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach(disposeMat);
+        else disposeMat(obj.material);
+        if (obj.userData?.baseMaterial) disposeMat(obj.userData.baseMaterial);
       }
     });
     renderer.dispose();

@@ -19,6 +19,18 @@ function phToColor(ph) {
 }
 
 function clientToSvg(svg, clientX, clientY) {
+  try {
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const res = pt.matrixTransform(ctm.inverse());
+      return { x: res.x, y: res.y };
+    }
+  } catch {
+    // fallback below
+  }
   const rect = svg.getBoundingClientRect();
   const vb = svg.viewBox.baseVal;
   const x = ((clientX - rect.left) / Math.max(1, rect.width)) * vb.width;
@@ -63,14 +75,14 @@ export function renderInteractiveLabStage(container, ctx) {
   if (exp.id === 'titration') {
     const col = phToColor(chem.ph || 1.0);
     const totalMl = Math.min(50, Math.max(0, (chem.vInitial || 0.4) + (chem.vAdded || 0)));
-    const buretteFilled = stepIdx >= 3;
+    const buretteFilled = stepIdx > 3 || (stepIdx === 3 && Boolean(chem.sub.filled));
     const buretteMounted = stepIdx >= 2;
-    const flaskHasHcl = stepIdx >= 6;
+    const flaskHasHcl = stepIdx > 5 || (stepIdx === 5 && Boolean(chem.sub.hclAdded));
     const fillFrac = buretteFilled ? Math.max(0.06, (50 - totalMl) / 50) : 0;
     const liqH = Math.round(fillFrac * 124);
     const liqY = 186 - liqH;
     const ppeDone = stepIdx >= 1;
-    const bubblePresent = stepIdx === 3 && !chem.sub.purged;
+    const bubblePresent = stepIdx === 3 && Boolean(chem.sub.filled) && !chem.sub.purged;
     const loupeOpen = (stepIdx === 4 || stepIdx === 7) && chem.sub.loupeOpen;
 
     if (step.id === 'ppe') {
@@ -637,7 +649,7 @@ export function renderInteractiveLabStage(container, ctx) {
   // ===========================================================================
   else if (exp.id === 'projectile') {
     const targetAng = step.id === 'angle30' ? 30 : step.id === 'angle45' ? 45 : step.id === 'angle60' ? 60 : 45;
-    const curAng = chem.sub.angle ?? targetAng;
+    const curAng = chem.sub.angle ?? 20;
     const rad = (curAng * Math.PI) / 180;
     const v0 = 6.0;
     const g = 9.81;
@@ -658,7 +670,7 @@ export function renderInteractiveLabStage(container, ctx) {
       instructionBanner = `Drag the Launcher Barrel to ${targetAng}° (currently ${curAng}°), then tap FIRE!`;
       ghostCoords =
         Math.abs(curAng - targetAng) <= 3
-          ? { tap: true, x: 539, y: 80, label: 'Tap FIRE' }
+          ? { tap: true, x: 539, y: 112, label: 'Tap FIRE' }
           : { tap: true, x: bx2, y: by2 - 10, label: `Aim ${targetAng}°` };
     }
 
@@ -679,14 +691,14 @@ export function renderInteractiveLabStage(container, ctx) {
 
       <!-- Live preview dotted arc for current angle -->
       ${step.id !== 'ppe' ? `
-        <path d="M${originX} ${originY} Q${(originX + landX) / 2} ${peakY * 2 - originY} ${landX} ${originY}" fill="none" stroke="#A63DB8" stroke-width="2" stroke-dasharray="3 4" opacity="0.45"/>
+        <path id="ilProjPreviewArc" d="M${originX} ${originY} Q${(originX + landX) / 2} ${peakY * 2 - originY} ${landX} ${originY}" fill="none" stroke="#A63DB8" stroke-width="2" stroke-dasharray="3 4" opacity="0.45"/>
         <!-- Animated flying brass sphere -->
         <circle id="ilProjBall" cx="${originX}" cy="${originY}" r="7" fill="#F7D060" stroke="#7A3FA8" stroke-width="2" opacity="0"/>
       ` : ''}
 
       <!-- Protractor & Interactive Aiming Barrel -->
       <path d="M${originX + 46} ${originY} A46 46 0 0 0 ${originX} ${originY - 46}" fill="none" stroke="${muted}" stroke-width="1.5" stroke-dasharray="3 3"/>
-      <line x1="${originX}" y1="${originY}" x2="${bx2}" y2="${by2}" stroke="#5C4F78" stroke-width="14" stroke-linecap="round"/>
+      <line id="ilProjBarrel" x1="${originX}" y1="${originY}" x2="${bx2}" y2="${by2}" stroke="#5C4F78" stroke-width="14" stroke-linecap="round"/>
       <circle cx="${originX}" cy="${originY}" r="12" fill="#A63DB8"/>
       <!-- Draggable aim handle at muzzle -->
       ${step.id !== 'ppe' ? `
@@ -880,133 +892,254 @@ export function renderInteractiveLabStage(container, ctx) {
   // ===========================================================================
 
   // 1. Tap interactions on apparatus (purge bubble, loupe, balance tare, zero, fire, hazards)
-  svg.querySelectorAll('[data-lab-tap]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const act = el.dataset.labTap;
-      if (act === 'purge-bubble') {
-        chem.sub.purged = true;
-        playFx('berry');
-        onCompleteStep();
-      } else if (act === 'open-loupe') {
-        chem.sub.loupeOpen = true;
+  let projInFlight = false;
+  const triggerTap = (el) => {
+    const act = el.dataset.labTap;
+    if (act === 'purge-bubble') {
+      if (step.id !== 'fill' || !chem.sub.filled) return;
+      chem.sub.purged = true;
+      playFx('berry');
+      onCompleteStep();
+    } else if (act === 'open-loupe') {
+      if (step.id !== 'init_read' && step.id !== 'final_read') return;
+      chem.sub.loupeOpen = true;
+      playFx('tap');
+      onSubState();
+    } else if (act === 'confirm-loupe') {
+      if (step.id !== 'init_read' && step.id !== 'final_read') return;
+      chem.sub.loupeOpen = false;
+      onCompleteStep();
+    } else if (act === 'stopcock-drop') {
+      if (step.id !== 'titrate') {
+        onToast('Wait until Step 7 (Titrate) before dispensing NaOH into the flask!');
         playFx('tap');
-        onSubState();
-      } else if (act === 'confirm-loupe') {
-        chem.sub.loupeOpen = false;
-        onCompleteStep();
-      } else if (act === 'stopcock-drop') {
-        const drop = svg.querySelector('#ilAnimDrop');
-        if (drop) {
-          drop.setAttribute('opacity', '1');
-          drop.setAttribute('cy', '224');
-          setTimeout(() => drop.setAttribute('cy', '252'), 90);
-          setTimeout(() => drop.setAttribute('opacity', '0'), 210);
-        }
+        return;
+      }
+      const drop = svg.querySelector('#ilAnimDrop');
+      if (drop) {
+        drop.setAttribute('opacity', '1');
+        drop.setAttribute('cy', '224');
+        setTimeout(() => { if (drop.isConnected) drop.setAttribute('cy', '252'); }, 65);
+        setTimeout(() => { if (drop.isConnected) drop.setAttribute('opacity', '0'); onTitrate('drop'); }, 140);
+      } else {
         onTitrate('drop');
-      } else if (act === 'balance-tare') {
-        if (step.id === 'tare' && chem.sub.boatOnPan) {
-          onCompleteStep();
-        } else {
-          onToast('Place the weighing boat on the balance pan first!');
-        }
-      } else if (act === 'spectro-zero') {
-        if (step.id === 'blank' && chem.sub.blankIn) {
-          onCompleteStep();
-        } else {
-          onToast('Insert the distilled water blank cuvette first!');
-        }
-      } else if (act === 'solve-beer') {
+      }
+    } else if (act === 'balance-tare') {
+      if (step.id === 'tare' && chem.sub.boatOnPan) {
         onCompleteStep();
-      } else if (act === 'proj-fire') {
-        const targetAng = step.id === 'angle30' ? 30 : step.id === 'angle45' ? 45 : 60;
-        const curAng = chem.sub.angle ?? targetAng;
-        if (Math.abs(curAng - targetAng) > 3) {
-          onToast(`Drag the launcher barrel closer to ${targetAng}° (currently ${curAng}°)!`);
-          playFx('tap');
-          return;
-        }
-        // Animate the flying projectile along its parabola!
-        const ball = svg.querySelector('#ilProjBall');
-        const rad = (targetAng * Math.PI) / 180;
-        const v0 = 6.0;
-        const g = 9.81;
-        const rangeM = Number(((v0 * v0 * Math.sin(2 * rad)) / g).toFixed(2));
-        const originX = 96;
-        const originY = 278;
-        const pxPerM = 122;
-        const landX = originX + rangeM * pxPerM;
-        const peakY = originY - ((v0 * v0 * Math.sin(rad) ** 2) / (2 * g)) * pxPerM;
-        playFx('berry');
-        if (ball) {
-          ball.setAttribute('opacity', '1');
-          let f = 0;
-          const totalFrames = 22;
-          const tick = () => {
-            f++;
-            const t = f / totalFrames;
-            const bx = originX + (landX - originX) * t;
-            const by = (1 - t) * (1 - t) * originY + 2 * (1 - t) * t * (peakY * 2 - originY) + t * t * originY;
-            ball.setAttribute('cx', bx.toFixed(1));
-            ball.setAttribute('cy', by.toFixed(1));
-            if (f < totalFrames) {
-              requestAnimationFrame(tick);
-            } else {
-              if (!chem.sub.shots) chem.sub.shots = [];
-              const cols = { 30: '#26707E', 45: '#A63DB8', 60: '#4E7D63' };
-              chem.sub.shots.push({ ang: targetAng, range: rangeM.toFixed(2), landX, peakY, col: cols[targetAng] || '#A63DB8' });
-              chem.sub.angle = targetAng === 30 ? 45 : 60;
-              onCompleteStep();
-            }
-          };
-          requestAnimationFrame(tick);
-        } else {
-          onCompleteStep();
-        }
-      } else if (act === 'insp-burette' || act === 'insp-pipette') {
-        const key = act.replace('insp-', '');
-        if (!chem.sub.inspected) chem.sub.inspected = [];
-        if (!chem.sub.inspected.includes(key)) chem.sub.inspected.push(key);
+      } else {
+        onToast('Place the weighing boat on the balance pan first!');
+      }
+    } else if (act === 'spectro-zero') {
+      if (step.id === 'blank' && chem.sub.blankIn) {
+        onCompleteStep();
+      } else {
+        onToast('Insert the distilled water blank cuvette first!');
+      }
+    } else if (act === 'solve-beer') {
+      if (step.id !== 'unknown') return;
+      onCompleteStep();
+    } else if (act === 'proj-fire') {
+      if (projInFlight || step.id === 'ppe') return;
+      const targetAng = step.id === 'angle30' ? 30 : step.id === 'angle45' ? 45 : 60;
+      const curAng = chem.sub.angle ?? 20;
+      if (Math.abs(curAng - targetAng) > 3) {
+        onToast(`Drag the launcher barrel closer to ${targetAng}° (currently ${curAng}°)!`);
         playFx('tap');
-        onToast(`Inspected ${key} — volumetric precision ±0.02 mL!`);
-        if (chem.sub.inspected.includes('burette') && chem.sub.inspected.includes('pipette')) {
-          chem.sub.inspected = [];
-          onCompleteStep();
-        } else {
-          onSubState();
-        }
-      } else if (act === 'insp-balance' || act === 'insp-spectro') {
-        const key = act.replace('insp-', '');
-        if (!chem.sub.inspected) chem.sub.inspected = [];
-        if (!chem.sub.inspected.includes(key)) chem.sub.inspected.push(key);
+        return;
+      }
+      projInFlight = true;
+      const ball = svg.querySelector('#ilProjBall');
+      const rad = (targetAng * Math.PI) / 180;
+      const v0 = 6.0;
+      const g = 9.81;
+      const rangeM = Number(((v0 * v0 * Math.sin(2 * rad)) / g).toFixed(2));
+      const originX = 96;
+      const originY = 278;
+      const pxPerM = 122;
+      const landX = originX + rangeM * pxPerM;
+      const peakY = originY - ((v0 * v0 * Math.sin(rad) ** 2) / (2 * g)) * pxPerM;
+      playFx('berry');
+      if (ball) {
+        ball.setAttribute('opacity', '1');
+        let f = 0;
+        const totalFrames = 22;
+        const tick = () => {
+          if (!svg.isConnected) {
+            projInFlight = false;
+            return;
+          }
+          f++;
+          const t = f / totalFrames;
+          const bx = originX + (landX - originX) * t;
+          const by = (1 - t) * (1 - t) * originY + 2 * (1 - t) * t * (peakY * 2 - originY) + t * t * originY;
+          ball.setAttribute('cx', bx.toFixed(1));
+          ball.setAttribute('cy', by.toFixed(1));
+          if (f < totalFrames) {
+            requestAnimationFrame(tick);
+          } else {
+            projInFlight = false;
+            if (!chem.sub.shots) chem.sub.shots = [];
+            const cols = { 30: '#26707E', 45: '#A63DB8', 60: '#4E7D63' };
+            chem.sub.shots.push({ ang: targetAng, range: rangeM.toFixed(2), landX, peakY, col: cols[targetAng] || '#A63DB8' });
+            onCompleteStep();
+          }
+        };
+        requestAnimationFrame(tick);
+      } else {
+        projInFlight = false;
+        onCompleteStep();
+      }
+    } else if (act === 'insp-burette' || act === 'insp-pipette') {
+      if (step.id !== 'volumetric') {
+        onToast('Follow the active step first before inspecting volumetric glassware!');
         playFx('tap');
-        onToast(`Inspected ${key} — calibrated analytical instrument!`);
-        if (chem.sub.inspected.includes('balance') && chem.sub.inspected.includes('spectro')) {
-          chem.sub.inspected = [];
-          onCompleteStep();
-        } else {
-          onSubState();
-        }
-      } else if (act === 'fix-sash' || act === 'fix-box') {
-        const key = act.replace('fix-', '');
-        if (!chem.sub.hazardsFixed) chem.sub.hazardsFixed = [];
-        if (!chem.sub.hazardsFixed.includes(key)) chem.sub.hazardsFixed.push(key);
-        playFx('berry');
-        onToast(key === 'sash' ? 'Fume hood sash lowered safely!' : 'Walkway aisle cleared!');
-        if (chem.sub.hazardsFixed.length >= 3) onCompleteStep();
-        else onSubState();
+        return;
+      }
+      const key = act.replace('insp-', '');
+      if (!chem.sub.inspected) chem.sub.inspected = [];
+      if (!chem.sub.inspected.includes(key)) chem.sub.inspected.push(key);
+      playFx('tap');
+      onToast(`Inspected ${key} — volumetric precision ±0.02 mL!`);
+      if (chem.sub.inspected.includes('burette') && chem.sub.inspected.includes('pipette')) {
+        chem.sub.inspected = [];
+        onCompleteStep();
+      } else {
+        onSubState();
+      }
+    } else if (act === 'insp-balance' || act === 'insp-spectro') {
+      if (step.id !== 'instruments') {
+        onToast('Follow the active step first before inspecting analytical instruments!');
+        playFx('tap');
+        return;
+      }
+      const key = act.replace('insp-', '');
+      if (!chem.sub.inspected) chem.sub.inspected = [];
+      if (!chem.sub.inspected.includes(key)) chem.sub.inspected.push(key);
+      playFx('tap');
+      onToast(`Inspected ${key} — calibrated analytical instrument!`);
+      if (chem.sub.inspected.includes('balance') && chem.sub.inspected.includes('spectro')) {
+        chem.sub.inspected = [];
+        onCompleteStep();
+      } else {
+        onSubState();
+      }
+    } else if (act === 'fix-sash' || act === 'fix-box') {
+      if (step.id !== 'hazards') {
+        onToast('Complete PPE and equipment checks before fixing lab hazards!');
+        playFx('tap');
+        return;
+      }
+      const key = act.replace('fix-', '');
+      if (!chem.sub.hazardsFixed) chem.sub.hazardsFixed = [];
+      if (!chem.sub.hazardsFixed.includes(key)) chem.sub.hazardsFixed.push(key);
+      playFx('berry');
+      onToast(key === 'sash' ? 'Fume hood sash lowered safely!' : 'Walkway aisle cleared!');
+      if (chem.sub.hazardsFixed.length >= 3) onCompleteStep();
+      else onSubState();
+    }
+  };
+
+  svg.querySelectorAll('[data-lab-tap]').forEach((el) => {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', el.dataset.labTap.replace(/-/g, ' '));
+    el.addEventListener('click', () => triggerTap(el));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        triggerTap(el);
       }
     });
   });
 
-  // 2. Direct-Manipulation Drag & Drop on SVG apparatus groups
+  // Helper for keyboard-accessible drop execution when pressing Enter/Space on a draggable apparatus
+  function completeDragAction(dragId) {
+    if (dragId === 'ppe-kit' && step.id === 'ppe') return onCompleteStep();
+    if (dragId === 'burette-item' && step.id === 'collect') return onCompleteStep();
+    if (dragId === 'naoh-bottle') {
+      if (step.id === 'rinse') return onCompleteStep();
+      if (step.id === 'fill') {
+        chem.sub.filled = true;
+        playFx('berry');
+        onToast('Burette filled! Now tap the tip air bubble to purge it.');
+        return onSubState();
+      }
+    }
+    if (dragId === 'water-wrong') return onWrongAction(step.wrongMsg || 'Rinsing only with water dilutes your NaOH titrant! Use NaOH to rinse.');
+    if (dragId === 'hcl-pipette' && step.id === 'pipette') {
+      chem.sub.hclAdded = true;
+      playFx('berry');
+      onToast('25.00 mL HCl dispensed! Now add Phenolphthalein indicator.');
+      return onSubState();
+    }
+    if (dragId === 'indicator-dropper' && step.id === 'pipette') return onCompleteStep();
+    if (dragId === 'weigh-boat' && step.id === 'tare') {
+      chem.sub.boatOnPan = true;
+      playFx('tap');
+      onToast('Boat placed (1.4280 g) — now press TARE to zero!');
+      return onSubState();
+    }
+    if (dragId === 'khp-spatula' && step.id === 'weigh') {
+      chem.sub.scoops = (chem.sub.scoops || 0) + 1;
+      playFx('berry');
+      if (chem.sub.scoops >= 3) return onCompleteStep();
+      onToast(`Scoop ${chem.sub.scoops}/3 added — repeat to reach ${chem.khpMass.toFixed(4)} g!`);
+      return onSubState();
+    }
+    if (dragId === 'khp-boat' && step.id === 'transfer') return onCompleteStep();
+    if (dragId === 'wash-bottle' && step.id === 'mark') { chem.sub.fillPct = 100; return onCompleteStep(); }
+    if (dragId === 'cuso4-pipette' && step.id === 'standards') return onCompleteStep();
+    if (dragId === 'blank-cuvette' && step.id === 'blank') {
+      chem.sub.blankIn = true;
+      playFx('tap');
+      onToast('Blank loaded — press ZERO to set A = 0.000!');
+      return onSubState();
+    }
+    if (dragId === 'frosted-cuvette' && step.id === 'cuvette') return onCompleteStep();
+    if (dragId === 'clear-wrong') return onWrongAction(step.wrongMsg || 'Fingerprints on the clear optical face scatter light! Hold the frosted sides.');
+    if (dragId === 'ph-probe' && step.id === 'cal') {
+      if (!chem.sub.calSet) chem.sub.calSet = [];
+      const nextBuf = [4, 7, 10].find((v) => !chem.sub.calSet.includes(v));
+      if (nextBuf) {
+        chem.sub.calSet.push(nextBuf);
+        playFx('berry');
+        onToast(`Calibrated at pH ${nextBuf}.00 (${chem.sub.calSet.length}/3)!`);
+        if (chem.sub.calSet.length >= 3) return onCompleteStep();
+        return onSubState();
+      }
+    }
+    if (dragId === 'acetate-mix' && step.id === 'mix') return onCompleteStep();
+    if (dragId === 'challenge-dropper' && step.id === 'test') return onCompleteStep();
+    if (dragId === 'acid-cap' && step.id === 'hazards') {
+      if (!chem.sub.hazardsFixed) chem.sub.hazardsFixed = [];
+      if (!chem.sub.hazardsFixed.includes('acid')) chem.sub.hazardsFixed.push('acid');
+      playFx('berry');
+      onToast('Acid bottle capped safely!');
+      if (chem.sub.hazardsFixed.length >= 3) return onCompleteStep();
+      return onSubState();
+    }
+  }
+
+  // 2. Direct-Manipulation Drag & Drop on SVG apparatus groups (+ keyboard support)
   svg.querySelectorAll('[data-lab-drag]').forEach((item) => {
     const dragId = item.dataset.labDrag;
     let dragging = false;
     let startSvg = { x: 0, y: 0 };
 
+    item.setAttribute('tabindex', '0');
+    item.setAttribute('role', 'button');
+    item.setAttribute('aria-label', `Drag or press Enter to use ${dragId.replace(/-/g, ' ')}`);
+    item.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        completeDragAction(dragId);
+      }
+    });
+
     item.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      item.setPointerCapture(e.pointerId);
+      try { item.setPointerCapture(e.pointerId); } catch {}
       dragging = true;
       startSvg = clientToSvg(svg, e.clientX, e.clientY);
       item.classList.add('is-lifted');
@@ -1031,7 +1164,6 @@ export function renderInteractiveLabStage(container, ctx) {
       const cx = e.clientX;
       const cy = e.clientY;
 
-      // Dispatch based on dragged apparatus + dropped target
       if (dragId === 'ppe-kit' && hitTarget(svg, cx, cy, '[data-lab-target="bibble-ppe"]')) {
         onCompleteStep();
       } else if (dragId === 'burette-item' && hitTarget(svg, cx, cy, '[data-lab-target="stand-clamp"]')) {
@@ -1118,9 +1250,18 @@ export function renderInteractiveLabStage(container, ctx) {
   if (flaskSwirl) {
     let swirling = false;
     let sx = 0;
+    flaskSwirl.setAttribute('tabindex', '0');
+    flaskSwirl.setAttribute('role', 'button');
+    flaskSwirl.setAttribute('aria-label', 'Swirl Erlenmeyer flask');
+    flaskSwirl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onSwirl();
+      }
+    });
     flaskSwirl.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      flaskSwirl.setPointerCapture(e.pointerId);
+      try { flaskSwirl.setPointerCapture(e.pointerId); } catch {}
       swirling = true;
       sx = clientToSvg(svg, e.clientX, e.clientY).x;
     });
@@ -1139,33 +1280,82 @@ export function renderInteractiveLabStage(container, ctx) {
     flaskSwirl.addEventListener('pointercancel', endSwirl);
   }
 
-  // 4. Direct-Manipulation Projectile Barrel Aiming (drag muzzle up/down to set angle!)
+  // 4. Smooth 60fps Direct-DOM Projectile Barrel Aiming (no innerHTML wipe during drag!)
   const aimHandle = svg.querySelector('[data-lab-aim="barrel"]');
   if (aimHandle) {
     let aiming = false;
+    const originX = 96;
+    const originY = 278;
+    const pxPerM = 122;
+    const updateAimDom = (deg) => {
+      const rad = (deg * Math.PI) / 180;
+      const bx2 = originX + Math.cos(rad) * 58;
+      const by2 = originY - Math.sin(rad) * 58;
+      const rangeM = (36 * Math.sin(2 * rad)) / 9.81;
+      const landX = originX + rangeM * pxPerM;
+      const peakY = originY - ((36 * Math.sin(rad) ** 2) / (2 * 9.81)) * pxPerM;
+      const barrel = svg.querySelector('#ilProjBarrel');
+      if (barrel) {
+        barrel.setAttribute('x2', bx2.toFixed(1));
+        barrel.setAttribute('y2', by2.toFixed(1));
+      }
+      const arc = svg.querySelector('#ilProjPreviewArc');
+      if (arc) {
+        arc.setAttribute('d', `M${originX} ${originY} Q${((originX + landX) / 2).toFixed(1)} ${(peakY * 2 - originY).toFixed(1)} ${landX.toFixed(1)} ${originY}`);
+      }
+      const knob = aimHandle.querySelector('circle');
+      if (knob) {
+        knob.setAttribute('cx', bx2.toFixed(1));
+        knob.setAttribute('cy', by2.toFixed(1));
+      }
+      const lbl = aimHandle.querySelector('text');
+      if (lbl) {
+        lbl.setAttribute('x', (bx2 + 12).toFixed(1));
+        lbl.setAttribute('y', (by2 - 8).toFixed(1));
+        lbl.textContent = `${deg}°`;
+      }
+    };
+
+    aimHandle.setAttribute('tabindex', '0');
+    aimHandle.setAttribute('role', 'slider');
+    aimHandle.setAttribute('aria-label', 'Aim projectile launcher angle (Arrow Up/Down)');
+    aimHandle.addEventListener('keydown', (e) => {
+      const cur = chem.sub.angle ?? 20;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        chem.sub.angle = Math.min(75, cur + 5);
+        onSubState();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        chem.sub.angle = Math.max(15, cur - 5);
+        onSubState();
+      }
+    });
+
     aimHandle.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      aimHandle.setPointerCapture(e.pointerId);
+      try { aimHandle.setPointerCapture(e.pointerId); } catch {}
       aiming = true;
     });
     aimHandle.addEventListener('pointermove', (e) => {
       if (!aiming) return;
       const pt = clientToSvg(svg, e.clientX, e.clientY);
-      const dx = Math.max(8, pt.x - 96);
-      const dy = Math.max(8, 278 - pt.y);
+      const dx = Math.max(8, pt.x - originX);
+      const dy = Math.max(8, originY - pt.y);
       let deg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
       deg = Math.max(15, Math.min(75, deg));
-      // Gentle magnetic snap near 30, 45, 60 degrees
       for (const snap of [30, 45, 60]) {
         if (Math.abs(deg - snap) <= 3) deg = snap;
       }
       if (chem.sub.angle !== deg) {
         chem.sub.angle = deg;
-        onSubState();
+        updateAimDom(deg);
       }
     });
     const endAim = () => {
+      if (!aiming) return;
       aiming = false;
+      onSubState();
     };
     aimHandle.addEventListener('pointerup', endAim);
     aimHandle.addEventListener('pointercancel', endAim);

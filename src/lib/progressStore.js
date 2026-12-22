@@ -65,7 +65,10 @@ const DEFAULT_STATE = {
   labTutorialDone: false,
   recentSearches: [], // [string, ...] (max 5)
   lastVisited: { screen: 'home', label: '', sub: '', searchTerm: '', searchSubject: '' },
+  missedQuizItems: [], // [{ q, opts, ans, exp, subj, term }]
+  deletedExamIds: [], // [examId, ...] so deletions sync across devices
   lastSyncedAt: null,
+  _cloudUpdatedAt: 0,
   streakXpDays: [], // local date keys where daily streak XP was awarded
   updatedAt: 0,
 };
@@ -110,8 +113,11 @@ function sanitizeState(parsed = {}) {
       parsed.lastVisited && typeof parsed.lastVisited === 'object'
         ? { ...DEFAULT_STATE.lastVisited, ...parsed.lastVisited }
         : { ...DEFAULT_STATE.lastVisited },
+    missedQuizItems: Array.isArray(parsed.missedQuizItems) ? parsed.missedQuizItems.slice(0, 60) : [],
+    deletedExamIds: Array.isArray(parsed.deletedExamIds) ? parsed.deletedExamIds.slice(-80) : [],
     streakXpDays: Array.isArray(parsed.streakXpDays) ? parsed.streakXpDays : [],
     lastSyncedAt: typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : null,
+    _cloudUpdatedAt: typeof parsed._cloudUpdatedAt === 'number' ? parsed._cloudUpdatedAt : 0,
     updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
   };
 }
@@ -156,6 +162,7 @@ export function saveProgress(state, { skipCloud = false } = {}) {
   try {
     state.updatedAt = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem('studybibble_theme', state.theme === 'dark' ? 'dark' : 'light');
     if (!skipCloud && cloudSyncHook) {
       cloudSyncHook(state);
     }
@@ -166,6 +173,44 @@ export function saveProgress(state, { skipCloud = false } = {}) {
 
 export function mergeCloudProgress(localState, cloudData) {
   if (!cloudData || typeof cloudData !== 'object') return localState;
+
+  // Smart SRS merge: prefer the entry with more reps or a later due date per card
+  const mergedSrs = { ...(cloudData.srs || {}) };
+  for (const [cardId, localCard] of Object.entries(localState.srs || {})) {
+    const cloudCard = mergedSrs[cardId];
+    if (!cloudCard) {
+      mergedSrs[cardId] = localCard;
+      continue;
+    }
+    const localDue = String(localCard.due || '');
+    const cloudDue = String(cloudCard.due || '');
+    const localReps = (Number(localCard.reps) || 0) + (Number(localCard.lapses) || 0);
+    const cloudReps = (Number(cloudCard.reps) || 0) + (Number(cloudCard.lapses) || 0);
+    if (localReps > cloudReps || (localReps === cloudReps && localDue > cloudDue)) {
+      mergedSrs[cardId] = localCard;
+    }
+  }
+
+  // Smart studyPlans merge: union done flags across matching steps
+  const mergedPlans = { ...(cloudData.studyPlans || {}) };
+  for (const [examId, localSteps] of Object.entries(localState.studyPlans || {})) {
+    const cloudSteps = mergedPlans[examId];
+    if (!Array.isArray(cloudSteps) || !Array.isArray(localSteps)) {
+      mergedPlans[examId] = localSteps;
+      continue;
+    }
+    const cloudDone = new Set(cloudSteps.filter((s) => s?.done).map((s) => `${s.date}|${s.label}`));
+    mergedPlans[examId] = localSteps.map((s) => ({
+      ...s,
+      done: Boolean(s.done || cloudDone.has(`${s.date}|${s.label}`)),
+    }));
+  }
+
+  const deletedExamSet = new Set([
+    ...(localState.deletedExamIds || []),
+    ...(cloudData.deletedExamIds || []),
+  ]);
+
   const merged = sanitizeState({
     ...localState,
     // Prefer higher numeric counters & union sets so no progress is lost across devices
@@ -182,8 +227,9 @@ export function mergeCloudProgress(localState, cloudData) {
     unlockedAccessories: Array.from(new Set([...(localState.unlockedAccessories || []), ...(cloudData.unlockedAccessories || [])])),
     completedQuests: { ...(cloudData.completedQuests || {}), ...(localState.completedQuests || {}) },
     questProgress: { ...(cloudData.questProgress || {}), ...(localState.questProgress || {}) },
-    srs: { ...(cloudData.srs || {}), ...(localState.srs || {}) },
-    studyPlans: { ...(cloudData.studyPlans || {}), ...(localState.studyPlans || {}) },
+    srs: mergedSrs,
+    studyPlans: mergedPlans,
+    deletedExamIds: Array.from(deletedExamSet).slice(-80),
   });
 
   // Merge studyMinutes taking max per day
@@ -203,11 +249,20 @@ export function mergeCloudProgress(localState, cloudData) {
       .sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0))
       .slice(0, maxLen);
   };
-  merged.exams = mergeById(localState.exams, cloudData.exams, 40);
+  merged.exams = mergeById(localState.exams, cloudData.exams, 40).filter((ex) => !deletedExamSet.has(ex.id));
   merged.mockExams = mergeById(localState.mockExams, cloudData.mockExams, 40);
   merged.labRuns = mergeById(localState.labRuns, cloudData.labRuns, 40);
   merged.aiFlashcards = mergeById(localState.aiFlashcards, cloudData.aiFlashcards, 120);
+
+  // Merge missedQuizItems by question text
+  const missedMap = new Map();
+  [...(cloudData.missedQuizItems || []), ...(localState.missedQuizItems || [])].forEach((m) => {
+    if (m && m.q) missedMap.set(m.q, m);
+  });
+  merged.missedQuizItems = Array.from(missedMap.values()).slice(0, 60);
+
   merged.recentSearches = (localState.recentSearches?.length ? localState.recentSearches : cloudData.recentSearches || []).slice(0, 5);
+  merged._cloudUpdatedAt = Math.max(localState._cloudUpdatedAt || 0, Number(cloudData.updatedAt) || 0);
   merged.lastSyncedAt = Date.now();
   return merged;
 }

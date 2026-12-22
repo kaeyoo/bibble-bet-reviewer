@@ -4,6 +4,7 @@
  */
 
 import { localDateKey } from './progressStore.js';
+import { SUBJECT_PACKS } from '../data/subjectHandouts.js';
 
 export function defaultCardState() {
   return {
@@ -137,7 +138,8 @@ export function collectUnifiedFlashcards({
     if (!termData?.subjects) continue;
     for (const s of termData.subjects) {
       if (subjectFilter !== 'ALL' && s.code !== subjectFilter) continue;
-      (s.cards || []).forEach((c, idx) => {
+      const mergedCards = [...(s.cards || []), ...(SUBJECT_PACKS?.[s.code]?.extraCards || [])];
+      mergedCards.forEach((c, idx) => {
         out.push({
           id: `${s.code}#${idx}`,
           q: c.q,

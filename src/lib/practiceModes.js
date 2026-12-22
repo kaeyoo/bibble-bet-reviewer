@@ -170,7 +170,10 @@ export function createPracticeModesController({
     stage.innerHTML = `
       <div class="section-row">
         <span class="caption">Card ${srsIdx + 1} of ${srsQueue.length}${srsReviewedCount ? ` · ${srsReviewedCount} reviewed` : ''}</span>
-        <span class="chip-soft">${isMastered ? 'Mastered' : `Interval: ${cardState.interval || 0}d · Ease ${cardState.ease.toFixed(2)}`}</span>
+        <div class="row-gap-6">
+          <span class="chip-soft">${isMastered ? 'Mastered' : `Interval: ${cardState.interval || 0}d · Ease ${cardState.ease.toFixed(2)}`}</span>
+          ${card.sourceType === 'chat' ? `<button id="srsDeleteAiCardBtn" class="outline-chip-btn btn-xs" type="button" title="Delete saved Bibble flashcard">${iconSvg('trash', 13)}<span>Delete</span></button>` : ''}
+        </div>
       </div>
 
       <button id="srsFlipCardBtn" class="surface-card srs-card ${srsRevealed ? 'is-revealed' : ''}" type="button" aria-label="${srsRevealed ? 'Flashcard answer revealed' : 'Reveal flashcard answer'}">
@@ -185,11 +188,11 @@ export function createPracticeModesController({
 
       ${
         srsRevealed
-          ? `<div class="srs-rate-grid" role="group" aria-label="Rate how well you remembered this card">
-              <button class="srs-rate-btn r-again" data-rate="again" type="button"><strong>Again</strong><small>${labels.again}</small></button>
-              <button class="srs-rate-btn r-hard" data-rate="hard" type="button"><strong>Hard</strong><small>${labels.hard}</small></button>
-              <button class="srs-rate-btn r-good" data-rate="good" type="button"><strong>Good</strong><small>${labels.good}</small></button>
-              <button class="srs-rate-btn r-easy" data-rate="easy" type="button"><strong>Easy</strong><small>${labels.easy}</small></button>
+          ? `<div class="srs-rate-grid" role="group" aria-label="Rate how well you remembered this card (keys 1-4)">
+              <button class="srs-rate-btn r-again" data-rate="again" type="button"><strong>Again</strong><small>${labels.again} · 1</small></button>
+              <button class="srs-rate-btn r-hard" data-rate="hard" type="button"><strong>Hard</strong><small>${labels.hard} · 2</small></button>
+              <button class="srs-rate-btn r-good" data-rate="good" type="button"><strong>Good</strong><small>${labels.good} · 3</small></button>
+              <button class="srs-rate-btn r-easy" data-rate="easy" type="button"><strong>Easy</strong><small>${labels.easy} · 4</small></button>
             </div>`
           : `<div class="row-between">
               <button id="srsRevealBtn" class="btn-primary flex-1" type="button">Show answer</button>
@@ -206,29 +209,63 @@ export function createPracticeModesController({
     stage.querySelector('#srsFlipCardBtn')?.addEventListener('click', doReveal);
     stage.querySelector('#srsRevealBtn')?.addEventListener('click', doReveal);
 
-    stage.querySelectorAll('[data-rate]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const rating = btn.dataset.rate;
-        const next = rateSrsCard(progress, card.id, rating);
-        recordActivityToday(progress);
-        saveProgress(progress);
-        awardXp(XP_REWARDS.flashcard, 'Flashcard review');
-        playFx(rating === 'again' ? 'wrong' : rating === 'easy' ? 'happy' : 'berry');
-        srsReviewedCount++;
-
-        if (next.requeue) {
-          // Put card back a few slots later in this session
-          const requeued = srsQueue.splice(srsIdx, 1)[0];
-          const insertAt = Math.min(srsQueue.length, srsIdx + 2);
-          srsQueue.splice(insertAt, 0, requeued);
-        } else {
-          srsIdx++;
-        }
-        srsRevealed = false;
-        if (onStatsChanged) onStatsChanged();
-        renderSmartFlashcards();
-      });
+    stage.querySelector('#srsDeleteAiCardBtn')?.addEventListener('click', () => {
+      const rawId = card.id.replace(/^ai:/, '');
+      progress.aiFlashcards = (progress.aiFlashcards || []).filter((c) => String(c.id) !== rawId);
+      saveProgress(progress);
+      srsQueue.splice(srsIdx, 1);
+      srsRevealed = false;
+      playFx('tap');
+      if (onStatsChanged) onStatsChanged();
+      renderSmartFlashcards();
     });
+
+    const handleRate = (rating) => {
+      const next = rateSrsCard(progress, card.id, rating);
+      recordActivityToday(progress);
+      saveProgress(progress);
+      awardXp(XP_REWARDS.flashcard, 'Flashcard review');
+      playFx(rating === 'again' ? 'wrong' : rating === 'easy' ? 'happy' : 'berry');
+      srsReviewedCount++;
+
+      if (next.requeue) {
+        const requeued = srsQueue.splice(srsIdx, 1)[0];
+        const insertAt = Math.min(srsQueue.length, srsIdx + 2);
+        srsQueue.splice(insertAt, 0, requeued);
+      } else {
+        srsIdx++;
+      }
+      srsRevealed = false;
+      if (onStatsChanged) onStatsChanged();
+      renderSmartFlashcards();
+    };
+
+    stage.querySelectorAll('[data-rate]').forEach((btn) => {
+      btn.addEventListener('click', () => handleRate(btn.dataset.rate));
+    });
+
+    // Attach single active keyboard shortcut handler for Space (flip) and 1-4 (rate)
+    if (window._sbSrsKeyHandler) {
+      document.removeEventListener('keydown', window._sbSrsKeyHandler);
+    }
+    window._sbSrsKeyHandler = (e) => {
+      const panel = document.getElementById('practicePanelFlashcards');
+      const screen = document.getElementById('screen-practice');
+      if (!panel || panel.classList.contains('hidden') || !screen || !screen.classList.contains('is-active')) return;
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return;
+      if (e.code === 'Space' && !srsRevealed) {
+        e.preventDefault();
+        doReveal();
+      } else if (srsRevealed) {
+        const keyMap = { '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' };
+        if (keyMap[e.key]) {
+          e.preventDefault();
+          handleRate(keyMap[e.key]);
+        }
+      }
+    };
+    document.addEventListener('keydown', window._sbSrsKeyHandler);
   }
 
   // ===== Missed Questions Drill (Part C) =====

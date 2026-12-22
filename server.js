@@ -1,11 +1,16 @@
 import express from 'express';
 import multer from 'multer';
 import mammoth from 'mammoth';
-import PDFDocument from 'pdfkit';
-import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import {
+  convertDocxToPdf,
+  convertImagesToPdf,
+  convertMarkdownToDocx,
+  convertMarkdownToPdf,
+  convertPdfToDocx,
+} from './server/docStudio.js';
 
 const require = createRequire(import.meta.url);
 // Import internal parser directly to bypass pdf-parse v1.1.1's debug fixture read in ESM
@@ -18,12 +23,55 @@ const app = express();
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 
+app.set('trust proxy', 1);
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 10 * 1024 * 1024, files: 15 },
+});
+
+// Lightweight security headers
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
 });
 
 app.use(express.json({ limit: '10mb' }));
+
+// Lightweight sliding-window rate limiter per IP for AI & conversion endpoints
+function createRateLimiter({ windowMs, maxRequests, message }) {
+  const buckets = new Map();
+  return (req, res, next) => {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const list = (buckets.get(ip) || []).filter((ts) => now - ts < windowMs);
+    if (list.length >= maxRequests) {
+      return res.status(429).json({ error: message || 'Too many requests. Please wait a moment and try again.' });
+    }
+    list.push(now);
+    buckets.set(ip, list);
+    // Periodic opportunistic pruning
+    if (buckets.size > 1000) {
+      for (const [k, v] of buckets.entries()) {
+        if (!v.length || now - v[v.length - 1] > windowMs) buckets.delete(k);
+      }
+    }
+    return next();
+  };
+}
+
+const chatLimiter = createRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 30,
+  message: 'Bibble is catching a breath — please wait a few seconds before sending more messages.',
+});
+const toolLimiter = createRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 20,
+  message: 'Too many conversions in a minute. Please wait a moment and try again.',
+});
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -31,12 +79,12 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Gemini AI Chat status (checks if server-side GEMINI_API_KEY is configured)
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
 const GEMINI_FALLBACK_MODELS = [
   GEMINI_MODEL,
-  'gemini-3.5-flash-lite',
-  'gemini-flash-lite-latest',
+  'gemini-2.5-flash-lite',
   'gemini-2.5-flash',
+  'gemini-flash-lite-latest',
   'gemini-flash-latest',
 ].filter((v, i, a) => a.indexOf(v) === i);
 let lastHealthyModel = GEMINI_MODEL;
@@ -56,140 +104,9 @@ app.get('/api/chat/status', (_req, res) => {
   res.json({
     configured: Boolean(process.env.GEMINI_API_KEY),
     model: lastHealthyModel || GEMINI_MODEL,
-    tools: ['docx-to-pdf', 'pdf-to-docx', 'image-to-pdf', 'text-to-pdf', 'text-to-docx'],
+    tools: ['docx-to-pdf', 'pdf-to-docx', 'pdf-to-docx-ai', 'image-to-pdf', 'text-to-pdf', 'text-to-docx'],
   });
 });
-
-// Helper: sanitize safe download filename
-function safeBaseName(name, fallback = 'studybibble-document') {
-  const base = path.basename(String(name || fallback), path.extname(String(name || ''))).trim();
-  const cleaned = base.replace(/[^a-zA-Z0-9._ -]+/g, '_').replace(/\s+/g, '_').slice(0, 80);
-  return cleaned || fallback;
-}
-
-// Helper: strip HTML entities & convert mammoth HTML into structured PDF blocks
-function decodeHtmlEntities(str) {
-  return String(str || '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/\u0000/g, '');
-}
-
-function htmlToDocBlocks(html) {
-  const blocks = [];
-  const normalized = String(html || '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/tr>/gi, '\n')
-    .replace(/<\/t[dh]>/gi, '  |  ');
-
-  const re = /<(h1|h2|h3|h4|p|li|blockquote|pre)[^>]*>([\s\S]*?)<\/\1>/gi;
-  let m;
-  while ((m = re.exec(normalized)) !== null) {
-    const tag = m[1].toLowerCase();
-    const text = decodeHtmlEntities(m[2].replace(/<[^>]+>/g, '')).replace(/[ \t]+/g, ' ').trim();
-    if (!text) continue;
-    blocks.push({ tag, text });
-  }
-  return blocks;
-}
-
-function sanitizePdfText(str) {
-  // Helvetica in PDFKit supports WinAnsi; normalize fancy Unicode symbols cleanly so they never turn into garbled glyphs
-  return String(str || '')
-    .replace(/→/g, '->')
-    .replace(/←/g, '<-')
-    .replace(/↔/g, '<->')
-    .replace(/≤/g, '<=')
-    .replace(/≥/g, '>=')
-    .replace(/≠/g, '!=')
-    .replace(/≈/g, '~=')
-    .replace(/×/g, 'x')
-    .replace(/÷/g, '/')
-    .replace(/−/g, '-')
-    .replace(/[“”]/g, '"')
-    .replace(/[‘’]/g, "'")
-    .replace(/•/g, '-')
-    .replace(/Δ/g, 'Delta ')
-    .replace(/π/g, 'pi')
-    .replace(/θ/g, 'theta')
-    .replace(/λ/g, 'lambda')
-    .replace(/μ/g, 'u')
-    .replace(/σ/g, 'sigma')
-    .replace(/°/g, ' deg ')
-    .replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (c) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c)))
-    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => '^' + String('⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)))
-    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '');
-}
-
-function buildPdfBuffer({ title, blocks }) {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({
-      size: 'A4',
-      margins: { top: 56, bottom: 56, left: 56, right: 56 },
-      bufferPages: true,
-      info: {
-        Title: sanitizePdfText(title || 'StudyBibble Document'),
-        Creator: 'StudyBibble Converter',
-      },
-    });
-    const chunks = [];
-    doc.on('data', (c) => chunks.push(c));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-
-    if (title) {
-      doc.font('Helvetica-Bold').fontSize(17).fillColor('#2A1F4A').text(sanitizePdfText(title), { align: 'left' });
-      doc.moveDown(0.4);
-      doc.moveTo(56, doc.y).lineTo(539, doc.y).lineWidth(1).strokeColor('#DFB5E6').stroke();
-      doc.moveDown(0.7);
-    }
-
-    for (const blk of blocks) {
-      const txt = sanitizePdfText(blk.text);
-      if (!txt.trim()) continue;
-      if (blk.tag === 'h1') {
-        doc.moveDown(0.5);
-        doc.font('Helvetica-Bold').fontSize(15).fillColor('#2A1F4A').text(txt);
-        doc.moveDown(0.25);
-      } else if (blk.tag === 'h2') {
-        doc.moveDown(0.4);
-        doc.font('Helvetica-Bold').fontSize(13).fillColor('#7A3FA8').text(txt);
-        doc.moveDown(0.2);
-      } else if (blk.tag === 'h3' || blk.tag === 'h4') {
-        doc.moveDown(0.3);
-        doc.font('Helvetica-Bold').fontSize(11.5).fillColor('#2A1F4A').text(txt);
-        doc.moveDown(0.15);
-      } else if (blk.tag === 'li') {
-        doc.font('Helvetica').fontSize(10.5).fillColor('#1F1933').text(`  -  ${txt}`, { lineGap: 3 });
-        doc.moveDown(0.18);
-      } else {
-        doc.font('Helvetica').fontSize(10.5).fillColor('#1F1933').text(txt, { lineGap: 3.5 });
-        doc.moveDown(0.45);
-      }
-    }
-
-    // Subtle footer with page numbers
-    const range = doc.bufferedPageRange();
-    for (let i = 0; i < range.count; i++) {
-      doc.switchToPage(i);
-      doc
-        .font('Helvetica')
-        .fontSize(8.5)
-        .fillColor('#6A5A86')
-        .text(`StudyBibble · Page ${i + 1} of ${range.count}`, 56, doc.page.height - 36, {
-          width: doc.page.width - 112,
-          align: 'right',
-        });
-    }
-
-    doc.end();
-  });
-}
 
 function needsLiveSearch(rawMessages) {
   const last = rawMessages[rawMessages.length - 1] || {};
@@ -203,7 +120,6 @@ function needsLiveSearch(rawMessages) {
   if (/^(what is (oxygen|hydrogen|carbon|nitrogen|water|molarity|molality|ph|stoichiometry|enthalpy|entropy)|molar mass of|balance )/i.test(text)) {
     return false;
   }
-  // Enable live Google Search grounding for movies, news, dates, people, current events, or general factual queries
   return /\b(latest|current|today|now|recent|news|release|released|movie|film|marvel|avengers|doomsday|cast|died|death|winner|score|champion|president|price|weather|update|updated|2025|2026|2027|who is|who won|when did|when is|did .* come out)\b/i.test(
     text
   );
@@ -220,7 +136,7 @@ async function fetchLiveWebSnippet(query) {
     )}&srlimit=2&utf8=1&format=json`;
     const sr = await fetch(searchUrl, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'StudyBibble/4.2 (educational-study-app)' },
+      headers: { 'User-Agent': 'StudyBibble/4.3 (educational-study-app)' },
     });
     if (!sr.ok) return '';
     const sdata = await sr.json().catch(() => ({}));
@@ -233,7 +149,7 @@ async function fetchLiveWebSnippet(query) {
     )}&redirects=1&format=json`;
     const er = await fetch(extUrl, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'StudyBibble/4.2 (educational-study-app)' },
+      headers: { 'User-Agent': 'StudyBibble/4.3 (educational-study-app)' },
     });
     if (!er.ok) return '';
     const edata = await er.json().catch(() => ({}));
@@ -249,8 +165,8 @@ async function fetchLiveWebSnippet(query) {
   }
 }
 
-// Gemini AI Chat proxy for "Talk to Bibble" (fast for quick questions, deep for complex STEM, live web lookup for current events)
-app.post('/api/chat', async (req, res) => {
+// Gemini AI Chat proxy for "Talk to Bibble"
+app.post('/api/chat', chatLimiter, async (req, res) => {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -277,16 +193,17 @@ app.post('/api/chat', async (req, res) => {
     const liveWebRef = useSearch ? await fetchLiveWebSnippet(lastUserText) : '';
 
     const ctxInfo = req.body?.context || {};
-    const termLabel = String(ctxInfo.term || 'TUP BET').slice(0, 60);
-    const activeSubj = ctxInfo.activeSubject ? String(ctxInfo.activeSubject).slice(0, 120) : '';
+    const cleanCtx = (v, max) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, max);
+    const termLabel = cleanCtx(ctxInfo.term || 'TUP BET', 60);
+    const activeSubj = ctxInfo.activeSubject ? cleanCtx(ctxInfo.activeSubject, 120) : '';
     const uploadedHints = String(ctxInfo.uploadedSummary || '').slice(0, 2200);
-    const studentName = ctxInfo.studentName ? String(ctxInfo.studentName).slice(0, 48) : '';
+    const studentName = ctxInfo.studentName ? cleanCtx(ctxInfo.studentName, 48) : '';
 
     const systemText = [
       'You are Bibble, a super-intelligent, playful, deeply knowledgeable AI study companion inspired by the fluffy 2005 Barbie: Fairytopia mascot, built inside StudyBibble for Chemical Engineering Technology (BET) university students.',
       `Today's date is ${todayStr}. Always answer accurately relative to today's date, and trust any [Live Wikipedia reference] provided below over older training memory.`,
       'You can answer ANY question — from quick definitions and current events to complex multi-step Chemical Engineering, chemistry, calculus, physics, AutoCAD, programming, essays, lab reports, attached PDFs/DOCX/images, or everyday topics.',
-      'Built-in StudyBibble chat tools available: Word (.docx) to PDF, PDF to Word (.docx), Photo to PDF, and Export Reply to PDF via the Tools icon.',
+      'Built-in StudyBibble Document Studio tools available via the Tools button: Rich PDF → Word (.docx) with Layout & AI Smart OCR modes, Word (.docx) → PDF, Multi-Photo → PDF, and Export Reply → Word (.docx) or PDF.',
       complex
         ? '- For complex or multi-step STEM/engineering problems: structure clearly into **Given**, **Formula / Principle**, **Step-by-step Solution** (tracking units and sig figs), and **Final Answer**.'
         : '- Reply crisply, accurately, and concisely in 2–6 short lines or tight bullets without unnecessary filler.',
@@ -324,7 +241,6 @@ app.post('/api/chat', async (req, res) => {
       };
     });
 
-    // Always try the last known healthy model first so we NEVER waste seconds retrying dead models!
     const orderedModels = [lastHealthyModel, ...GEMINI_FALLBACK_MODELS].filter(
       (v, i, a) => v && a.indexOf(v) === i
     );
@@ -395,157 +311,130 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-// ==================== BIBBLE DOCUMENT CONVERTER TOOLS ====================
+// ==================== BIBBLE DOCUMENT STUDIO CONVERTERS ====================
 
-// 1. Word (.docx) -> PDF
-app.post('/api/tools/docx-to-pdf', upload.single('file'), async (req, res) => {
+// 1. Word (.docx) -> Rich PDF (preserves tables, images, headings, Unicode chemistry)
+app.post('/api/tools/docx-to-pdf', toolLimiter, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Please upload a Word (.docx) file.' });
     const ext = path.extname(req.file.originalname || '').toLowerCase();
     if (ext !== '.docx' && !String(req.file.mimetype || '').includes('wordprocessingml')) {
       return res.status(400).json({ error: 'Please upload a valid .docx Word document.' });
     }
-    const htmlRes = await mammoth.convertToHtml({ buffer: req.file.buffer });
-    let blocks = htmlToDocBlocks(htmlRes?.value || '');
-    if (!blocks.length) {
-      const raw = await mammoth.extractRawText({ buffer: req.file.buffer });
-      blocks = String(raw?.value || '')
-        .split(/\n{2,}/)
-        .map((t) => ({ tag: 'p', text: t.trim() }))
-        .filter((b) => b.text);
-    }
-    if (!blocks.length) {
-      return res.status(422).json({ error: 'This Word file appears to be empty.' });
-    }
-    const base = safeBaseName(req.file.originalname, 'converted-word');
-    const pdfBuf = await buildPdfBuffer({ title: base.replace(/_/g, ' '), blocks });
+    const result = await convertDocxToPdf(req.file.buffer, req.file.originalname);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${base}.pdf"`);
-    res.setHeader('X-Converted-Filename', `${base}.pdf`);
-    return res.send(pdfBuf);
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('X-Converted-Filename', result.filename);
+    res.setHeader('X-Conversion-Engine', 'rich-pdf');
+    return res.send(result.buffer);
   } catch (err) {
     console.error('DOCX->PDF error:', err);
-    return res.status(500).json({ error: 'Could not convert this Word document to PDF. Ensure it is a valid .docx file.' });
+    const code = err?.statusCode || 500;
+    return res.status(code).json({
+      error: err?.statusCode ? err.message : 'Could not convert this Word document to PDF. Ensure it is a valid .docx file.',
+    });
   }
 });
 
-// 2. PDF -> Word (.docx)
-app.post('/api/tools/pdf-to-docx', upload.single('file'), async (req, res) => {
+// 2. PDF -> Rich Formatted Word (.docx) (Layout-Preserving pdfjs-dist OR Gemini AI Smart Reconstruct/OCR)
+app.post('/api/tools/pdf-to-docx', toolLimiter, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Please upload a PDF file.' });
     const ext = path.extname(req.file.originalname || '').toLowerCase();
     if (ext !== '.pdf' && req.file.mimetype !== 'application/pdf') {
       return res.status(400).json({ error: 'Please upload a valid .pdf file.' });
     }
-    const parsed = await pdfParse(req.file.buffer);
-    const rawText = String(parsed?.text || '').replace(/\r\n/g, '\n').trim();
-    if (rawText.length < 5) {
-      return res.status(422).json({ error: 'No selectable text found in this PDF (scanned image PDFs need OCR).' });
-    }
-    const base = safeBaseName(req.file.originalname, 'converted-pdf');
-    const paragraphs = rawText
-      .split(/\n{2,}/)
-      .map((chunk) => chunk.replace(/\s*\n\s*/g, ' ').trim())
-      .filter(Boolean);
-
-    const doc = new Document({
-      sections: [
-        {
-          children: [
-            new Paragraph({
-              text: base.replace(/_/g, ' '),
-              heading: HeadingLevel.HEADING_1,
-              spacing: { after: 200 },
-            }),
-            ...paragraphs.map(
-              (line) =>
-                new Paragraph({
-                  children: [new TextRun({ text: line, size: 22 })],
-                  spacing: { after: 140 },
-                })
-            ),
-          ],
-        },
-      ],
+    const requestedMode = String(req.body?.mode || req.query?.mode || 'layout').toLowerCase() === 'ai' ? 'ai' : 'layout';
+    const result = await convertPdfToDocx(req.file.buffer, req.file.originalname, {
+      mode: requestedMode,
+      apiKey: process.env.GEMINI_API_KEY || '',
+      models: [lastHealthyModel, ...GEMINI_FALLBACK_MODELS].filter(Boolean),
     });
-    const docxBuf = await Packer.toBuffer(doc);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    res.setHeader('Content-Disposition', `attachment; filename="${base}.docx"`);
-    res.setHeader('X-Converted-Filename', `${base}.docx`);
-    return res.send(docxBuf);
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('X-Converted-Filename', result.filename);
+    res.setHeader('X-Conversion-Engine', result.engine || 'layout');
+    return res.send(result.buffer);
   } catch (err) {
     console.error('PDF->DOCX error:', err);
-    return res.status(500).json({ error: 'Could not convert this PDF to Word (.docx).' });
-  }
-});
-
-// 3. Image (PNG/JPG) -> PDF
-app.post('/api/tools/image-to-pdf', upload.single('file'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: 'Please upload a PNG or JPG image.' });
-    const mime = String(req.file.mimetype || '').toLowerCase();
-    if (!/^image\/(png|jpeg|jpg)$/.test(mime)) {
-      return res.status(400).json({ error: 'Please upload a PNG or JPEG image for Photo → PDF conversion.' });
-    }
-    const base = safeBaseName(req.file.originalname, 'studybibble-photo');
-    const pdfBuf = await new Promise((resolve, reject) => {
-      const doc = new PDFDocument({ size: 'A4', margin: 36 });
-      const chunks = [];
-      doc.on('data', (c) => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
-      doc.image(req.file.buffer, 36, 36, {
-        fit: [doc.page.width - 72, doc.page.height - 90],
-        align: 'center',
-        valign: 'center',
-      });
-      doc
-        .font('Helvetica')
-        .fontSize(8.5)
-        .fillColor('#6A5A86')
-        .text('Converted by StudyBibble', 36, doc.page.height - 32, {
-          width: doc.page.width - 72,
-          align: 'right',
-        });
-      doc.end();
+    const code = err?.statusCode || 500;
+    return res.status(code).json({
+      error: err?.statusCode ? err.message : 'Could not convert this PDF to Word (.docx).',
     });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${base}.pdf"`);
-    res.setHeader('X-Converted-Filename', `${base}.pdf`);
-    return res.send(pdfBuf);
-  } catch (err) {
-    console.error('Image->PDF error:', err);
-    return res.status(500).json({ error: 'Could not convert this image to PDF. Try a PNG or JPG photo.' });
   }
 });
 
-// 4. Text / Bibble Reply -> PDF or Word (.docx)
-app.post('/api/tools/text-to-pdf', async (req, res) => {
+// 3. Single or Multi-Photo (PNG/JPG) -> Multi-page A4 PDF
+app.post(
+  '/api/tools/image-to-pdf',
+  toolLimiter,
+  upload.fields([
+    { name: 'file', maxCount: 1 },
+    { name: 'files', maxCount: 15 },
+  ]),
+  async (req, res) => {
+    try {
+      const files = [...(req.files?.files || []), ...(req.files?.file || [])];
+      if (!files.length) return res.status(400).json({ error: 'Please upload at least one PNG or JPG photo.' });
+      for (const f of files) {
+        const mime = String(f.mimetype || '').toLowerCase();
+        if (!/^image\/(png|jpeg|jpg)$/.test(mime)) {
+          return res.status(400).json({
+            error: 'Please upload PNG or JPEG photos for Photo → PDF (WebP/HEIC are converted automatically in-browser).',
+          });
+        }
+      }
+      const result = await convertImagesToPdf(files);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+      res.setHeader('X-Converted-Filename', result.filename);
+      res.setHeader('X-Converted-Pages', String(result.pageCount));
+      return res.send(result.buffer);
+    } catch (err) {
+      console.error('Image->PDF error:', err);
+      return res.status(err?.statusCode || 500).json({
+        error: err?.statusCode ? err.message : 'Could not convert those photos to PDF. Try PNG or JPG images.',
+      });
+    }
+  }
+);
+
+// 4. Text / Bibble Reply -> Rich PDF
+app.post('/api/tools/text-to-pdf', toolLimiter, async (req, res) => {
   try {
     const title = String(req.body?.title || 'StudyBibble Notes').slice(0, 120);
     const text = String(req.body?.text || '').trim();
     if (!text) return res.status(400).json({ error: 'Please provide text to convert to PDF.' });
-    const blocks = text.split(/\n+/).map((raw) => {
-      const line = raw.trim();
-      if (/^#{1,2}\s+/.test(line)) return { tag: 'h2', text: line.replace(/^#+\s+/, '') };
-      if (/^#{3,}\s+/.test(line)) return { tag: 'h3', text: line.replace(/^#+\s+/, '') };
-      if (/^[-*•]\s+/.test(line)) return { tag: 'li', text: line.replace(/^[-*•]\s+/, '').replace(/\*\*/g, '') };
-      return { tag: 'p', text: line.replace(/\*\*/g, '') };
-    });
-    const base = safeBaseName(title, 'studybibble-notes');
-    const pdfBuf = await buildPdfBuffer({ title, blocks });
+    const result = await convertMarkdownToPdf(text, title);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${base}.pdf"`);
-    res.setHeader('X-Converted-Filename', `${base}.pdf`);
-    return res.send(pdfBuf);
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('X-Converted-Filename', result.filename);
+    return res.send(result.buffer);
   } catch (err) {
     console.error('Text->PDF error:', err);
     return res.status(500).json({ error: 'Could not generate PDF right now.' });
   }
 });
 
+// 5. Text / Bibble Reply -> Rich Word (.docx)
+app.post('/api/tools/text-to-docx', toolLimiter, async (req, res) => {
+  try {
+    const title = String(req.body?.title || 'StudyBibble Notes').slice(0, 120);
+    const text = String(req.body?.text || '').trim();
+    if (!text) return res.status(400).json({ error: 'Please provide text to convert to Word (.docx).' });
+    const result = await convertMarkdownToDocx(text, title);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('X-Converted-Filename', result.filename);
+    return res.send(result.buffer);
+  } catch (err) {
+    console.error('Text->DOCX error:', err);
+    return res.status(500).json({ error: 'Could not generate Word document right now.' });
+  }
+});
+
 // Extract plain text from uploaded PDF, DOCX, TXT, MD, CSV, or JSON study materials
-app.post('/api/extract-resource', upload.single('file'), async (req, res) => {
+app.post('/api/extract-resource', toolLimiter, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'Please attach a file to extract.' });
@@ -599,6 +488,33 @@ app.post('/api/extract-resource', upload.single('file'), async (req, res) => {
   }
 });
 
+// Catch unknown /api/* routes with clean JSON 404 instead of index.html
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+// JSON error middleware (catches Multer LIMIT_FILE_SIZE / LIMIT_FILE_COUNT and bad JSON)
+app.use((err, req, res, next) => {
+  if (!err) return next();
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'File is too large (max 10 MB per file).' });
+    }
+    if (err.code === 'LIMIT_FILE_COUNT') {
+      return res.status(413).json({ error: 'Too many files uploaded at once (max 15 photos).' });
+    }
+    return res.status(400).json({ error: `Upload error: ${err.message}` });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request payload is too large (max 10 MB).' });
+  }
+  if (req.path.startsWith('/api/')) {
+    console.error('API error:', err);
+    return res.status(500).json({ error: 'Unexpected server error. Please try again.' });
+  }
+  return next(err);
+});
+
 // Serve built Vite client + static transparent Bibble sprites & PWA assets
 const distDir = path.join(__dirname, 'dist');
 app.get('/manifest.webmanifest', (_req, res) => {
@@ -610,8 +526,24 @@ app.get('/sw.js', (_req, res) => {
   res.type('application/javascript');
   res.sendFile(path.join(distDir, 'sw.js'));
 });
-app.use(express.static(distDir));
+app.use(
+  '/assets',
+  express.static(path.join(distDir, 'assets'), {
+    maxAge: '1y',
+    immutable: true,
+  })
+);
+app.use(
+  express.static(distDir, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      }
+    },
+  })
+);
 app.get('*', (_req, res) => {
+  res.set('Cache-Control', 'no-cache, must-revalidate');
   res.sendFile(path.join(distDir, 'index.html'));
 });
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studybibble-v4.2.5';
+const CACHE_NAME = 'studybibble-v4.3.0';
 
 const PRECACHE_URLS = [
   '/',
@@ -67,19 +67,21 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return res;
-        });
+        return fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+            }
+            return res;
+          })
+          .catch(() => new Response('', { status: 503, statusText: 'Offline' }));
       })
     );
     return;
   }
 
-  // Network-first with offline cache fallback for HTML, JS, CSS, and manifest
+  // Network-first with offline cache fallback; only fall back to '/' for document navigations
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -89,6 +91,12 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === 'navigate') return caches.match('/');
+          return new Response('', { status: 503, statusText: 'Offline' });
+        })
+      )
   );
 });

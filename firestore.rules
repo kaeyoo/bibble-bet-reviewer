@@ -8,15 +8,17 @@ rules_version = '2';
 //    - subjectTitle: string (required, size 1..140)
 //    - title: string (required, size 1..160)
 //    - fileName: string (optional, size 0..160)
+//    - sourceType: string (optional, enum: 'file' | 'notes')
 //    - content: string (required, size 1..40000)
 //    - createdAt: number (required, immutable, > 0)
-//    - updatedAt: number (required, >= createdAt)
+//    - updatedAt: number (required, >= createdAt, monotonic on update)
 //
 // 2. Collection reviewers (ID: auto-ID)
 //    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
 //    - resourceId: string (required, immutable, exists in resources owned by caller, size 1..128)
 //    - term: string (required, enum: 'first' | 'second' | 'third' | 'custom')
 //    - subjectCode: string (required, size 1..40)
+//    - subjectTitle: string (optional, size 1..140)
 //    - title: string (required, size 1..160)
 //    - summary: string (required, size 1..3000)
 //    - keyConcepts: list (required, size <= 30)
@@ -32,15 +34,38 @@ rules_version = '2';
 //    - total: int (required, 1..500)
 //    - createdAt: number (required, immutable, > 0)
 //
+// 4. Collection chatSessions (ID: session ID)
+//    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//    - title: string (required, size 1..140)
+//    - term: string (required, enum: 'first' | 'second' | 'third' | 'custom')
+//    - messages: list (required, size 1..40)
+//    - createdAt: number (required, immutable, > 0)
+//    - updatedAt: number (required, >= createdAt, monotonic on update)
+//
+// 5. Collection userProgress (ID: userId == request.auth.uid)
+//    - ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//    - version: int (required, == 3)
+//    - xp, calcRuns, chatQuestionsCount: int (required, 0..10000000)
+//    - weeklyGoalMin: int (required, 1..10080)
+//    - labTutorialDone: bool (required)
+//    - bounded lists & maps matching client persistence limits
+//    - updatedAt: number (required, > 0, monotonic on update)
+//
 // Access Matrix:
-// - resources:    get/list/delete: owner only; create: authenticated (ownerId == auth.uid) + schema; update: owner + immutable(ownerId, createdAt) + schema.
+// - resources:    get/list/delete: owner only; create: authenticated (ownerId == auth.uid) + schema; update: owner + immutable(ownerId, createdAt) + monotonic updatedAt + schema.
 // - reviewers:    get/list/delete: owner only; create: authenticated (ownerId == auth.uid, owns parent resourceId) + schema; update: owner + immutable(ownerId, resourceId, createdAt) + schema.
 // - quizAttempts: get/list/delete: owner only; create: authenticated (ownerId == auth.uid) + schema; update: denied (immutable score record).
+// - chatSessions: get/list/delete: owner only; create: authenticated (ownerId == auth.uid) + schema; update: owner + immutable(ownerId, createdAt) + monotonic updatedAt + schema.
+// - userProgress: get/delete: self (uid == userId); list: denied; create/update: self + immutable(ownerId) + strict bounded schema + monotonic updatedAt.
 
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
     function isDocOwner() {
@@ -74,7 +99,7 @@ service cloud.firestore {
         ])
         && hasOnlyAllowedFields([
           'ownerId', 'term', 'subjectCode', 'subjectTitle',
-          'title', 'fileName', 'content', 'createdAt', 'updatedAt'
+          'title', 'fileName', 'sourceType', 'content', 'createdAt', 'updatedAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
         && isValidTerm(data.term)
@@ -82,6 +107,7 @@ service cloud.firestore {
         && isNonEmptyString(data.subjectTitle, 140)
         && isNonEmptyString(data.title, 160)
         && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160))
+        && (!('sourceType' in data) || (data.sourceType is string && (data.sourceType == 'file' || data.sourceType == 'notes')))
         && isNonEmptyString(data.content, 40000)
         && data.createdAt is number && data.createdAt > 0
         && data.updatedAt is number && data.updatedAt >= data.createdAt;
@@ -93,13 +119,14 @@ service cloud.firestore {
           'summary', 'keyConcepts', 'flashcards', 'quizQuestions', 'createdAt'
         ])
         && hasOnlyAllowedFields([
-          'ownerId', 'resourceId', 'term', 'subjectCode', 'title',
+          'ownerId', 'resourceId', 'term', 'subjectCode', 'subjectTitle', 'title',
           'summary', 'keyConcepts', 'flashcards', 'quizQuestions', 'createdAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
         && isNonEmptyString(data.resourceId, 128)
         && isValidTerm(data.term)
         && isNonEmptyString(data.subjectCode, 40)
+        && (!('subjectTitle' in data) || isNonEmptyString(data.subjectTitle, 140))
         && isNonEmptyString(data.title, 160)
         && isNonEmptyString(data.summary, 3000)
         && data.keyConcepts is list && data.keyConcepts.size() <= 30
@@ -129,6 +156,67 @@ service cloud.firestore {
         && data.createdAt is number && data.createdAt > 0;
     }
 
+    function isValidChatSession(data) {
+      return hasRequiredFields([
+          'ownerId', 'title', 'term', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'title', 'term', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.title, 140)
+        && isValidTerm(data.term)
+        && data.messages is list && data.messages.size() >= 1 && data.messages.size() <= 40
+        && data.createdAt is number && data.createdAt > 0
+        && data.updatedAt is number && data.updatedAt >= data.createdAt;
+    }
+
+    function isValidUserProgress(data) {
+      return hasRequiredFields([
+          'ownerId', 'version', 'xp', 'weeklyGoalMin', 'calcRuns',
+          'chatQuestionsCount', 'labTutorialDone', 'activityDays',
+          'masteredCards', 'savedResources', 'doneResources',
+          'viewedElements', 'unlockedAccessories', 'completedQuests',
+          'srs', 'studyMinutes', 'exams', 'mockExams', 'studyPlans',
+          'labRuns', 'aiFlashcards', 'recentSearches', 'lastVisited', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'version', 'xp', 'weeklyGoalMin', 'calcRuns',
+          'chatQuestionsCount', 'labTutorialDone', 'activityDays',
+          'masteredCards', 'savedResources', 'doneResources',
+          'viewedElements', 'unlockedAccessories', 'completedQuests',
+          'srs', 'studyMinutes', 'exams', 'mockExams', 'studyPlans',
+          'labRuns', 'aiFlashcards', 'recentSearches', 'lastVisited',
+          'missedQuizItems', 'deletedExamIds', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && data.version == 3
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.weeklyGoalMin is int && data.weeklyGoalMin >= 1 && data.weeklyGoalMin <= 10080
+        && data.calcRuns is int && data.calcRuns >= 0 && data.calcRuns <= 1000000
+        && data.chatQuestionsCount is int && data.chatQuestionsCount >= 0 && data.chatQuestionsCount <= 1000000
+        && data.labTutorialDone is bool
+        && data.activityDays is list && data.activityDays.size() <= 120
+        && data.masteredCards is list && data.masteredCards.size() <= 500
+        && data.savedResources is list && data.savedResources.size() <= 200
+        && data.doneResources is list && data.doneResources.size() <= 200
+        && data.viewedElements is list && data.viewedElements.size() <= 118
+        && data.unlockedAccessories is list && data.unlockedAccessories.size() <= 20
+        && data.completedQuests is map && data.completedQuests.size() <= 400
+        && data.srs is map && data.srs.size() <= 1000
+        && data.studyMinutes is map && data.studyMinutes.size() <= 400
+        && data.exams is list && data.exams.size() <= 40
+        && data.mockExams is list && data.mockExams.size() <= 40
+        && data.studyPlans is map && data.studyPlans.size() <= 40
+        && data.labRuns is list && data.labRuns.size() <= 40
+        && data.aiFlashcards is list && data.aiFlashcards.size() <= 120
+        && data.recentSearches is list && data.recentSearches.size() <= 5
+        && data.lastVisited is map && data.lastVisited.size() <= 10
+        && (!('missedQuizItems' in data) || (data.missedQuizItems is list && data.missedQuizItems.size() <= 60))
+        && (!('deletedExamIds' in data) || (data.deletedExamIds is list && data.deletedExamIds.size() <= 80))
+        && data.updatedAt is number && data.updatedAt > 0;
+    }
+
     match /resources/{resourceId} {
       allow get, list: if isDocOwner();
       allow create: if isAuthenticated()
@@ -136,6 +224,7 @@ service cloud.firestore {
         && isValidResource(request.resource.data);
       allow update: if isDocOwner()
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt >= resource.data.updatedAt
         && isValidResource(request.resource.data);
       allow delete: if isDocOwner();
     }
@@ -150,21 +239,6 @@ service cloud.firestore {
         && areImmutableFieldsUnchanged(['ownerId', 'resourceId', 'createdAt'])
         && isValidReviewer(request.resource.data);
       allow delete: if isDocOwner();
-    }
-
-    function isValidChatSession(data) {
-      return hasRequiredFields([
-          'ownerId', 'title', 'term', 'messages', 'createdAt', 'updatedAt'
-        ])
-        && hasOnlyAllowedFields([
-          'ownerId', 'title', 'term', 'messages', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(data.ownerId, 128)
-        && isNonEmptyString(data.title, 140)
-        && isValidTerm(data.term)
-        && data.messages is list && data.messages.size() >= 1 && data.messages.size() <= 40
-        && data.createdAt is number && data.createdAt > 0
-        && data.updatedAt is number && data.updatedAt >= data.createdAt;
     }
 
     match /quizAttempts/{attemptId} {
@@ -183,19 +257,22 @@ service cloud.firestore {
         && isValidChatSession(request.resource.data);
       allow update: if isDocOwner()
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt >= resource.data.updatedAt
         && isValidChatSession(request.resource.data);
       allow delete: if isDocOwner();
     }
 
     match /userProgress/{userId} {
-      allow get: if isAuthenticated() && request.auth.uid == userId;
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow create, update: if isAuthenticated()
-        && request.auth.uid == userId
+      allow create: if isOwner(userId)
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.version == 3
-        && request.resource.data.updatedAt is number;
-      allow delete: if isAuthenticated() && request.auth.uid == userId;
+        && isValidUserProgress(request.resource.data);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && request.resource.data.updatedAt >= resource.data.updatedAt
+        && isValidUserProgress(request.resource.data);
+      allow delete: if isOwner(userId);
     }
 
     match /{document=**} {

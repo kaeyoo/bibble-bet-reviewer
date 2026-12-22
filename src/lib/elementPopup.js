@@ -33,15 +33,14 @@ async function loadElementManifest() {
         return elementManifestSet;
       })
       .catch(() => {
-        elementManifestSet = new Set();
-        return elementManifestSet;
+        manifestPromise = null;
+        return new Set();
       });
   }
   return manifestPromise;
 }
 
 const SUPERSCRIPTS = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
-const TO_SUP = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
 
 const NOBLE_CORE_SHELLS = {
   He: [2],
@@ -100,10 +99,18 @@ export function computeShells(el) {
 }
 
 export function computeValenceElectrons(el, shells) {
-  if (el.z === 2) return 2;
-  if (el.group === 1 || el.group === 2) return el.group;
-  if (el.group >= 13 && el.group <= 18) return el.group - 10;
-  return shells[shells.length - 1] || 2;
+  if (el.z === 2) return '2';
+  if (el.group === 1 || el.group === 2) return String(el.group);
+  if (el.group >= 13 && el.group <= 18) return String(el.group - 10);
+  // Transition metals (groups 3-12): include (n-1)d + ns valence electrons (e.g. Pd = 10, Fe = 8)
+  if (el.category === 'transition' && el.group >= 3 && el.group <= 12) {
+    return `${el.group} (d+s)`;
+  }
+  // Lanthanides/Actinides: typically 2 or 3 outer valence electrons
+  if (el.category === 'lanthanide' || el.category === 'actinide') {
+    return `${shells[shells.length - 1] || 2} (s+f)`;
+  }
+  return String(shells[shells.length - 1] || 2);
 }
 
 const CATEGORY_HOST = {
@@ -168,12 +175,19 @@ const SPECIAL_LINES = {
   92: 'Whoa, handle with care! One uranium pellet packs a ton of coal’s energy!',
 };
 
-function fmtTemp(k) {
+const TEMP_NOTES = {
+  2: { melt: 'at 25 atm' },
+  6: { melt: 'sublimes at 1 atm' },
+  33: { melt: 'at 28 atm', boil: 'sublimes at 1 atm' },
+};
+
+function fmtTemp(k, note = '') {
   if (k == null || Number.isNaN(k)) return '—';
   const c = k - 273.15;
   const kStr = Number.isInteger(k) ? String(k) : k.toFixed(2).replace(/\.00$/, '');
   const cStr = Number.isInteger(c) ? String(c) : c.toFixed(1).replace(/\.0$/, '');
-  return `${kStr} K <span class="el-qf-sub">(${cStr} °C)</span>`;
+  const noteHtml = note ? ` <span class="el-qf-sub">· ${escapeHtml(note)}</span>` : '';
+  return `${kStr} K <span class="el-qf-sub">(${cStr} °C)</span>${noteHtml}`;
 }
 
 function fmtIonization(ev) {
@@ -248,10 +262,10 @@ function renderEffectOverlay(effect, category) {
       '<span class="el-fx-frost" aria-hidden="true"><i></i><i></i><i></i></span>'
     );
   }
-  if (effect === 'shine') {
+  if (effect === 'shine' || effect === 'melt') {
     parts.push('<span class="el-fx-shine" aria-hidden="true"></span>');
   }
-  if (category === 'nonmetal' && effect !== 'frost') {
+  if ((category === 'nonmetal' && effect !== 'frost') || effect === 'float' || effect === 'slosh') {
     parts.push(
       '<span class="el-fx-bubbles" aria-hidden="true"><i></i><i></i><i></i></span>'
     );
@@ -268,7 +282,10 @@ function escapeHtml(s) {
 }
 
 function formatFormula(f) {
-  return escapeHtml(f).replace(/(\d+)/g, '<sub>$1</sub>');
+  const s = String(f ?? '');
+  // Prose descriptions (e.g. "No stable neutral compounds at STP") should not have digits turned into subscripts
+  if (s.includes(' ') && s.length > 18) return escapeHtml(s);
+  return escapeHtml(s).replace(/(\d+)/g, '<sub>$1</sub>');
 }
 
 export function createElementPopupController({ playFx, onUseMolar, onAskBibble, onViewed, showToast }) {
@@ -330,12 +347,15 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
     });
 
     // Mobile swipe gestures (down to close on drag bar/top, left/right for prev/next)
+    let touchStartAtTop = false;
     dialog.addEventListener(
       'touchstart',
       (e) => {
         if (!e.touches.length) return;
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
+        const body = dialog.querySelector('#elDialogBody');
+        touchStartAtTop = !body || body.scrollTop <= 2;
       },
       { passive: true }
     );
@@ -348,7 +368,7 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
         const body = dialog.querySelector('#elDialogBody');
         if (Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           step(dx < 0 ? 1 : -1);
-        } else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5 && body && body.scrollTop <= 2) {
+        } else if (touchStartAtTop && dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.5 && body && body.scrollTop <= 2) {
           close();
         }
       },
@@ -436,9 +456,15 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
     const defaultLine = SPECIAL_LINES[el.z] || host.line(el.name);
     const effect = ex.effect || 'shine';
 
+    const hasExtraData = Object.keys(ex).length > 0;
+    const tempNotes = TEMP_NOTES[el.z] || {};
+    const displayGroup = el.category === 'lanthanide' || el.category === 'actinide' ? null : el.group;
+
     const usesHtml = (ex.uses && ex.uses.length)
       ? `<ul class="el-uses-list">${ex.uses.map((u) => `<li>${escapeHtml(u)}</li>`).join('')}</ul>`
-      : '<p class="caption">Only made a few atoms at a time; no practical uses.</p>';
+      : hasExtraData
+        ? '<p class="caption">Synthetic element made only a few atoms at a time; research use only.</p>'
+        : '<p class="caption">Extended element facts are unavailable offline — reconnect to load full ChemE details.</p>';
 
     const compoundsHtml = (ex.compounds && ex.compounds.length)
       ? `<div class="el-compounds-row">${ex.compounds.map((c) => `<span class="chip-soft font-mono">${formatFormula(c)}</span>`).join('')}</div>`
@@ -464,7 +490,7 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
               <span class="el-cat-pill ${catInfo.cls}">${escapeHtml(catInfo.label)}</span>
               ${isRadio ? `<span class="el-radio-pill">${iconSvg('zap', 12)}<span>Radioactive</span></span>` : ''}
             </div>
-            <div class="el-hero-sub">Period ${el.period}${el.group ? ` · Group ${el.group}` : ''} · ${block}-block</div>
+            <div class="el-hero-sub">Period ${el.period}${displayGroup ? ` · Group ${displayGroup}` : ''} · ${block}-block</div>
           </div>
         </div>
         <div class="el-hero-bibble">
@@ -488,14 +514,14 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
             <div class="el-qf-card"><span class="el-qf-lab">Atomic mass</span><strong class="el-qf-val font-mono">${el.mass} g/mol</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">Phase at 25 °C</span><strong class="el-qf-val">${escapeHtml(el.phase || '—')}</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">Density</span><strong class="el-qf-val font-mono">${fmtDensity(ex.density, ex.densityUnit)}</strong></div>
-            <div class="el-qf-card"><span class="el-qf-lab">Melting point</span><strong class="el-qf-val font-mono">${fmtTemp(ex.meltK)}</strong></div>
-            <div class="el-qf-card"><span class="el-qf-lab">Boiling point</span><strong class="el-qf-val font-mono">${fmtTemp(ex.boilK)}</strong></div>
+            <div class="el-qf-card"><span class="el-qf-lab">Melting point</span><strong class="el-qf-val font-mono">${fmtTemp(ex.meltK, tempNotes.melt)}</strong></div>
+            <div class="el-qf-card"><span class="el-qf-lab">Boiling point</span><strong class="el-qf-val font-mono">${fmtTemp(ex.boilK, tempNotes.boil)}</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">Electronegativity</span><strong class="el-qf-val font-mono">${ex.electronegativity != null ? `${ex.electronegativity} Pauling` : '—'}</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">1st ionization</span><strong class="el-qf-val font-mono">${fmtIonization(ex.ionizationEV)}</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">Electron affinity</span><strong class="el-qf-val font-mono">${ex.electronAffinityEV != null ? `${ex.electronAffinityEV} eV` : '—'}</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">Atomic radius</span><strong class="el-qf-val font-mono">${ex.atomicRadiusPm != null ? `${ex.atomicRadiusPm} pm` : '—'}</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">Oxidation states</span><strong class="el-qf-val font-mono">${escapeHtml(ex.oxidationStates || '—')}</strong></div>
-            <div class="el-qf-card"><span class="el-qf-lab">Valence e⁻</span><strong class="el-qf-val font-mono">${valence}</strong></div>
+            <div class="el-qf-card"><span class="el-qf-lab">Valence e⁻</span><strong class="el-qf-val font-mono">${escapeHtml(valence)}</strong></div>
             <div class="el-qf-card"><span class="el-qf-lab">Radioactive</span><strong class="el-qf-val">${isRadio ? 'Yes' : 'No'}</strong></div>
           </div>
         </section>
@@ -570,6 +596,7 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
         if (!imgEl || !imgEl.isConnected) return;
         imgEl.classList.add('is-fading');
         setTimeout(() => {
+          if (!imgEl.isConnected) return;
           imgEl.src = elementSpriteSrc;
           imgEl.classList.remove('is-fading');
         }, 150);
@@ -604,9 +631,9 @@ export function createElementPopupController({ playFx, onUseMolar, onAskBibble, 
     body.querySelector('#elModalCopyBtn')?.addEventListener('click', async () => {
       const lines = [
         `${el.name} (${el.symbol}, Z = ${el.z}) — ${catInfo.label}`,
-        `Atomic mass: ${el.mass} g/mol | Phase: ${el.phase} | Block: ${block}-block | Period ${el.period}${el.group ? `, Group ${el.group}` : ''}`,
+        `Atomic mass: ${el.mass} g/mol | Phase: ${el.phase} | Block: ${block}-block | Period ${el.period}${displayGroup ? `, Group ${displayGroup}` : ''}`,
         `Electron config: ${el.config} (shells: ${shells.join(', ')})`,
-        `Density: ${ex.density != null ? `${ex.density} ${ex.densityUnit}` : '—'} | Melt: ${ex.meltK != null ? `${ex.meltK} K` : '—'} | Boil: ${ex.boilK != null ? `${ex.boilK} K` : '—'}`,
+        `Density: ${ex.density != null ? `${ex.density} ${ex.densityUnit || 'g/cm³'}` : '—'} | Melt: ${ex.meltK != null ? `${ex.meltK} K` : '—'} | Boil: ${ex.boilK != null ? `${ex.boilK} K` : '—'}`,
         `Electronegativity: ${ex.electronegativity ?? '—'} | 1st IE: ${ex.ionizationEV != null ? `${Math.round(ex.ionizationEV * 96.485)} kJ/mol` : '—'} | Oxidation: ${ex.oxidationStates ?? '—'}`,
         `Uses: ${(ex.uses || []).join('; ')}`,
         `Safety: ${hazardText}`,

@@ -134,11 +134,35 @@ export const LAB_EXPERIMENTS = [
   },
 ];
 
-// Acid-base titration pH physics (25.00 mL of 0.1000 M HCl + V mL of trueM NaOH)
-function computeTitrationPh(volAddedMl, trueM, analyteVol = 25.0, analyteM = 0.1) {
+// Acid-base titration pH physics (25.00 mL of 0.1000 M HCl or CH3COOH + V mL of trueM NaOH)
+function computeTitrationPh(volAddedMl, trueM, analyteVol = 25.0, analyteM = 0.1, acidType = 'strong') {
   const molH = (analyteVol / 1000) * analyteM;
   const molOH = (volAddedMl / 1000) * trueM;
   const totalL = (analyteVol + volAddedMl) / 1000;
+
+  if (acidType === 'weak') {
+    const ka = 1.8e-5;
+    const pka = -Math.log10(ka); // 4.745
+    const kw = 1e-14;
+    if (molOH <= 1e-9) {
+      const c0 = molH / totalL;
+      const h = (-ka + Math.sqrt(ka * ka + 4 * ka * c0)) / 2;
+      return Math.max(1.0, -Math.log10(h));
+    }
+    const diff = molH - molOH;
+    if (diff > 1e-6) {
+      return Math.max(2.0, Math.min(8.4, pka + Math.log10(molOH / diff)));
+    }
+    if (Math.abs(diff) <= 1e-6) {
+      const cConj = molH / totalL;
+      const kb = kw / ka;
+      const oh = Math.sqrt(kb * cConj);
+      return Math.min(13.5, 14 + Math.log10(oh));
+    }
+    const pOH = -Math.log10((-diff) / totalL);
+    return Math.min(13.5, 14 - pOH);
+  }
+
   const diff = molH - molOH;
   if (Math.abs(diff) < 1e-8) return 7.0;
   if (diff > 0) {
@@ -152,6 +176,54 @@ function phToPhenolphthalein(ph) {
   if (ph < 8.2) return { hex: 0xe6f4f8, css: '#E6F4F8', label: 'Colorless (acidic)' };
   if (ph <= 9.6) return { hex: 0xf9cfe0, css: '#F9CFE0', label: 'Faint pink (endpoint!)' };
   return { hex: 0xd9389c, css: '#D9389C', label: 'Deep magenta (overshot!)' };
+}
+
+function renderLiveTitrationCurveSvg(chem) {
+  const pts = Array.isArray(chem.curvePoints) && chem.curvePoints.length ? chem.curvePoints : [{ v: 0, ph: chem.ph || 1.0 }];
+  const maxV = Math.max(35, Math.ceil((chem.eqVol || 25) * 1.35));
+  const w = 290;
+  const h = 112;
+  const padL = 28;
+  const padR = 10;
+  const padT = 10;
+  const padB = 20;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+  const xOf = (v) => padL + (Math.min(maxV, Math.max(0, v)) / maxV) * plotW;
+  const yOf = (ph) => padT + ((14 - Math.min(14, Math.max(0, ph))) / 14) * plotH;
+
+  const yTopWin = yOf(9.6);
+  const yBotWin = yOf(8.2);
+  const polyPts = pts.map((p) => `${xOf(p.v).toFixed(1)},${yOf(p.ph).toFixed(1)}`).join(' ');
+  const cur = pts[pts.length - 1];
+  const col = phToPhenolphthalein(cur.ph);
+
+  return `
+    <div class="lab-curve-card">
+      <div class="lab-curve-head">
+        <span class="overline">Live titration curve (${chem.acidType === 'weak' ? 'CH₃COOH + NaOH' : 'HCl + NaOH'})</span>
+        <span class="caption font-mono">pH ${cur.ph.toFixed(2)} @ ${cur.v.toFixed(2)} mL</span>
+      </div>
+      <svg class="lab-curve-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Live titration curve plotting pH versus volume of NaOH added">
+        <!-- Phenolphthalein indicator window (pH 8.2 - 9.6) -->
+        <rect x="${padL}" y="${yTopWin.toFixed(1)}" width="${plotW}" height="${(yBotWin - yTopWin).toFixed(1)}" fill="rgba(217,56,156,0.16)" />
+        <text x="${w - padR - 2}" y="${(yTopWin + 8).toFixed(1)}" text-anchor="end" font-size="7.5" fill="#B83B92">Phenolphthalein 8.2–9.6</text>
+        <!-- Axes -->
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="currentColor" opacity="0.35" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="currentColor" opacity="0.35" stroke-width="1"/>
+        <line x1="${padL}" y1="${yOf(7).toFixed(1)}" x2="${w - padR}" y2="${yOf(7).toFixed(1)}" stroke="currentColor" opacity="0.16" stroke-dasharray="3 3" stroke-width="1"/>
+        <text x="4" y="${(yOf(14) + 5).toFixed(1)}" font-size="8" fill="currentColor" opacity="0.65">14</text>
+        <text x="8" y="${(yOf(7) + 3).toFixed(1)}" font-size="8" fill="currentColor" opacity="0.65">7</text>
+        <text x="8" y="${(yOf(0) + 2).toFixed(1)}" font-size="8" fill="currentColor" opacity="0.65">0</text>
+        <text x="${padL}" y="${h - 4}" font-size="8" fill="currentColor" opacity="0.65">0 mL</text>
+        <text x="${(padL + plotW / 2).toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="8" fill="currentColor" opacity="0.65">${Math.round(maxV / 2)} mL NaOH</text>
+        <text x="${w - padR}" y="${h - 4}" text-anchor="end" font-size="8" fill="currentColor" opacity="0.65">${maxV} mL</text>
+        <!-- Measured curve trail -->
+        ${pts.length > 1 ? `<polyline points="${polyPts}" fill="none" stroke="#A63DB8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        <circle cx="${xOf(cur.v).toFixed(1)}" cy="${yOf(cur.ph).toFixed(1)}" r="4.2" fill="${col.css}" stroke="#A63DB8" stroke-width="2"/>
+      </svg>
+    </div>
+  `;
 }
 
 export function createVirtualLabController({
@@ -168,6 +240,7 @@ export function createVirtualLabController({
   let webglFallback = false;
   let stageMode = 'interactive'; // 'interactive' (direct-manipulation SVG bench) | '3d' (fixed-perspective Three.js view)
   let showGhostDemo = false;
+  let mountGen = 0;
   let currentExp = null;
   let phase = 'intro'; // 'tutorial' | 'intro' | 'running' | 'report'
   let mode = 'guided'; // 'guided' | 'practice'
@@ -183,25 +256,29 @@ export function createVirtualLabController({
   let chem = {};
 
   function cleanup3d() {
+    mountGen++;
     if (lab3d) {
       lab3d.dispose();
       lab3d = null;
     }
   }
 
-  function resetChemState(exp) {
+  function resetChemState(exp, acidType = 'strong') {
     // Randomize unknown NaOH molarity between 0.090 and 0.112 M on every run
     const trueNaOH = Number((0.092 + Math.random() * 0.018).toFixed(4));
     const eqVol = Number(((25.0 * 0.1) / trueNaOH).toFixed(2));
     const khpMass = Number((0.505 + Math.random() * 0.014).toFixed(4));
     const cuso4Unk = Number((0.058 + Math.random() * 0.022).toFixed(4));
+    const startPh = computeTitrationPh(0, trueNaOH, 25.0, 0.1, acidType);
     chem = {
+      acidType,
       trueNaOH,
       eqVol,
       trial: 1,
       vInitial: 0.40,
       vAdded: 0,
-      ph: 1.0,
+      ph: startPh,
+      curvePoints: [{ v: 0, ph: startPh }],
       trials: [], // [{ trial, vInit, vFinal, vDel, molarity }]
       khpMass,
       cuso4Unk,
@@ -250,9 +327,15 @@ export function createVirtualLabController({
       });
     });
 
-    // Online simulations (PhET resources moved cleanly here too!)
+    // Online simulations (deduplicated by URL with real subject codes)
     if (simsWrap) {
-      const sims = (ALL_RESOURCES || []).filter((r) => /sim/i.test(r.type || '') || /phet/i.test(r.url || ''));
+      const seenUrls = new Set();
+      const sims = (ALL_RESOURCES || []).filter((r) => {
+        if (!(/sim/i.test(r.type || '') || /phet/i.test(r.url || ''))) return false;
+        if (seenUrls.has(r.url)) return false;
+        seenUrls.add(r.url);
+        return true;
+      });
       simsWrap.innerHTML = sims.length
         ? sims
             .map(
@@ -261,7 +344,7 @@ export function createVirtualLabController({
             <span class="icon-tile tint-rose">${iconSvg('compass', 18)}</span>
             <span class="min-w-0 flex-1">
               <span class="card-title">${esc(s.title)}</span>
-              <span class="caption">${esc(s.subject || 'PhET')} · ${esc(s.desc || 'Interactive simulation')}</span>
+              <span class="caption">${esc(s.subj || 'Sim')} · ${esc(s.desc || 'Interactive simulation')}</span>
             </span>
             <span class="chev-muted">${iconSvg('chevronRight', 18)}</span>
           </button>`
@@ -282,7 +365,8 @@ export function createVirtualLabController({
     const exp = LAB_EXPERIMENTS.find((e) => e.id === expId) || LAB_EXPERIMENTS[2];
     currentExp = exp;
     cleanup3d();
-    resetChemState(exp);
+    resetChemState(exp, 'strong');
+    showGhostDemo = false;
     stepIdx = 0;
     wrongTries = 0;
     mistakes = [];
@@ -381,9 +465,12 @@ export function createVirtualLabController({
       return;
     }
     if (lab3d) return;
+    const myGen = ++mountGen;
     canvasWrap.innerHTML = '<div class="lab-loading">Loading fixed-perspective 3D Studio view…</div>';
     try {
       const mod = await import('./virtualLab3d.js');
+      // Abort if user switched back to interactive mode or exited bench while chunk was loading
+      if (myGen !== mountGen || stageMode !== '3d' || phase !== 'running' || !canvasWrap.isConnected) return;
       const instance = mod.createVirtualLab3D(canvasWrap, {
         onEquipTap: (entry) => handleEquipmentTap(entry),
       });
@@ -394,17 +481,15 @@ export function createVirtualLabController({
       } else {
         webglFallback = false;
         lab3d = instance;
+        activeCamera = 'bench';
         sync3DState();
       }
     } catch {
+      if (myGen !== mountGen) return;
       webglFallback = true;
       stageMode = 'interactive';
       renderInteractiveBench();
     }
-  }
-
-  function render2DFallbackStage() {
-    renderInteractiveBench();
   }
 
   function sync3DState() {
@@ -463,9 +548,15 @@ export function createVirtualLabController({
     if (!mistakes.includes(msg)) mistakes.push(msg);
     chem.liveStatus = `Safety/technique warning: ${msg}`;
     playFx('wrong');
-    if (wrongTries >= 3 && lab3d) {
-      lab3d.playShowMeGhost();
-      showToast('Bibble is playing the Show me demo for you!');
+    if (wrongTries >= 3) {
+      if (stageMode === 'interactive') {
+        showGhostDemo = true;
+        renderInteractiveBench();
+        showToast('Bibble turned on the guided arrow to help you!');
+      } else if (lab3d) {
+        lab3d.playShowMeGhost();
+        showToast('Bibble is playing the Show me demo for you!');
+      }
     }
     updateBenchHud();
   }
@@ -496,7 +587,7 @@ export function createVirtualLabController({
 
   function completeExperiment() {
     cleanup3d();
-    const safetyDeduction = Math.min(20, mistakes.filter((m) => /PPE|hazard|bubble|cuvette|calibrat/i.test(m)).length * 8);
+    const safetyDeduction = Math.min(20, mistakes.filter((m) => /PPE|hazard|safety|acid/i.test(m)).length * 8);
     const safety = Math.max(4, 20 - safetyDeduction);
     const techDeduction = Math.min(24, mistakes.length * 5 + hintsUsed * 3);
     const technique = Math.max(6, 30 - techDeduction);
@@ -510,19 +601,28 @@ export function createVirtualLabController({
       const stats = computeMeanSd(ms);
       pctError = Math.abs(((stats.mean - chem.trueNaOH) / chem.trueNaOH) * 100);
       accuracy = Math.max(15, Math.min(50, Math.round(50 - pctError * 4)));
-      resultSummary = `Standardized [NaOH] = ${stats.mean.toFixed(4)} M ± ${stats.sd.toFixed(4)} M (%RSD = ${stats.rsd.toFixed(2)}%, true value = ${chem.trueNaOH.toFixed(4)} M, %Error = ${pctError.toFixed(2)}%)`;
+      const acidLabel = chem.acidType === 'weak' ? 'CH₃COOH' : 'HCl';
+      resultSummary = `Standardized [NaOH] vs ${acidLabel} = ${stats.mean.toFixed(4)} M ± ${stats.sd.toFixed(4)} M (%RSD = ${stats.rsd.toFixed(2)}%, true value = ${chem.trueNaOH.toFixed(4)} M, %Error = ${pctError.toFixed(2)}%)`;
     } else if (currentExp.id === 'standard') {
       const m = chem.khpMass / 204.22 / 0.25;
       resultSummary = `Prepared 250.0 mL KHP standard: mass = ${chem.khpMass.toFixed(4)} g → [KHP] = ${m.toFixed(5)} M`;
     } else if (currentExp.id === 'beer') {
-      resultSummary = `Beer–Lambert calibration (R² = 0.9992): Unknown [CuSO₄] = ${chem.cuso4Unk.toFixed(4)} M`;
+      resultSummary = `Beer–Lambert calibration (R² = 0.9999): Unknown [CuSO₄] = ${chem.cuso4Unk.toFixed(4)} M`;
     } else if (currentExp.id === 'buffer') {
       resultSummary = 'Acetate buffer pH = 4.76 (ΔpH = −0.08 with 1 mL HCl, +0.09 with 1 mL NaOH).';
     } else if (currentExp.id === 'projectile') {
-      resultSummary = 'Measured R(30°) = 3.16 m, R(45°) = 3.65 m (max), R(60°) = 3.19 m (avg error 0.6%).';
+      resultSummary = 'Measured R(30°) = 3.18 m, R(45°) = 3.67 m (max), R(60°) = 3.18 m (exact theoretical match).';
     }
 
     const score = Math.min(100, Math.max(0, accuracy + technique + safety));
+    const dataTableLines =
+      currentExp.id === 'titration' && chem.trials.length
+        ? chem.trials.map(
+            (t) =>
+              `- Trial ${t.trial}: V_init=${t.vInit.toFixed(2)} mL, V_final=${t.vFinal.toFixed(2)} mL, V_del=${t.vDel.toFixed(2)} mL -> [NaOH]=${t.molarity.toFixed(4)} M`
+          )
+        : chem.rows.map((r) => `- ${r.label}: ${r.value}`);
+
     const reportText = [
       `STUDYBIBBLE VIRTUAL LAB REPORT`,
       `Experiment: ${currentExp.title} (${currentExp.code})`,
@@ -539,9 +639,7 @@ export function createVirtualLabController({
       ...currentExp.steps.map((s, i) => `${i + 1}. ${s.title}`),
       ``,
       `4. DATA TABLE`,
-      ...(chem.rows.length
-        ? chem.rows.map((r) => `- ${r.label}: ${r.value}`)
-        : chem.trials.map((t) => `- Trial ${t.trial}: V_init=${t.vInit.toFixed(2)} mL, V_final=${t.vFinal.toFixed(2)} mL, V_del=${t.vDel.toFixed(2)} mL -> [NaOH]=${t.molarity.toFixed(4)} M`)),
+      ...dataTableLines,
       ``,
       `5. CALCULATIONS & RESULT`,
       resultSummary,
@@ -562,6 +660,7 @@ export function createVirtualLabController({
       mistakes: [...mistakes],
       resultSummary,
       pctError: Number(pctError.toFixed(2)),
+      trueNaOH: chem.trueNaOH,
       trials: chem.trials || [],
       rows: chem.rows || [],
       reportText,
@@ -585,6 +684,17 @@ export function createVirtualLabController({
     renderBenchScreen();
   }
 
+  function discardCurrentTrial() {
+    const startPh = computeTitrationPh(0, chem.trueNaOH, 25.0, 0.1, chem.acidType);
+    chem.vAdded = 0;
+    chem.ph = startPh;
+    chem.curvePoints = [{ v: 0, ph: startPh }];
+    chem.liveStatus = `Discarded overshot flask — fresh 25.00 mL ${chem.acidType === 'weak' ? 'CH₃COOH' : 'HCl'} ready for Trial ${chem.trial} of 3!`;
+    playFx('tap');
+    sync3DState();
+    updateBenchHud();
+  }
+
   function handleTitrationAction(kind) {
     if (kind === 'swirl') {
       chem.liveStatus = `Swirling flask… pH = ${chem.ph.toFixed(2)} (${phToPhenolphthalein(chem.ph).label})`;
@@ -596,7 +706,9 @@ export function createVirtualLabController({
     }
     const delta = kind === 'fast' ? 3.0 : kind === 'slow' ? 0.5 : 0.05;
     chem.vAdded = Number(Math.min(48 - chem.vInitial, chem.vAdded + delta).toFixed(2));
-    chem.ph = computeTitrationPh(chem.vAdded, chem.trueNaOH);
+    chem.ph = computeTitrationPh(chem.vAdded, chem.trueNaOH, 25.0, 0.1, chem.acidType);
+    if (!Array.isArray(chem.curvePoints)) chem.curvePoints = [];
+    chem.curvePoints.push({ v: chem.vAdded, ph: chem.ph });
     const col = phToPhenolphthalein(chem.ph);
     chem.liveStatus = `Burette reads ${(chem.vInitial + chem.vAdded).toFixed(2)} mL · pH ${chem.ph.toFixed(2)} · ${col.label}`;
     lab3d?.updateChemistryVisuals({ buretteMl: chem.vInitial + chem.vAdded, flaskColorHex: col.hex, triggerDrop: true });
@@ -610,8 +722,8 @@ export function createVirtualLabController({
   }
 
   function recordTitrationTrial() {
-    if (chem.ph < 7.8) {
-      recordMistake('Endpoint not reached yet — keep adding NaOH until the faint pink color persists!');
+    if (chem.ph < 8.2) {
+      recordMistake('Endpoint not reached yet — flask is still colorless (pH < 8.2). Keep adding NaOH dropwise!');
       return;
     }
     const vFinal = Number((chem.vInitial + chem.vAdded).toFixed(2));
@@ -625,7 +737,8 @@ export function createVirtualLabController({
       chem.trial++;
       chem.vInitial = 0.50 + chem.trial * 0.15;
       chem.vAdded = 0;
-      chem.ph = 1.0;
+      chem.ph = computeTitrationPh(0, chem.trueNaOH, 25.0, 0.1, chem.acidType);
+      chem.curvePoints = [{ v: 0, ph: chem.ph }];
       chem.liveStatus = `Trial ${chem.trial - 1} recorded! Starting Trial ${chem.trial} of 3 (initial reading ${chem.vInitial.toFixed(2)} mL).`;
       sync3DState();
       updateBenchHud();
@@ -749,11 +862,19 @@ export function createVirtualLabController({
       if (step.isInteractiveTitration) {
         actEl.classList.remove('hidden');
         const col = phToPhenolphthalein(chem.ph);
+        const overshot = chem.ph > 9.6;
         actEl.innerHTML = `
-          <div class="lab-titration-readout">
-            <span class="lab-color-dot" style="background:${col.css};"></span>
-            <span class="font-mono"><strong>${(chem.vInitial + chem.vAdded).toFixed(2)} mL</strong> · pH ${chem.ph.toFixed(2)} (${col.label})</span>
+          <div class="lab-titration-head">
+            <div class="lab-titration-readout">
+              <span class="lab-color-dot" style="background:${col.css};"></span>
+              <span class="font-mono"><strong>${(chem.vInitial + chem.vAdded).toFixed(2)} mL</strong> · pH ${chem.ph.toFixed(2)} (${col.label})</span>
+            </div>
+            <div class="lab-acid-switch" role="group" aria-label="Analyte acid type">
+              <button class="filter-chip ${chem.acidType !== 'weak' ? 'is-active' : ''}" data-acid-type="strong" type="button">HCl (Strong)</button>
+              <button class="filter-chip ${chem.acidType === 'weak' ? 'is-active' : ''}" data-acid-type="weak" type="button">CH₃COOH (Weak)</button>
+            </div>
           </div>
+          ${renderLiveTitrationCurveSvg(chem)}
           <div class="lab-drag-titration">
             <div class="lab-valve-rail" id="labValveRail" aria-label="Drag stopcock handle right to dispense titrant">
               <div class="lab-valve-stops">
@@ -761,7 +882,7 @@ export function createVirtualLabController({
               </div>
               <div class="lab-valve-track">
                 <div class="lab-valve-fill" id="labValveFill"></div>
-                <button type="button" class="lab-valve-handle" id="labValveHandle" aria-label="Drag stopcock valve handle">
+                <button type="button" class="lab-valve-handle" id="labValveHandle" role="slider" aria-label="Stopcock valve (drag right or press ArrowRight to dispense)">
                   ${iconSvg('sliders', 15)}<span>Drag valve</span>
                 </button>
               </div>
@@ -775,15 +896,26 @@ export function createVirtualLabController({
             <button class="btn-secondary btn-sm" data-tact="slow" type="button">Slow (+0.5 mL)</button>
             <button class="btn-primary btn-sm" data-tact="drop" type="button">Dropwise (+0.05 mL)</button>
             <button class="btn-yellow btn-sm" id="labRecordTrialBtn" type="button">Endpoint reached (Trial ${chem.trial}/3)</button>
+            ${overshot || chem.vAdded > 0 ? `<button class="outline-chip-btn btn-sm" id="labDiscardTrialBtn" type="button">${iconSvg('rotateCcw', 14)}<span>${overshot ? 'Discard &amp; retry trial' : 'Reset trial'}</span></button>` : ''}
           </div>
         `;
         actEl.querySelectorAll('[data-tact]').forEach((b) => {
           b.addEventListener('click', () => handleTitrationAction(b.dataset.tact));
         });
+        actEl.querySelectorAll('[data-acid-type]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const next = b.dataset.acidType === 'weak' ? 'weak' : 'strong';
+            if (chem.acidType === next) return;
+            chem.acidType = next;
+            discardCurrentTrial();
+            showToast(next === 'weak' ? 'Switched to Weak Acid (CH₃COOH, pKa = 4.75) — notice the buffer plateau!' : 'Switched to Strong Acid (HCl) titration!');
+          });
+        });
         actEl.querySelector('#labSwirlPad')?.addEventListener('click', () => handleTitrationAction('swirl'));
         actEl.querySelector('#labRecordTrialBtn')?.addEventListener('click', recordTitrationTrial);
+        actEl.querySelector('#labDiscardTrialBtn')?.addEventListener('click', discardCurrentTrial);
 
-        // Pointer-driven draggable burette stopcock valve
+        // Pointer-driven draggable burette stopcock valve (+ keyboard ArrowRight support)
         const rail = actEl.querySelector('#labValveRail');
         const handle = actEl.querySelector('#labValveHandle');
         const fill = actEl.querySelector('#labValveFill');
@@ -797,10 +929,16 @@ export function createVirtualLabController({
             handle.style.left = `${ratio * 100}%`;
             fill.style.width = `${ratio * 100}%`;
           };
+          handle.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleTitrationAction('drop');
+            }
+          });
           handle.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             draggingValve = true;
-            handle.setPointerCapture(e.pointerId);
+            try { handle.setPointerCapture(e.pointerId); } catch {}
             handle.classList.add('is-dragging');
             updateValvePos(e.clientX);
           });
@@ -1201,8 +1339,16 @@ export function createVirtualLabController({
         }
       });
       root.querySelector('#labPrintReportBtn')?.addEventListener('click', () => window.print());
-      root.querySelector('#labOpenSdCalcBtn')?.addEventListener('click', () => openCalculator('error'));
-      root.querySelector('#labOpenProjCalcBtn')?.addEventListener('click', () => openCalculator('projectile'));
+      root.querySelector('#labOpenSdCalcBtn')?.addEventListener('click', () => {
+        const trialStr = (r.trials || []).map((t) => t.molarity.toFixed(4)).join(', ');
+        openCalculator('stats', {
+          trials: trialStr || undefined,
+          truth: r.trueNaOH ? r.trueNaOH.toFixed(4) : undefined,
+        });
+      });
+      root.querySelector('#labOpenProjCalcBtn')?.addEventListener('click', () =>
+        openCalculator('projectile', { v0: '6.0', deg: '45', y0: '0' })
+      );
       root.querySelector('#labRetryBtn')?.addEventListener('click', () => launchExperiment(r.expId));
       return;
     }

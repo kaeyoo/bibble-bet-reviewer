@@ -12,6 +12,35 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [4.3.0] - 2026-12-22
+
+### Added
+- **Rich PDF ↔ Word Document Studio (`server/docStudio.js`, `server.js`, `index.html`, `src/main.js`):**
+  - Replaced plain-text PDF → Word extraction with a dual-engine converter:
+    - **Fast Layout-Preserving PDF → Word (`mode=layout`):** Uses `pdfjs-dist` text geometry (`x`/`y` coordinates, font sizes, bold/italic/monospace flags, column grid alignment) to reconstruct H1/H2/H3 headings, styled OOXML tables, bullet/numbered lists, equation callouts, explicit page breaks, headers, and page numbers.
+    - **AI Smart Reconstruct & Auto-OCR (`mode=ai`):** Uses Gemini structured JSON reconstruction for complex multi-column papers, formulas, and scanned/image PDFs (with automatic fallback to layout engine).
+  - Upgraded **DOCX → PDF** to preserve tables, embedded images, and full Unicode chemistry/math symbols (`→`, `⇌`, `°C`, `Δ`, `±`, `₂`, `⁴`) via DejaVu Sans fonts with safe footers (eliminating blank trailing pages).
+  - Added **1-Tap Bibble Reply → Word (`.docx`)** export alongside PDF export, **Multi-Photo → PDF** (up to 15 photos with WebP-to-JPEG conversion), and a 6-tool **Bibble Document Studio** popover.
+- **ChemE / TUP BET STEM & Lab Upgrades (`src/lib/molarMass.js`, `src/lib/calculators.js`, `src/lib/virtualLab.js`, `src/main.js`):**
+  - Expanded Molar Mass calculator to all **118 IUPAC elements** with Unicode subscript normalization, fractional hydrate splitting (`CaSO₄·0.5H₂O`), and bracket validation, plus a new **g ↔ mol ↔ Particles** converter mode.
+  - Added **Dixon's Q-Test (95%, n=3–10)** to Lab Statistics, **Nernst Equation** to Electrochemistry/Chromatography, **Ideal & Combined Gas Law (`PV = nRT`)** calculator (13 calculators total), exact `Kw` weak-acid solver, and **Limiting Reagent** + BigInt-rational redox balancing.
+  - Added **Weak Acid (`CH₃COOH + NaOH`) vs Strong Acid** mode, a **Live SVG Titration Curve (`pH` vs `mL`)**, **Discard & Retry Trial**, and **Lab Report → Statistics Calculator prefill** to the Virtual Lab.
+  - Added a classic **18-Column IUPAC Periodic Table** toggle and **Periodic Trend Heatmaps** (Electronegativity, Ionization Energy, Atomic Radius, Melting Point).
+
+### Fixed
+- **Critical Bugs, Data Sync & Security (`firestore.rules`, `src/firebase.js`, `src/lib/progressStore.js`, `src/main.js`, `server.js`):**
+  - Fixed `const progress` crash when saving Smart Flashcards, inline goal editing, and cloud progress sync (`let progress` / `let masteredSet` with in-place cloud hydrate before writes).
+  - Hardened `firestore.rules` with schema validation on `userProgress/{userId}`, monotonic `updatedAt` guards, and schema alignment for `/resources`, `/reviewers`, and `/quizAttempts`.
+  - Fixed Daily Quest local-timezone date drift, persisted `missedQuizItems` across reloads, unlocked 57 `extraCards` across SRS/Dashboard/Global Search, fixed single-save quiz attempts, added deleted-exam tombstones (`deletedExamIds`), and removed 4 orphaned DOM IDs to restore CI green status.
+  - Added per-IP rate limiting, security headers, Multer JSON error responses, and fixed default `GEMINI_MODEL` to `gemini-2.5-flash-lite` in `server.js`.
+- **Virtual Lab 2D/3D, Audio & Element Popup (`src/lib/virtualLab3d.js`, `src/lib/interactiveLabStage.js`, `src/lib/bibbleVoice.js`, `src/lib/elementPopup.js`):**
+  - Fixed 3D flask liquid color updates, burette meniscus camera framing, WebGL context-loss recovery, and background RAF pausing; upgraded 2D SVG pointer coordinates (`getScreenCTM().inverse()`), step guards, projectile flight lock, and keyboard accessibility.
+  - Fixed `computeValenceElectrons` (e.g., `Pd`), offline element fallback facts, swipe-down scroll guard, and `AudioContext` master compressor / polyphony safety.
+- **Mobile 390px, Dark Mode WCAG Contrast & PWA (`src/styles.css`, `public/sw.js`, `public/manifest.webmanifest`):**
+  - Fixed mobile Global Search z-index stacking, Missed Drill pass/fail option colors, dark-mode badge/toast contrast, desktop `.top-bar-inner` alignment, `88dvh` mobile chat sheet, `orientation: "any"` manifest, and navigation-only Service Worker fallback (`studybibble-v4.3.0`).
+
+---
+
 ## [4.2.0] - 2026-12-21
 
 ### Added

@@ -82,6 +82,13 @@
       if (localStorage.getItem('studybibble_theme') === 'dark') {
         document.getElementById('appSplash')?.classList.add('is-dark');
       }
+      setTimeout(function () {
+        var el = document.getElementById('appSplash');
+        if (el && !el.classList.contains('is-hidden')) {
+          el.classList.add('is-hidden');
+          setTimeout(function () { el.remove(); }, 400);
+        }
+      }, 3500);
     } catch {}
   </script>
 
@@ -165,15 +172,19 @@
           <!-- Global Search Host (moves between #desktopSearchSlot and #mobileSearchSlot so zero duplicate IDs) -->
           <div id="desktopSearchSlot" class="desktop-search-slot desk-only">
             <div id="globalSearchHost" class="gsearch-host">
-              <div id="globalSearchBar" class="gsearch-bar" role="combobox" aria-expanded="false" aria-owns="globalSearchPanel" aria-haspopup="listbox">
+              <div id="globalSearchBar" class="gsearch-bar">
                 <span class="gsearch-ico" data-ico="search"></span>
                 <div id="globalSearchActiveChips" class="gsearch-inline-chips"></div>
                 <input
                   id="globalSearchInput"
                   class="gsearch-input"
                   type="search"
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-controls="globalSearchResults"
+                  aria-autocomplete="list"
                   autocomplete="off"
-                  placeholder="Search subjects, notes, cards, formulas, calculators, elements, experiments…"
+                  placeholder="Search subjects, formulas, cards…"
                   aria-label="Global search across StudyBibble"
                 />
                 <button id="globalSearchClearBtn" class="gsearch-clear-btn hidden" type="button" aria-label="Clear search">
@@ -594,9 +605,9 @@
 
         <!-- Segmented Control (Notes | Files | Links — flashcards live in Practice) -->
         <div class="seg-control seg-3" role="tablist" aria-label="Subject sections">
-          <button class="seg-btn is-active" data-subtab="notes" type="button">Notes</button>
-          <button class="seg-btn" data-subtab="files" type="button">Files</button>
-          <button class="seg-btn" data-subtab="links" type="button">Links</button>
+          <button class="seg-btn is-active" data-subtab="notes" type="button" role="tab" aria-selected="true">Notes</button>
+          <button class="seg-btn" data-subtab="files" type="button" role="tab" aria-selected="false">Files</button>
+          <button class="seg-btn" data-subtab="links" type="button" role="tab" aria-selected="false">Links</button>
         </div>
 
         <!-- Notes & Worked Examples -->
@@ -773,9 +784,9 @@
 
         <!-- Segment: Experiments | Calculators | Periodic table | Formulas -->
         <div class="seg-control seg-4" role="tablist" aria-label="Lab sections">
-          <button class="seg-btn is-active" data-toolseg="experiments" type="button" role="tab" aria-selected="true">Experiments</button>
-          <button class="seg-btn" data-toolseg="calcs" type="button" role="tab" aria-selected="false">Calculators (12)</button>
-          <button class="seg-btn" data-toolseg="periodic" type="button" role="tab" aria-selected="false">Periodic table</button>
+          <button class="seg-btn is-active" data-toolseg="experiments" type="button" role="tab" aria-selected="true">Labs</button>
+          <button class="seg-btn" data-toolseg="calcs" type="button" role="tab" aria-selected="false">Calcs (13)</button>
+          <button class="seg-btn" data-toolseg="periodic" type="button" role="tab" aria-selected="false">Elements</button>
           <button class="seg-btn" data-toolseg="formulas" type="button" role="tab" aria-selected="false">Formulas</button>
         </div>
 
@@ -796,7 +807,7 @@
           <div class="section-block">
             <div class="section-row">
               <h2 class="section-title">Online simulations</h2>
-              <span class="caption">Interactive PhET labs</span>
+              <span class="caption">Interactive STEM sims</span>
             </div>
             <div id="labOnlineSimsList" class="stack-8"></div>
           </div>
@@ -805,7 +816,7 @@
         <!-- Unified Search (shown for Calculators, Periodic table & Formulas) -->
         <div id="labToolSearchWrap" class="search-field hidden">
           <span data-ico="search"></span>
-          <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators, elements, or formulas..." aria-label="Search calculators, elements, and formulas" />
+          <input id="toolsSearch" class="search-input" type="text" placeholder="Search calculators, elements, formulas…" aria-label="Search calculators, elements, and formulas" />
         </div>
 
         <!-- Segment 2: Calculators -->
@@ -833,8 +844,22 @@
 
         <!-- Segment 3: Interactive 118-Element Periodic Table -->
         <div id="tools-seg-periodic" class="stack-12 hidden">
+          <div class="pt-toolbar">
+            <div class="pt-view-toggle" role="group" aria-label="Periodic table layout">
+              <button id="ptViewCardsBtn" class="filter-chip is-active" data-pt-view="cards" type="button">Cards</button>
+              <button id="ptViewClassicBtn" class="filter-chip" data-pt-view="classic" type="button">18-Col Table</button>
+            </div>
+            <label class="pt-trend-wrap">
+              <span class="caption">Color by:</span>
+              <select id="ptTrendSelect" class="bet-select pt-trend-select" aria-label="Color periodic table by trend">
+                <option value="category">Element family</option>
+                <option value="electronegativity">Electronegativity</option>
+                <option value="atomicRadiusPm">Atomic radius</option>
+                <option value="ionizationEV">1st Ionization</option>
+              </select>
+            </label>
+          </div>
           <div id="periodicCatChips" class="chip-scroller" aria-label="Filter elements by category"></div>
-          <div id="periodicDetailCard" class="surface-card stack-12 hidden" aria-hidden="true"></div>
           <div id="periodicGrid" class="periodic-grid"></div>
         </div>
 
@@ -962,28 +987,36 @@
 
     <div id="quickChips" class="chip-scroller chat-chips" aria-label="Quick study prompts"></div>
 
-    <!-- Bibble Built-in Document Tools Popover (Word ↔ PDF, Photo → PDF, Export Notes) -->
-    <div id="chatToolsPopover" class="chat-tools-popover hidden" role="menu" aria-label="Bibble document tools">
+    <!-- Bibble Built-in Document Studio Popover (Rich PDF ↔ Word, Multi-Photo → PDF, Export Notes) -->
+    <div id="chatToolsPopover" class="chat-tools-popover hidden" role="menu" aria-label="Bibble Document Studio tools">
       <div class="chat-tools-head">
-        <span class="overline">Bibble quick tools</span>
+        <span class="overline">Bibble Document Studio</span>
         <button id="chatToolsCloseBtn" class="link-btn" type="button">Close</button>
       </div>
       <div class="chat-tools-grid">
-        <button class="chat-tool-item" data-chat-tool="docx-to-pdf" type="button" role="menuitem">
-          <span class="icon-tile tint-orchid" data-ico="fileText"></span>
-          <span><strong>Word → PDF</strong><small>.docx to clean PDF</small></span>
-        </button>
         <button class="chat-tool-item" data-chat-tool="pdf-to-docx" type="button" role="menuitem">
-          <span class="icon-tile tint-aqua" data-ico="book"></span>
-          <span><strong>PDF → Word</strong><small>.pdf to editable .docx</small></span>
+          <span class="icon-tile tint-mint" data-ico="bookOpen"></span>
+          <span><strong>PDF → Word</strong><small>Layout, tables &amp; headings</small></span>
+        </button>
+        <button class="chat-tool-item" data-chat-tool="pdf-to-docx-ai" type="button" role="menuitem">
+          <span class="icon-tile tint-lilac" data-ico="sparkles"></span>
+          <span><strong>PDF → Word (AI)</strong><small>OCR, equations &amp; rich tables</small></span>
+        </button>
+        <button class="chat-tool-item" data-chat-tool="docx-to-pdf" type="button" role="menuitem">
+          <span class="icon-tile tint-blush" data-ico="fileText"></span>
+          <span><strong>Word → PDF</strong><small>.docx + tables &amp; Unicode</small></span>
         </button>
         <button class="chat-tool-item" data-chat-tool="image-to-pdf" type="button" role="menuitem">
           <span class="icon-tile tint-rose" data-ico="camera"></span>
-          <span><strong>Photo → PDF</strong><small>Notes image to A4 PDF</small></span>
+          <span><strong>Photos → PDF</strong><small>1–15 note photos to A4</small></span>
+        </button>
+        <button class="chat-tool-item" data-chat-tool="reply-to-docx" type="button" role="menuitem">
+          <span class="icon-tile tint-doodle" data-ico="book"></span>
+          <span><strong>Reply → Word</strong><small>Save Bibble answer (.docx)</small></span>
         </button>
         <button class="chat-tool-item" data-chat-tool="reply-to-pdf" type="button" role="menuitem">
-          <span class="icon-tile tint-mint" data-ico="sparkles"></span>
-          <span><strong>Last reply → PDF</strong><small>Save Bibble answer</small></span>
+          <span class="icon-tile tint-mint" data-ico="download"></span>
+          <span><strong>Reply → PDF</strong><small>Save Bibble answer (.pdf)</small></span>
         </button>
       </div>
     </div>
@@ -995,10 +1028,10 @@
       <input id="chatFileInput" type="file" accept=".pdf,.docx,.txt,.md,.csv,.json,image/png,image/jpeg,image/webp" class="hidden" aria-label="Upload PDF, DOCX, text, or image for Bibble" />
       <input id="chatCameraInput" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo with camera for Bibble" />
       <input id="chatToolFileInput" type="file" class="hidden" aria-label="Pick file for Bibble document tool" />
-      <button id="chatToolsBtn" class="chat-attach-btn" type="button" aria-label="Bibble file converter tools" title="Tools: Word ↔ PDF, Photo → PDF"></button>
+      <button id="chatToolsBtn" class="chat-attach-btn" type="button" aria-label="Bibble Document Studio tools" title="Document Studio: PDF ↔ Word, Photos → PDF"></button>
       <button id="chatAttachBtn" class="chat-attach-btn" type="button" aria-label="Attach a file or image" title="Attach PDF, DOCX, notes, or image"></button>
       <button id="chatCameraBtn" class="chat-attach-btn" type="button" aria-label="Take a photo with camera" title="Take photo of a problem"></button>
-      <input id="chatInput" class="bet-input" type="text" placeholder="Ask complex ChemE, attach or convert..." autocomplete="off" aria-label="Ask Bibble a question" />
+      <input id="chatInput" class="bet-input" type="text" placeholder="Ask Bibble or convert files…" autocomplete="off" aria-label="Ask Bibble a question" />
       <button id="chatSendBtn" class="chat-send-btn" type="submit" aria-label="Send message"></button>
     </form>
   </aside>

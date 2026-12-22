@@ -5,6 +5,7 @@
  */
 
 import { SPRITES, CURRICULUM } from '../data/curriculum.js';
+import { SUBJECT_PACKS } from '../data/subjectHandouts.js';
 import { PERIODIC_ELEMENTS } from '../data/periodicTable.js';
 import { iconSvg } from './icons.js';
 import {
@@ -68,10 +69,11 @@ export function renderDashboardView({
   const subjects = termData.subjects || [];
   const masteredSet = new Set(progress.masteredCards || []);
 
-  // Subject mastery (combining flashcard mastery + quiz average)
+  // Subject mastery (combining built-in + extraCards flashcard mastery + quiz average)
   const subjectBars = subjects.map((s) => {
-    const cardsTotal = (s.cards || []).length || 1;
-    const cardsMastered = (s.cards || []).filter((_, i) => masteredSet.has(`${s.code}#${i}`)).length;
+    const allSubjCards = [...(s.cards || []), ...(SUBJECT_PACKS?.[s.code]?.extraCards || [])];
+    const cardsTotal = allSubjCards.length || 1;
+    const cardsMastered = allSubjCards.filter((_, i) => masteredSet.has(`${s.code}#${i}`)).length;
     const fcPct = Math.round((cardsMastered / cardsTotal) * 100);
     const subjAttempts = allAttempts.filter((a) => a.subjectCode === s.code && a.total > 0);
     const quizAvg = subjAttempts.length
@@ -244,7 +246,7 @@ export function renderDashboardView({
             <img src="${SPRITES.lantern || SPRITES.spark}" alt="" />
           </div>
         </div>
-        <div class="caption">Best streak: <strong>${bestStreak} days</strong></div>
+        <div class="caption">Best streak: <strong>${bestStreak} ${bestStreak === 1 ? 'day' : 'days'}</strong></div>
       </div>
 
       <div class="surface-card dash-stat-card">
@@ -262,6 +264,10 @@ export function renderDashboardView({
         <div class="row-between">
           <span class="caption">Goal: ${goalMin} min</span>
           <button id="dashEditGoalBtn" class="link-btn" type="button">Edit goal</button>
+        </div>
+        <div id="dashGoalEditor" class="dash-goal-editor hidden">
+          <input id="dashGoalInput" class="bet-input" type="number" min="30" max="3000" step="15" value="${goalMin}" aria-label="Weekly study goal in minutes" />
+          <button id="dashGoalSaveBtn" class="btn-primary btn-xs" type="button">Save</button>
         </div>
       </div>
 
@@ -284,7 +290,7 @@ export function renderDashboardView({
       <div class="surface-card stack-12">
         <div class="section-row">
           <h2 class="section-title">Activity heatmap (12 weeks)</h2>
-          <span class="caption font-mono">${days84.filter((d) => d.active).length} active days</span>
+          <span class="caption font-mono">${(() => { const n = days84.filter((d) => d.active).length; return `${n} active ${n === 1 ? 'day' : 'days'}`; })()}</span>
         </div>
         ${
           hasAnyActivity
@@ -548,14 +554,27 @@ export function renderDashboardView({
     </div>
   `;
 
-  // Wire Dashboard actions
+  // Wire Dashboard actions (accessible inline weekly goal editor instead of window.prompt)
+  const goalEditor = root.querySelector('#dashGoalEditor');
+  const goalInput = root.querySelector('#dashGoalInput');
   root.querySelector('#dashEditGoalBtn')?.addEventListener('click', () => {
-    const val = window.prompt('Set your weekly study goal (minutes, 30–3000):', String(goalMin));
-    if (val == null) return;
-    const n = Math.max(30, Math.min(3000, parseInt(val, 10) || goalMin));
+    if (!goalEditor) return;
+    goalEditor.classList.toggle('hidden');
+    if (!goalEditor.classList.contains('hidden')) goalInput?.focus();
+  });
+  const commitGoal = () => {
+    const n = Math.max(30, Math.min(3000, parseInt(goalInput?.value, 10) || goalMin));
     progress.weeklyGoalMin = n;
     saveProgress(progress);
+    if (callbacks.showToast) callbacks.showToast(`Weekly goal updated to ${n} min!`);
     if (callbacks.onRefresh) callbacks.onRefresh();
+  };
+  root.querySelector('#dashGoalSaveBtn')?.addEventListener('click', commitGoal);
+  goalInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitGoal();
+    }
   });
 
   root.querySelector('#dashReviewDueBtn')?.addEventListener('click', () => {

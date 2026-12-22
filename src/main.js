@@ -70,25 +70,20 @@ import { createVirtualLabController } from './lib/virtualLab.js';
 // =========================================================================
 // 1. STATE & HELPERS
 // =========================================================================
-const progress = loadProgress();
+let progress = loadProgress();
 let currentUser = null;
 let currentTerm = ['first', 'second', 'third'].includes(progress.term) ? progress.term : 'second';
 let soundOn = progress.soundOn !== false;
 let themeMode = progress.theme === 'dark' ? 'dark' : 'light';
 
 let currentScreen = 'home';
-let previousScreen = 'home';
 let activeSubject = null;
-let fcIndex = 0;
-let fcFlipped = false;
 
 let activeCalcId = 'molar';
 let activeCalcMode = null;
 let lastCalcCopyText = '';
 
 let activeGeneratedReviewer = null;
-let revFcIndex = 0;
-let revFcFlipped = false;
 let uploadedFileName = '';
 
 let savedReviewers = [];
@@ -107,7 +102,7 @@ let quizSelected = null;
 let quizChecked = false;
 let quizSessionCorrect = 0;
 let quizSessionTotal = 0;
-let missedQuizItems = [];
+let missedQuizItems = Array.isArray(progress.missedQuizItems) ? [...progress.missedQuizItems] : [];
 
 // Daily Quest state
 let activeQuest = null;
@@ -119,7 +114,7 @@ let questAnswers = {};
 let resSubjFilter = 'all';
 let resTypeFilter = 'all';
 let resSearchQuery = '';
-let simReturnScreen = 'resources';
+let simReturnScreen = 'library';
 
 // Formula & Periodic Table filter state
 let formulaTermFilter = 'current';
@@ -127,10 +122,15 @@ let toolsSearchQuery = '';
 let periodicCatFilter = 'all';
 let selectedElementZ = 6;
 
-const masteredSet = new Set(progress.masteredCards || []);
+let masteredSet = new Set(progress.masteredCards || []);
 
-function persistMastered() {
-  progress.masteredCards = [...masteredSet];
+function syncMasteredSetFromProgress() {
+  masteredSet.clear();
+  (progress.masteredCards || []).forEach((id) => masteredSet.add(id));
+}
+
+function persistMissedItems() {
+  progress.missedQuizItems = missedQuizItems.slice(0, 60);
   saveProgress(progress);
 }
 
@@ -359,17 +359,18 @@ function awardXp(amount, reason = '') {
   if (!pts) return;
   const before = computeLevelInfo(progress.xp || 0);
   progress.xp = (progress.xp || 0) + pts;
-  const after = computeLevelInfo(progress.xp);
-  const newAcc = after.unlocked.find((a) => !before.unlocked.some((b) => b.id === a.id)) || null;
-  progress.unlockedAccessories = after.unlocked.map((a) => a.id);
 
-  // Daily streak XP (+10 once per local day)
+  // Daily streak XP (+10 once per local day) — applied before level-up check!
   const today = localDateKey(0);
   if (!Array.isArray(progress.streakXpDays)) progress.streakXpDays = [];
   if (!progress.streakXpDays.includes(today)) {
     progress.streakXpDays = [...progress.streakXpDays.slice(-60), today];
     progress.xp += XP_REWARDS.streakDay;
   }
+
+  const after = computeLevelInfo(progress.xp);
+  const newAcc = after.unlocked.find((a) => !before.unlocked.some((b) => b.id === a.id)) || null;
+  progress.unlockedAccessories = after.unlocked.map((a) => a.id);
 
   saveProgress(progress);
   syncLevelAndBadgesUi();
@@ -528,7 +529,6 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
     virtualLabCtrl?.cleanup3d();
   }
 
-  previousScreen = currentScreen;
   currentScreen = screen;
 
   ALL_SCREENS.forEach((s) => {
@@ -566,14 +566,19 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
 function applyHashRoute() {
   const raw = (window.location.hash || '#home').slice(1);
   if (!raw || raw === 'home') return navigateTo('home', { pushHash: false });
-  if (raw === 'subjects') return navigateTo('library', { hash: '#library', pushHash: true });
-  if (raw === 'tools') return navigateTo('lab', { hash: '#lab', pushHash: true });
-  if (raw === 'progress') return navigateTo('dashboard', { hash: '#dashboard', pushHash: true });
-  if (raw === 'formulas') return navigateTo('formulas', { hash: '#lab', pushHash: true });
-  if (raw === 'upload') return navigateTo('upload', { hash: '#library', pushHash: true });
-  if (raw === 'resources') return navigateTo('resources', { hash: '#library', pushHash: true });
+  const redirectLegacy = (target, canonicalHash) => {
+    try { history.replaceState(null, '', canonicalHash); } catch {}
+    return navigateTo(target, { pushHash: false });
+  };
+  if (raw === 'subjects') return redirectLegacy('library', '#library');
+  if (raw === 'tools') return redirectLegacy('lab', '#lab');
+  if (raw === 'progress') return redirectLegacy('dashboard', '#dashboard');
+  if (raw === 'formulas') return redirectLegacy('formulas', '#lab');
+  if (raw === 'upload') return redirectLegacy('upload', '#library');
+  if (raw === 'resources') return redirectLegacy('resources', '#library');
   if (raw.startsWith('subject/')) {
-    const code = decodeURIComponent(raw.slice(8));
+    let code = '';
+    try { code = decodeURIComponent(raw.slice(8)); } catch { return navigateTo('library', { pushHash: false }); }
     const found = getSubjectByCode(code);
     if (found) {
       if (found.termKey !== currentTerm) applyTerm(found.termKey, false);
@@ -582,7 +587,8 @@ function applyHashRoute() {
     }
   }
   if (raw.startsWith('calc/')) {
-    const id = decodeURIComponent(raw.slice(5));
+    let id = '';
+    try { id = decodeURIComponent(raw.slice(5)); } catch { return navigateTo('lab', { pushHash: false }); }
     if (CALCULATOR_CATALOG.some((c) => c.id === id)) {
       openCalculator(id, false);
       return;
@@ -592,6 +598,10 @@ function applyHashRoute() {
     openDailyQuest(false);
     return;
   }
+  // Avoid blank sub-screens on direct page refresh when transient state is absent
+  if (raw === 'reviewer' && !activeGeneratedReviewer) return navigateTo('library', { pushHash: false });
+  if (raw === 'sim') return navigateTo('library', { pushHash: false });
+  if (raw === 'lab-bench') return navigateTo('lab', { pushHash: false });
   if (ALL_SCREENS.includes(raw)) {
     navigateTo(raw, { pushHash: false });
   } else {
@@ -741,27 +751,34 @@ subscribeAuth((user) => {
     renderHome();
     if (currentScreen === 'dashboard') renderProgressScreen();
 
+    let initialCloudHydrated = false;
     unsubProgressDoc = subscribeUserProgressDoc(
       user.uid,
-      (cloudData) => {
-        progress = mergeCloudProgress(progress, cloudData);
-        masteredSet = new Set(progress.masteredCards || []);
-        syncAllStudyPlans(progress, CURRICULUM);
-        saveProgress(progress, { skipCloud: true });
-        syncLevelAndBadgesUi();
-        if (currentScreen === 'home') renderHome();
-        if (currentScreen === 'dashboard') renderProgressScreen();
+      (cloudData, exists) => {
+        if (exists && cloudData) {
+          const merged = mergeCloudProgress(progress, cloudData);
+          Object.assign(progress, merged);
+          syncMasteredSetFromProgress();
+          missedQuizItems = Array.isArray(progress.missedQuizItems) ? [...progress.missedQuizItems] : [];
+          syncAllStudyPlans(progress, CURRICULUM);
+          saveProgress(progress, { skipCloud: true });
+          syncLevelAndBadgesUi();
+          if (currentScreen === 'home') renderHome();
+          if (currentScreen === 'dashboard') renderProgressScreen();
+        }
+        if (!initialCloudHydrated) {
+          initialCloudHydrated = true;
+          saveUserProgressDoc(user.uid, progress).then((ok) => {
+            if (ok) {
+              progress.lastSyncedAt = Date.now();
+              saveProgress(progress, { skipCloud: true });
+              if (currentScreen === 'dashboard') renderProgressScreen();
+            }
+          });
+        }
       },
       () => {}
     );
-    // Push local progress up once on sign-in so local device work backs up immediately
-    saveUserProgressDoc(user.uid, progress).then((ok) => {
-      if (ok) {
-        progress.lastSyncedAt = Date.now();
-        saveProgress(progress, { skipCloud: true });
-        if (currentScreen === 'dashboard') renderProgressScreen();
-      }
-    });
 
     unsubResources = subscribeUserCollection('resources', user.uid, () => {}, () => {});
     unsubReviewers = subscribeUserCollection(
@@ -856,8 +873,9 @@ termSelect.addEventListener('change', (e) => applyTerm(e.target.value, true));
 // =========================================================================
 function getTodayQuest() {
   const list = DAILY_QUESTS[currentTerm] || DAILY_QUESTS.second;
-  const dayOfYear = Math.floor(Date.now() / 86400000);
-  return list[dayOfYear % list.length];
+  const now = new Date();
+  const localDayIndex = Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 86400000);
+  return list[((localDayIndex % list.length) + list.length) % list.length];
 }
 
 function renderQuestRing(pct) {
@@ -1045,7 +1063,7 @@ function renderHome() {
         (b) => `
       <button type="button" class="exam-reminder-banner" data-nav="dashboard">
         <span class="icon-tile tint-rose">${iconSvg('bell', 16)}</span>
-        <span class="min-w-0 flex-1"><strong>Exam reminder:</strong> ${b.message}</span>
+        <span class="min-w-0 flex-1"><strong>Exam reminder:</strong> ${escapeHtmlStr(b.message)}</span>
         <span class="chip-soft">View plan</span>
       </button>`
       )
@@ -1204,8 +1222,8 @@ function renderHome() {
       btn.innerHTML = `
         <span class="icon-tile ${it.tint}">${iconSvg(it.icon, 18)}</span>
         <span class="min-w-0 flex-1">
-          <span class="today-row-title">${it.title}</span>
-          <span class="caption">${it.sub}</span>
+          <span class="today-row-title">${escapeHtmlStr(it.title)}</span>
+          <span class="caption">${escapeHtmlStr(it.sub)}</span>
         </span>
         <span class="chev-muted">${iconSvg('chevronRight', 18)}</span>
       `;
@@ -1393,8 +1411,9 @@ function openDailyQuest(pushHash = true) {
   const today = getTodayKey();
   questStep = progress.completedQuests?.[today] ? 1 : Math.max(1, Math.min(4, progress.questProgress?.[today] || 1));
   questAnswers = {};
-  const subjPool = BUILTIN_QUIZZES.filter((q) => q.subj === activeQuest.subj || q.term === currentTerm);
-  questQuizItems = subjPool.slice(0, 3);
+  const exactPool = BUILTIN_QUIZZES.filter((q) => q.subj === activeQuest.subj);
+  const termPad = BUILTIN_QUIZZES.filter((q) => q.term === currentTerm && q.subj !== activeQuest.subj);
+  questQuizItems = [...exactPool, ...termPad].slice(0, 3);
   renderQuestStep();
   navigateTo('quest', { hash: '#quest', pushHash });
 }
@@ -1588,8 +1607,6 @@ document.querySelectorAll('#screen-subject-detail .seg-btn').forEach((b) => {
 
 function openSubjectDetail(subj, pushHash = true) {
   activeSubject = subj;
-  fcIndex = 0;
-  fcFlipped = false;
   recordLastVisited('subject-detail', subj.short || subj.title, `${subj.code} · Notes, files & links`, `subject:${subj.code}`);
   const pack = getSubjectPack(subj.code);
 
@@ -1865,6 +1882,8 @@ document.getElementById('generateReviewerBtn').addEventListener('click', async (
 
   if (currentUser) {
     try {
+      const now = Date.now();
+      const safeFileName = String(uploadedFileName || 'pasted-notes.txt').slice(0, 160);
       const resId = await createUserDoc('resources', {
         ownerId: currentUser.uid,
         term: termVal,
@@ -1872,9 +1891,10 @@ document.getElementById('generateReviewerBtn').addEventListener('click', async (
         subjectTitle: subjTitle.slice(0, 140),
         title: finalTitle.slice(0, 160),
         sourceType: uploadedFileName ? 'file' : 'notes',
-        fileName: uploadedFileName || 'pasted-notes.txt',
+        fileName: safeFileName,
         content: content.slice(0, 38000),
-        createdAt: Date.now(),
+        createdAt: now,
+        updatedAt: now,
       });
       await createUserDoc('reviewers', {
         ownerId: currentUser.uid,
@@ -1883,13 +1903,15 @@ document.getElementById('generateReviewerBtn').addEventListener('click', async (
         subjectCode: subjCode.slice(0, 40),
         subjectTitle: subjTitle.slice(0, 140),
         title: finalTitle.slice(0, 160),
-        summary: packet.summary,
-        keyConcepts: packet.keyConcepts,
-        flashcards: packet.flashcards,
-        quizQuestions: packet.quizQuestions,
-        createdAt: Date.now(),
+        summary: String(packet.summary || '').slice(0, 3000) || 'Generated study summary.',
+        keyConcepts: (packet.keyConcepts || []).slice(0, 30),
+        flashcards: (packet.flashcards || []).slice(0, 30),
+        quizQuestions: (packet.quizQuestions || []).slice(0, 25),
+        createdAt: now,
       });
     } catch {
+      savedReviewers = [revObj, ...savedReviewers];
+      renderSavedLibrary();
       showToast('Generated locally (cloud sync unavailable).');
     }
   } else {
@@ -1913,7 +1935,7 @@ function openGeneratedReviewer(rev) {
   (rev.keyConcepts || []).forEach((c) => {
     const d = document.createElement('div');
     d.className = 'surface-card stack-8';
-    d.innerHTML = `<div class="card-title">${c.term}</div><div class="caption">${c.definition}</div>`;
+    d.innerHTML = `<div class="card-title">${escapeHtmlStr(c.term)}</div><div class="caption">${escapeHtmlStr(c.definition)}</div>`;
     list.appendChild(d);
   });
 
@@ -1977,8 +1999,8 @@ function renderSavedLibrary() {
     card.className = 'surface-card row-between';
     card.innerHTML = `
       <div class="min-w-0 flex-1">
-        <div class="overline">${rev.subjectCode}</div>
-        <div class="card-title">${rev.title}</div>
+        <div class="overline">${escapeHtmlStr(rev.subjectCode)}</div>
+        <div class="card-title">${escapeHtmlStr(rev.title)}</div>
         <div class="caption">${rev.flashcards?.length || 0} flashcards · ${rev.quizQuestions?.length || 0} quiz Qs</div>
       </div>
     `;
@@ -2068,7 +2090,7 @@ function buildResourceCard(r, returnTo = 'resources') {
     }
     saveProgress(progress);
     playFx('tap');
-    if (currentScreen === 'resources') renderResourcesList();
+    if (currentScreen === 'library' && currentLibrarySeg === 'resources') renderResourcesScreen();
     else if (activeSubject) renderSubjectLinks(activeSubject);
   });
 
@@ -2085,7 +2107,7 @@ function buildResourceCard(r, returnTo = 'resources') {
       playFx('celebrate');
     }
     saveProgress(progress);
-    if (currentScreen === 'resources') renderResourcesList();
+    if (currentScreen === 'library' && currentLibrarySeg === 'resources') renderResourcesScreen();
     else if (activeSubject) renderSubjectLinks(activeSubject);
   });
 
@@ -2182,7 +2204,7 @@ function renderResourcesList() {
     return true;
   });
 
-  document.getElementById('resCountChip').textContent = `${filtered.length} resources`;
+  document.getElementById('resCountChip').textContent = String(filtered.length);
   const wrap = document.getElementById('resourceList');
   wrap.innerHTML = '';
 
@@ -2330,7 +2352,7 @@ function renderCurrentQuestion() {
     btn.className = cls;
     btn.innerHTML = `
       <span class="answer-badge">${String.fromCharCode(65 + i)}</span>
-      <span class="flex-1">${optText}</span>
+      <span class="flex-1">${escapeHtmlStr(optText)}</span>
       ${statusIco ? `<span class="answer-status-ico">${statusIco}</span>` : ''}
     `;
     btn.addEventListener('click', () => {
@@ -2361,9 +2383,10 @@ function renderCurrentQuestion() {
 
 async function autoSaveQuizScore(subjCode) {
   if (quizSessionTotal <= 0) return;
+  const rawTitle = activeDeckKey === 'all' ? CURRICULUM[currentTerm].name : activeDeckKey.replace(/^(custom:|rev:)/, '');
   const attempt = {
     subjectCode: String(subjCode || currentTerm.toUpperCase()).slice(0, 40),
-    sourceTitle: activeDeckKey === 'all' ? CURRICULUM[currentTerm].name : activeDeckKey.replace(/^(custom:|rev:)/, ''),
+    sourceTitle: String(rawTitle || 'Practice Quiz').slice(0, 160),
     score: quizSessionCorrect,
     total: quizSessionTotal,
     createdAt: Date.now(),
@@ -2392,22 +2415,31 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
     if (isRight) {
       quizSessionCorrect++;
       missedQuizItems = missedQuizItems.filter((m) => m.q !== item.q);
+      persistMissedItems();
       awardXp(XP_REWARDS.quizCorrect);
       playFx('celebrate', document.getElementById('quizPrimaryBtn'));
     } else {
-      if (!missedQuizItems.some((m) => m.q === item.q)) missedQuizItems.push(item);
+      if (!missedQuizItems.some((m) => m.q === item.q)) {
+        missedQuizItems.push(item);
+        persistMissedItems();
+      }
       playFx('side_eye');
     }
     recordActivityToday(progress);
     syncLevelAndBadgesUi();
-    // Auto-save every 3 questions or at deck end
-    if (quizSessionTotal % 3 === 0 || (quizIdx + 1) >= quizPool.length) {
+    // Save one clean attempt at the end of a round (no duplicate partial saves skewing trend chart)
+    if (quizIdx + 1 >= quizPool.length) {
       autoSaveQuizScore(item.subj);
     }
     renderPracticeDeckChips();
     renderCurrentQuestion();
   } else {
+    const wrapping = quizIdx + 1 >= quizPool.length;
     quizIdx = (quizIdx + 1) % quizPool.length;
+    if (wrapping) {
+      quizSessionCorrect = 0;
+      quizSessionTotal = 0;
+    }
     quizSelected = null;
     quizChecked = false;
     playFx('hmp');
@@ -2538,10 +2570,71 @@ function openElementPopupByZ(z, list = PERIODIC_ELEMENTS, sourceEl = null) {
   getElementPopup().open(z, list, sourceEl);
 }
 
+let periodicViewMode = 'cards'; // 'cards' | 'classic'
+let periodicTrendMode = 'category'; // 'category' | 'electronegativity' | 'atomicRadiusPm' | 'ionizationEV'
+let periodicExtraCache = null;
+
+async function ensurePeriodicExtra() {
+  if (periodicExtraCache) return periodicExtraCache;
+  try {
+    const mod = await import('./data/elements-extra.json');
+    periodicExtraCache = mod.default || mod;
+  } catch {
+    periodicExtraCache = {};
+  }
+  return periodicExtraCache;
+}
+
+document.getElementById('ptViewCardsBtn')?.addEventListener('click', () => {
+  periodicViewMode = 'cards';
+  playFx('tap');
+  renderPeriodicTable();
+});
+document.getElementById('ptViewClassicBtn')?.addEventListener('click', () => {
+  periodicViewMode = 'classic';
+  playFx('tap');
+  renderPeriodicTable();
+});
+document.getElementById('ptTrendSelect')?.addEventListener('change', async (e) => {
+  periodicTrendMode = e.target.value || 'category';
+  if (periodicTrendMode !== 'category' && !periodicExtraCache) {
+    await ensurePeriodicExtra();
+  }
+  playFx('tap');
+  renderPeriodicTable();
+});
+
+const TREND_META = {
+  electronegativity: { label: 'Pauling EN', min: 0.7, max: 4.0, unit: '' },
+  atomicRadiusPm: { label: 'Radius', min: 30, max: 300, unit: ' pm' },
+  ionizationEV: { label: '1st IE', min: 3.8, max: 24.6, unit: ' eV' },
+};
+
+function getTrendColorStyle(val, trendKey) {
+  const meta = TREND_META[trendKey];
+  if (!meta || val == null || Number.isNaN(Number(val))) return '';
+  const t = Math.max(0, Math.min(1, (Number(val) - meta.min) / Math.max(0.01, meta.max - meta.min)));
+  // Smooth cool-aqua -> orchid -> warm-berry ramp
+  const hue = Math.round(195 + t * 145);
+  const dark = document.body.classList.contains('theme-dark');
+  const bg = dark ? `hsla(${hue}, 68%, 42%, 0.38)` : `hsla(${hue}, 78%, 62%, 0.24)`;
+  const border = `hsl(${hue}, 72%, ${dark ? 62 : 48}%)`;
+  return `background:${bg};border-color:${border};`;
+}
+
+function getClassicGridPos(el) {
+  if (el.z >= 57 && el.z <= 71) return { row: 9, col: el.z - 57 + 4 };
+  if (el.z >= 89 && el.z <= 103) return { row: 10, col: el.z - 89 + 4 };
+  return { row: el.period, col: el.group || 1 };
+}
+
 function renderPeriodicTable() {
   const chipWrap = document.getElementById('periodicCatChips');
   const grid = document.getElementById('periodicGrid');
   if (!chipWrap || !grid) return;
+
+  document.getElementById('ptViewCardsBtn')?.classList.toggle('is-active', periodicViewMode === 'cards');
+  document.getElementById('ptViewClassicBtn')?.classList.toggle('is-active', periodicViewMode === 'classic');
 
   chipWrap.innerHTML = '';
   const cats = [
@@ -2572,6 +2665,8 @@ function renderPeriodicTable() {
     return true;
   });
 
+  const useClassic = periodicViewMode === 'classic';
+  grid.classList.toggle('is-classic-18', useClassic);
   grid.innerHTML = '';
   if (!filtered.length) {
     grid.innerHTML = '<div class="caption" style="grid-column:1/-1;">No elements match your search.</div>';
@@ -2579,18 +2674,34 @@ function renderPeriodicTable() {
   }
 
   const viewedSet = new Set(progress.viewedElements || []);
-  filtered.forEach((el) => {
+  const matchSet = new Set(filtered.map((e) => e.z));
+  const listToRender = useClassic ? PERIODIC_ELEMENTS : filtered;
+  const trendMeta = TREND_META[periodicTrendMode];
+
+  listToRender.forEach((el) => {
     const info = ELEMENT_CATEGORIES[el.category] || { cls: '' };
+    const ex = periodicExtraCache?.[String(el.z)] || {};
+    const trendVal = trendMeta ? ex[periodicTrendMode] : null;
+    const isDimmed = useClassic && !matchSet.has(el.z);
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.dataset.z = String(el.z);
-    tile.className = `el-tile ${info.cls} ${el.z === selectedElementZ ? 'is-selected' : ''} ${viewedSet.has(el.z) ? 'is-viewed' : ''}`;
+    tile.className = `el-tile ${trendMeta ? 'is-heatmap' : info.cls} ${el.z === selectedElementZ ? 'is-selected' : ''} ${viewedSet.has(el.z) ? 'is-viewed' : ''} ${isDimmed ? 'is-dimmed' : ''}`;
+    if (trendMeta && trendVal != null) {
+      tile.setAttribute('style', getTrendColorStyle(trendVal, periodicTrendMode));
+    }
+    if (useClassic) {
+      const pos = getClassicGridPos(el);
+      tile.style.gridRow = String(pos.row);
+      tile.style.gridColumn = String(pos.col);
+    }
     tile.setAttribute('aria-label', `${el.name}, symbol ${el.symbol}, atomic number ${el.z}`);
+    const subVal = trendMeta ? (trendVal != null ? `${trendVal}${trendMeta.unit}` : '—') : el.mass;
     tile.innerHTML = `
       <span class="el-z">${el.z}</span>
       <span class="el-sym">${el.symbol}</span>
       <span class="el-name">${el.name}</span>
-      <span class="el-mass font-mono">${el.mass}</span>
+      <span class="el-mass font-mono">${subVal}</span>
     `;
     tile.addEventListener('click', () => {
       selectedElementZ = el.z;
@@ -2774,7 +2885,7 @@ function runActiveCalculator(calc, silent = false) {
     document.getElementById('calcBigUnit').textContent = res.bigUnit;
     document.getElementById('calcSubstEq').textContent = res.equation;
     const bd = document.getElementById('calcBreakdownRow');
-    bd.innerHTML = (res.breakdown || []).map((t) => `<span class="breakdown-pill font-mono">${t}</span>`).join('');
+    bd.innerHTML = (res.breakdown || []).map((t) => `<span class="breakdown-pill font-mono">${escapeHtmlStr(t)}</span>`).join('');
     lastCalcCopyText = `${calc.name}: ${res.bigNum} ${res.bigUnit} (${res.equation})`;
     if (!silent) {
       progress.calcRuns = (progress.calcRuns || 0) + 1;
@@ -2812,54 +2923,8 @@ document.getElementById('calcCopyResultBtn').addEventListener('click', () => {
 // 11. PROGRESS TAB (CALENDAR, BARS, SVG CHART, CHAT HISTORY, AI CARDS, EXAMS, BADGES)
 // =========================================================================
 function renderSavedAiCards() {
-  const list = document.getElementById('progAiCardsList');
-  const cnt = document.getElementById('progAiCardCount');
-  if (!list || !cnt) return;
-  const cards = progress.aiFlashcards || [];
-  cnt.textContent = `${cards.length} saved from chat`;
-  list.innerHTML = '';
-  if (!cards.length) {
-    list.innerHTML = '<div class="caption">Tap "Save card" under any Bibble AI reply to turn explanations into quick flashcards.</div>';
-    return;
-  }
-  cards.forEach((c) => {
-    const row = document.createElement('div');
-    row.className = 'ai-card-row';
-
-    const mainBtn = document.createElement('button');
-    mainBtn.type = 'button';
-    mainBtn.className = 'ai-card-main';
-    const meta = document.createElement('div');
-    meta.className = 'overline';
-    meta.textContent = `${c.subj || 'ChemE'} · Tap to flip`;
-    const qDiv = document.createElement('div');
-    qDiv.className = 'ai-card-q';
-    qDiv.textContent = c.q;
-    const aDiv = document.createElement('div');
-    aDiv.className = 'ai-card-a hidden';
-    aDiv.innerHTML = formatChatMarkdown(c.a);
-    mainBtn.append(meta, qDiv, aDiv);
-    mainBtn.addEventListener('click', () => {
-      aDiv.classList.toggle('hidden');
-      playFx(aDiv.classList.contains('hidden') ? 'tap' : 'hmp');
-    });
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'row-icon-del';
-    delBtn.setAttribute('aria-label', 'Delete saved flashcard');
-    delBtn.innerHTML = iconSvg('trash', 15);
-    delBtn.addEventListener('click', () => {
-      progress.aiFlashcards = (progress.aiFlashcards || []).filter((x) => x.id !== c.id);
-      saveProgress(progress);
-      playFx('tap');
-      renderSavedAiCards();
-      showToast('Flashcard removed');
-    });
-
-    row.append(mainBtn, delBtn);
-    list.appendChild(row);
-  });
+  // Saved Bibble AI flashcards are managed directly in Practice > Smart Flashcards.
+  syncLevelAndBadgesUi();
 }
 
 function renderProgressScreen() {
@@ -2886,6 +2951,10 @@ function renderProgressScreen() {
       onAddExam: () => openExamModal(),
       onDeleteExam: (examId) => {
         progress.exams = (progress.exams || []).filter((x) => x.id !== examId);
+        if (!Array.isArray(progress.deletedExamIds)) progress.deletedExamIds = [];
+        if (examId && !progress.deletedExamIds.includes(examId)) {
+          progress.deletedExamIds = [...progress.deletedExamIds.slice(-79), examId];
+        }
         syncAllStudyPlans(progress, CURRICULUM);
         saveProgress(progress);
         playFx('tap');
@@ -2919,7 +2988,7 @@ function renderProgressScreen() {
         authBtn?.click();
       },
       onSignOut: () => {
-        signOutBtn?.click();
+        document.getElementById('signOutBtn')?.click();
       },
     },
   });
@@ -2938,6 +3007,7 @@ let chatBusy = false;
 let activeCameraStream = null;
 let activeChatId = `chat_${Date.now()}`;
 let activeChatCreatedAt = Date.now();
+let activeChatUpdatedAt = 0;
 let lastUserPromptText = '';
 
 function formatChatTime(ts) {
@@ -2974,7 +3044,8 @@ function persistActiveChatSession(incrementCount = false) {
 
   const firstUser = compactMsgs.find((m) => m.role === 'user')?.text || 'Bibble study chat';
   const cleanTitle = firstUser.replace(/^\[Attached [^\]]+\]\s*/i, '').trim().slice(0, 64) || 'Bibble study chat';
-  const now = Math.max(Date.now(), activeChatCreatedAt);
+  const now = Math.max(Date.now(), activeChatCreatedAt, activeChatUpdatedAt);
+  activeChatUpdatedAt = now;
   const termVal = ['first', 'second', 'third'].includes(currentTerm) ? currentTerm : 'custom';
 
   const session = {
@@ -3028,7 +3099,8 @@ function deleteChatSession(sessionId) {
 function loadChatSession(session) {
   if (!session || !Array.isArray(session.messages)) return;
   activeChatId = session.id;
-  activeChatCreatedAt = session.createdAt || Date.now();
+  activeChatCreatedAt = Number(session.createdAt) || Date.now();
+  activeChatUpdatedAt = Number(session.updatedAt || session.createdAt) || 0;
   chatHistory = session.messages.map((m) => ({
     role: m.role === 'model' ? 'model' : 'user',
     text: String(m.text || ''),
@@ -3089,25 +3161,17 @@ function renderChatHistoryListInto(wrap, sessions, emptyMsg) {
 
 function renderChatHistoryViews() {
   const sessions = getMergedChatSessions();
-  const cnt = document.getElementById('progChatCount');
-  if (cnt) {
-    cnt.textContent = `${sessions.length} saved study chat${sessions.length === 1 ? '' : 's'}${currentUser ? ' · Cloud synced' : ''}`;
-  }
   renderChatHistoryListInto(
     document.getElementById('chatHistoryList'),
     sessions.slice(0, 15),
     'Your conversations with Bibble auto-save here.'
-  );
-  renderChatHistoryListInto(
-    document.getElementById('progChatHistoryList'),
-    sessions.slice(0, 12),
-    'Ask Bibble a question to save your first study chat here.'
   );
 }
 
 function startFreshChat(withSound = false) {
   activeChatId = `chat_${Date.now()}`;
   activeChatCreatedAt = Date.now();
+  activeChatUpdatedAt = 0;
   chatHistory = [];
   lastUserPromptText = '';
   chatLog.innerHTML = '';
@@ -3612,6 +3676,20 @@ async function handleSelectedChatFile(file, sourceBtn) {
   }
 }
 
+const activeBlobUrls = [];
+function trackBlobUrl(blob) {
+  const url = URL.createObjectURL(blob);
+  activeBlobUrls.push(url);
+  if (activeBlobUrls.length > 20) {
+    const old = activeBlobUrls.shift();
+    try { URL.revokeObjectURL(old); } catch {}
+  }
+  return url;
+}
+window.addEventListener('beforeunload', () => {
+  activeBlobUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch {} });
+});
+
 function triggerBlobDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -3624,43 +3702,119 @@ function triggerBlobDownload(blob, filename) {
   return url;
 }
 
-async function runBibbleConverterTool(toolKey, file) {
+// Convert WebP/HEIC/other browser-decodable images into JPEG so Photo -> PDF always succeeds
+async function normalizeImageFileToJpeg(file) {
+  if (!file) return file;
+  if (/^image\/(png|jpeg|jpg)$/i.test(file.type || '')) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const maxDim = 2200;
+    const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bmp.width * scale));
+    canvas.height = Math.max(1, Math.round(bmp.height * scale));
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close?.();
+    const jpegBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!jpegBlob) return file;
+    const base = (file.name || 'photo').replace(/\.[^.]+$/, '');
+    return new File([jpegBlob], `${base}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
+async function runBibbleConverterTool(toolKey, fileOrFiles) {
   const endpointMap = {
-    'docx-to-pdf': { url: '/api/tools/docx-to-pdf', label: 'Word → PDF', ext: '.pdf' },
-    'pdf-to-docx': { url: '/api/tools/pdf-to-docx', label: 'PDF → Word', ext: '.docx' },
-    'image-to-pdf': { url: '/api/tools/image-to-pdf', label: 'Photo → PDF', ext: '.pdf' },
+    'docx-to-pdf': {
+      url: '/api/tools/docx-to-pdf',
+      label: 'Word → Rich PDF',
+      ext: '.pdf',
+      expectMime: 'application/pdf',
+    },
+    'pdf-to-docx': {
+      url: '/api/tools/pdf-to-docx',
+      label: 'PDF → Word (Layout)',
+      ext: '.docx',
+      mode: 'layout',
+      expectMime: 'wordprocessingml',
+    },
+    'pdf-to-docx-ai': {
+      url: '/api/tools/pdf-to-docx',
+      label: 'PDF → Word (AI Smart)',
+      ext: '.docx',
+      mode: 'ai',
+      expectMime: 'wordprocessingml',
+    },
+    'image-to-pdf': {
+      url: '/api/tools/image-to-pdf',
+      label: 'Photos → PDF',
+      ext: '.pdf',
+      expectMime: 'application/pdf',
+    },
   };
   const cfg = endpointMap[toolKey];
-  if (!cfg || !file) return;
+  const files = Array.isArray(fileOrFiles) ? fileOrFiles.filter(Boolean) : fileOrFiles ? [fileOrFiles] : [];
+  if (!cfg || !files.length || chatBusy) return;
 
+  chatBusy = true;
+  const sendBtn = document.getElementById('chatSendBtn');
+  if (sendBtn) sendBtn.disabled = true;
   const thinkingEl = appendThinkingRow();
+  const ctrl = new AbortController();
+  const tId = setTimeout(() => ctrl.abort(), toolKey === 'pdf-to-docx-ai' ? 45000 : 25000);
+
   try {
     const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch(cfg.url, { method: 'POST', body: fd });
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      throw new Error(errJson?.error || `Could not run ${cfg.label} right now.`);
+    if (toolKey === 'image-to-pdf') {
+      const normalized = await Promise.all(files.slice(0, 15).map(normalizeImageFileToJpeg));
+      normalized.forEach((f) => fd.append('files', f));
+    } else {
+      fd.append('file', files[0]);
+      if (cfg.mode) fd.append('mode', cfg.mode);
     }
+
+    const res = await fetch(cfg.url, { method: 'POST', body: fd, signal: ctrl.signal });
+    const cType = String(res.headers.get('Content-Type') || '').toLowerCase();
+    if (!res.ok) {
+      const errJson = cType.includes('json') ? await res.json().catch(() => ({})) : {};
+      throw new Error(errJson?.error || `Could not run ${cfg.label} right now (HTTP ${res.status}).`);
+    }
+    // Guard against static hosting SPA rewrites returning 200 text/html!
+    if (cType.includes('text/html') || !cType.includes(cfg.expectMime)) {
+      throw new Error('Document conversion requires the StudyBibble Cloud Run server (not available on static-only hosting).');
+    }
+
     const blob = await res.blob();
     const outName =
       res.headers.get('X-Converted-Filename') ||
-      `${file.name.replace(/\.[^.]+$/, '')}${cfg.ext}`;
+      `${files[0].name.replace(/\.[^.]+$/, '')}${cfg.ext}`;
+    const engineUsed = res.headers.get('X-Conversion-Engine') || '';
+    const pagesHeader = res.headers.get('X-Converted-Pages') || '';
     const sizeKb = Math.max(1, Math.round(blob.size / 1024));
     thinkingEl.remove();
 
-    const dlUrl = URL.createObjectURL(blob);
+    const dlUrl = trackBlobUrl(blob);
+    const engineNote =
+      engineUsed === 'ai'
+        ? 'AI Smart Reconstruct (tables, headings & equations)'
+        : engineUsed === 'layout'
+          ? 'Layout-Preserved Word (headings, tables & pages)'
+          : pagesHeader
+            ? `${pagesHeader} page${pagesHeader === '1' ? '' : 's'} · A4 PDF`
+            : cfg.label;
+    const srcLabel = files.length > 1 ? `${files.length} photos` : files[0].name;
+
     appendChat(
       'bibble',
-      `Yip-a-loo! Converted **${file.name}** using **${cfg.label}** — your file **${outName}** (${sizeKb} KB) is ready below!`,
+      `Yip-a-loo! Converted **${srcLabel}** using **${cfg.label}** — your formatted file **${outName}** (${sizeKb} KB) is ready below!`,
       'celebrate',
       {
         fxKey: 'berry',
         noActions: true,
-        downloadCard: { url: dlUrl, filename: outName, meta: `${cfg.label} · ${sizeKb} KB` },
+        downloadCard: { url: dlUrl, filename: outName, meta: `${engineNote} · ${sizeKb} KB` },
       }
     );
-    // Also trigger immediate browser download for convenience
     const autoA = document.createElement('a');
     autoA.href = dlUrl;
     autoA.download = outName;
@@ -3670,34 +3824,51 @@ async function runBibbleConverterTool(toolKey, file) {
     showToast(`Downloaded ${outName}!`);
   } catch (err) {
     thinkingEl.remove();
-    appendChat('bibble', `Hmp-hmp! ${err?.message || 'Conversion failed.'}`, 'panic', {
+    const msg = err?.name === 'AbortError' ? 'Conversion timed out. Try a smaller file or Layout mode.' : err?.message || 'Conversion failed.';
+    appendChat('bibble', `Hmp-hmp! ${msg}`, 'panic', {
       fxKey: 'side_eye',
       noActions: true,
     });
+  } finally {
+    clearTimeout(tId);
+    chatBusy = false;
+    if (sendBtn) sendBtn.disabled = false;
   }
 }
 
-async function exportTextToPdf(text, title = 'StudyBibble Answer') {
+async function exportTextToDocument(format, text, title = 'StudyBibble Answer') {
+  const isDocx = format === 'docx';
+  const url = isDocx ? '/api/tools/text-to-docx' : '/api/tools/text-to-pdf';
+  const expectMime = isDocx ? 'wordprocessingml' : 'application/pdf';
+  const fallbackName = isDocx ? 'studybibble-notes.docx' : 'studybibble-notes.pdf';
   try {
-    showToast('Building clean PDF...');
-    const res = await fetch('/api/tools/text-to-pdf', {
+    showToast(isDocx ? 'Building formatted Word (.docx)...' : 'Building clean PDF...');
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title, text }),
     });
+    const cType = String(res.headers.get('Content-Type') || '').toLowerCase();
     if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      throw new Error(errJson?.error || 'Could not generate PDF.');
+      const errJson = cType.includes('json') ? await res.json().catch(() => ({})) : {};
+      throw new Error(errJson?.error || `Could not generate ${isDocx ? 'Word document' : 'PDF'}.`);
+    }
+    if (cType.includes('text/html') || !cType.includes(expectMime)) {
+      throw new Error('Export requires the StudyBibble server (unavailable on static-only hosting).');
     }
     const blob = await res.blob();
-    const outName = res.headers.get('X-Converted-Filename') || 'studybibble-notes.pdf';
+    const outName = res.headers.get('X-Converted-Filename') || fallbackName;
     triggerBlobDownload(blob, outName);
     playFx('berry');
     showToast(`Downloaded ${outName}!`);
   } catch (err) {
-    showToast(err?.message || 'Could not build PDF.');
+    showToast(err?.message || 'Could not build document.');
     playFx('side_eye');
   }
+}
+
+async function exportTextToPdf(text, title = 'StudyBibble Answer') {
+  return exportTextToDocument('pdf', text, title);
 }
 
 let pendingToolMode = null;
@@ -3716,36 +3887,38 @@ chatToolsPopover?.querySelectorAll('[data-chat-tool]').forEach((btn) => {
     const tool = btn.dataset.chatTool;
     chatToolsPopover.classList.add('hidden');
     playFx('tap');
-    if (tool === 'reply-to-pdf') {
+    if (tool === 'reply-to-pdf' || tool === 'reply-to-docx') {
       const lastModel = [...chatHistory].reverse().find((m) => m.role === 'model' && m.text);
       if (!lastModel) {
-        showToast('Ask Bibble a question first to export the answer as PDF!');
+        showToast('Ask Bibble a question first to export the answer!');
         return;
       }
-      await exportTextToPdf(lastModel.text, lastUserPromptText || 'StudyBibble Notes');
+      await exportTextToDocument(tool === 'reply-to-docx' ? 'docx' : 'pdf', lastModel.text, lastUserPromptText || 'StudyBibble Notes');
       return;
     }
     pendingToolMode = tool;
     if (chatToolFileInput) {
+      chatToolFileInput.multiple = tool === 'image-to-pdf';
       chatToolFileInput.accept =
         tool === 'docx-to-pdf'
           ? '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-          : tool === 'pdf-to-docx'
+          : tool === 'pdf-to-docx' || tool === 'pdf-to-docx-ai'
             ? '.pdf,application/pdf'
-            : 'image/png,image/jpeg';
+            : 'image/png,image/jpeg,image/webp';
       chatToolFileInput.click();
     }
   });
 });
 
 chatToolFileInput?.addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
+  const picked = Array.from(e.target.files || []);
   e.target.value = '';
   const tool = pendingToolMode;
   pendingToolMode = null;
-  if (!file || !tool) return;
-  appendChat('user', `Convert ${file.name} (${tool.replace(/-/g, ' ')})`, 'welcome');
-  await runBibbleConverterTool(tool, file);
+  if (!picked.length || !tool) return;
+  const desc = picked.length > 1 ? `${picked.length} photos` : picked[0].name;
+  appendChat('user', `Convert ${desc} (${tool.replace(/-/g, ' ')})`, 'welcome');
+  await runBibbleConverterTool(tool, tool === 'image-to-pdf' ? picked : picked[0]);
 });
 
 document.getElementById('chatAttachBtn').addEventListener('click', () => {
@@ -3798,7 +3971,7 @@ document.getElementById('cameraFallbackBtn').addEventListener('click', () => {
   stopCameraStream();
   document.getElementById('chatCameraInput').click();
 });
-document.getElementById('cameraSnapBtn').addEventListener('click', () => {
+document.getElementById('cameraSnapBtn').addEventListener('click', async () => {
   const vid = document.getElementById('cameraVideo');
   if (!vid || !vid.videoWidth) return;
   const maxDim = 1600;
@@ -3808,17 +3981,21 @@ document.getElementById('cameraSnapBtn').addEventListener('click', () => {
   canvas.height = Math.max(1, Math.round(vid.videoHeight * scale));
   canvas.getContext('2d').drawImage(vid, 0, 0, canvas.width, canvas.height);
   const jpegUrl = canvas.toDataURL('image/jpeg', 0.88);
+  const fname = `camera-${new Date().toTimeString().slice(0, 5).replace(':', '')}.jpg`;
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+  const rawFile = blob ? new File([blob], fname, { type: 'image/jpeg' }) : null;
   stopCameraStream();
   pendingChatAttachment = {
     kind: 'image',
-    name: `camera-${new Date().toTimeString().slice(0, 5).replace(':', '')}.jpg`,
+    name: fname,
     mimeType: 'image/jpeg',
     base64: jpegUrl.split(',')[1] || '',
     previewUrl: jpegUrl,
+    rawFile,
   };
   renderChatAttachmentPreview();
   playFx('berry', document.getElementById('chatCameraBtn'));
-  showToast('Photo snapped! Ask Bibble to solve or explain it.');
+  showToast('Photo snapped! Ask Bibble to solve it or say "convert to PDF".');
   document.getElementById('chatInput')?.focus();
 });
 
@@ -3928,7 +4105,15 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
         saveBtn.innerHTML = `${iconSvg('check', 12)}<span>Saved</span>`;
         playFx('berry', saveBtn);
         renderSavedAiCards();
-        showToast('Saved to Progress → Bibble flashcards!');
+        showToast('Saved to Practice → Smart Flashcards!');
+      });
+
+      const docxBtn = document.createElement('button');
+      docxBtn.type = 'button';
+      docxBtn.className = 'chat-mini-btn';
+      docxBtn.innerHTML = `${iconSvg('book', 12)}<span>Word</span>`;
+      docxBtn.addEventListener('click', () => {
+        exportTextToDocument('docx', text || bubble.innerText || '', String(promptQ).slice(0, 80) || 'StudyBibble Answer');
       });
 
       const pdfBtn = document.createElement('button');
@@ -3936,11 +4121,10 @@ function appendChat(sender, text, moodKey = 'welcome', opts = {}) {
       pdfBtn.className = 'chat-mini-btn';
       pdfBtn.innerHTML = `${iconSvg('fileText', 12)}<span>PDF</span>`;
       pdfBtn.addEventListener('click', () => {
-        const plain = bubble.innerText || text;
-        exportTextToPdf(plain, String(promptQ).slice(0, 80) || 'StudyBibble Answer');
+        exportTextToPdf(text || bubble.innerText || '', String(promptQ).slice(0, 80) || 'StudyBibble Answer');
       });
 
-      actions.append(copyBtn, saveBtn, pdfBtn);
+      actions.append(copyBtn, saveBtn, docxBtn, pdfBtn);
       wrap.appendChild(actions);
     }
   }
@@ -4115,26 +4299,35 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
   appendChat('user', trimmed, 'welcome', { attachment: att });
   recordActivityToday(progress);
 
-  // Natural-language built-in Bibble Converter Tools!
-  const wantsPdf = /\b(to pdf|as pdf|into pdf|make pdf|convert.*pdf|export.*pdf)\b/i.test(q);
-  const wantsWord = /\b(to word|to docx|as docx|into word|convert.*word|convert.*docx)\b/i.test(q);
+  // Natural-language built-in Bibble Document Studio triggers (avoid hijacking "how do I..." questions)
+  const isHowQuestion = /^(how|why|what|can you explain|summarize|explain)\b/i.test(q);
+  const wantsPdf = !isHowQuestion && /\b(to pdf|as pdf|into pdf|make pdf|convert.*pdf|export.*pdf)\b/i.test(q);
+  const wantsWord = !isHowQuestion && /\b(to word|to docx|as docx|into word|convert.*word|convert.*docx|export.*word|export.*docx)\b/i.test(q);
+  const wantsAiWord = /\b(ai|ocr|smart|scan|scanned|rich|table|equation)\b/i.test(q);
   if (att?.rawFile && wantsPdf && /\.docx$/i.test(att.name || '')) {
     await runBibbleConverterTool('docx-to-pdf', att.rawFile);
     return;
   }
   if (att?.rawFile && wantsWord && /\.pdf$/i.test(att.name || '')) {
-    await runBibbleConverterTool('pdf-to-docx', att.rawFile);
+    await runBibbleConverterTool(wantsAiWord ? 'pdf-to-docx-ai' : 'pdf-to-docx', att.rawFile);
     return;
   }
   if (att?.rawFile && wantsPdf && att.kind === 'image') {
     await runBibbleConverterTool('image-to-pdf', att.rawFile);
     return;
   }
-  if (!att && (/\b(word to pdf|docx to pdf|convert word|pdf to word|convert pdf)\b/i.test(q))) {
+  if (!att && /\b(export|save|convert).*(reply|answer).*(word|docx)\b/i.test(q)) {
+    const lastModel = [...chatHistory].reverse().find((m) => m.role === 'model' && m.text);
+    if (lastModel) {
+      await exportTextToDocument('docx', lastModel.text, lastUserPromptText || 'StudyBibble Notes');
+      return;
+    }
+  }
+  if (!att && !isHowQuestion && /\b(word to pdf|docx to pdf|convert word|pdf to word|convert pdf)\b/i.test(q)) {
     chatToolsPopover?.classList.remove('hidden');
     appendChat(
       'bibble',
-      'Yip-a-loo! I opened **Bibble Quick Tools** right below! Pick **Word → PDF**, **PDF → Word**, or **Photo → PDF** (or attach your file and say *"convert to PDF"*).',
+      'Yip-a-loo! I opened **Bibble Document Studio** right below! Choose **PDF → Word** (Layout or AI Smart OCR), **Word → PDF**, **Photos → PDF**, or **Reply → Word / PDF**.',
       'celebrate',
       { fxKey: 'berry', noActions: true }
     );
@@ -4171,18 +4364,17 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
     sendBtn.disabled = true;
     playFx('curious');
     const thinkingEl = appendThinkingRow();
+    const ctrl = new AbortController();
+    const tId = setTimeout(() => ctrl.abort(), 30000);
 
     try {
       const ctx = buildBibbleContext();
-      const ctrl = new AbortController();
-      const tId = setTimeout(() => ctrl.abort(), 30000);
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: ctrl.signal,
         body: JSON.stringify({ messages: chatHistory, context: ctx }),
       });
-      clearTimeout(tId);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Could not reach Bibble AI right now.');
 
@@ -4196,15 +4388,14 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
       chatHistory.push({ role: 'model', text: reply, mood: sprite });
       appendChat('bibble', reply, sprite, { fxKey: fx, questionText: trimmed });
       persistActiveChatSession(true);
-      chatBusy = false;
-      sendBtn.disabled = false;
       return;
     } catch (err) {
       thinkingEl.remove();
-      chatBusy = false;
-      sendBtn.disabled = false;
+      // Pop failed user turn so stale base64 attachments or unpaired turns don't pollute future requests
+      chatHistory.pop();
       const localFallback = !att ? tryLocalBibbleSolver(trimmed) : null;
       if (localFallback) {
+        chatHistory.push({ role: 'user', text: trimmed });
         chatHistory.push({ role: 'model', text: localFallback.text, mood: localFallback.mood });
         appendChat('bibble', localFallback.text, localFallback.mood, { questionText: trimmed });
         persistActiveChatSession(true);
@@ -4215,6 +4406,10 @@ async function solveBibblePrompt(raw, attachedOverride = null) {
         noActions: true,
       });
       return;
+    } finally {
+      clearTimeout(tId);
+      chatBusy = false;
+      sendBtn.disabled = false;
     }
   }
 
@@ -4429,16 +4624,20 @@ practiceModesCtrl = createPracticeModesController({
   getUserReviewers: () => savedReviewers,
   getMissedQuestions: () => missedQuizItems,
   addMissedQuestion: (q) => {
-    if (q && !missedQuizItems.some((m) => m.q === q.q)) missedQuizItems.push(q);
+    if (q && !missedQuizItems.some((m) => m.q === q.q)) {
+      missedQuizItems.push(q);
+      persistMissedItems();
+    }
   },
   removeMissedQuestion: (qText) => {
     missedQuizItems = missedQuizItems.filter((m) => m.q !== qText);
+    persistMissedItems();
   },
   playFx,
   awardXp,
   showToast,
   onStatsChanged: () => {
-    masteredSet = new Set(progress.masteredCards || []);
+    syncMasteredSetFromProgress();
     syncLevelAndBadgesUi();
   },
 });
@@ -4449,7 +4648,7 @@ virtualLabCtrl = createVirtualLabController({
   awardXp,
   showToast,
   openSimViewer: (title, url) => openSimulation({ title, url }, 'lab'),
-  openCalculator: (id) => openCalculator(id),
+  openCalculator: (id, prefillValues = null) => openCalculator(id, true, prefillValues),
   navigateTo,
   onStatsChanged: () => syncLevelAndBadgesUi(),
 });
@@ -4485,6 +4684,7 @@ globalSearchCtrl = createGlobalSearchController({
       practiceModesCtrl.setSubjectFilter(p.subj || 'ALL');
       navigateTo('practice');
     } else if (p.kind === 'formula') {
+      formulaTermFilter = p.term || 'all';
       toolsSearchQuery = p.query || '';
       const tInput = document.getElementById('toolsSearch');
       if (tInput) tInput.value = toolsSearchQuery;
