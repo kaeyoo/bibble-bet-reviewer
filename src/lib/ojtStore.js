@@ -116,10 +116,11 @@ export function sanitizeOjtState(raw = {}) {
       startDate: String(prof.startDate || '').slice(0, 16),
       weeklyTargetHrs: Math.max(8, Math.min(60, Math.round(Number(prof.weeklyTargetHrs) || 40))),
     },
-    applications: Array.isArray(raw.applications) ? raw.applications.slice(0, 40) : [],
-    dtrLogs: Array.isArray(raw.dtrLogs) ? raw.dtrLogs.slice(0, 150) : [],
+    applications: Array.isArray(raw.applications) ? raw.applications.slice(0, 60) : [],
+    dtrLogs: Array.isArray(raw.dtrLogs) ? raw.dtrLogs.slice(0, 400) : [],
     activeClockIn: activeClock,
-    journals: Array.isArray(raw.journals) ? raw.journals.slice(0, 150) : [],
+    journals: Array.isArray(raw.journals) ? raw.journals.slice(0, 400) : [],
+    deletedIds: Array.isArray(raw.deletedIds) ? [...new Set(raw.deletedIds.map(String))].slice(-200) : [],
     docs,
     _cloudUpdatedAt: Number(raw._cloudUpdatedAt) || 0,
     updatedAt: Number(raw.updatedAt) || def.updatedAt,
@@ -152,11 +153,12 @@ export function mergeCloudOjt(localState, cloudData) {
   if (!cloudData || typeof cloudData !== 'object') return localState;
   const loc = sanitizeOjtState(localState);
   const cld = sanitizeOjtState(cloudData);
+  const deletedSet = new Set([...(loc.deletedIds || []), ...(cld.deletedIds || [])]);
 
   const mergeById = (a, b, maxLen) => {
     const map = new Map();
     [...(b || []), ...(a || [])].forEach((item) => {
-      if (!item || !item.id) return;
+      if (!item || !item.id || deletedSet.has(String(item.id))) return;
       const prev = map.get(item.id);
       if (!prev || (Number(item.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
         map.set(item.id, item);
@@ -193,10 +195,11 @@ export function mergeCloudOjt(localState, cloudData) {
       startDate: pPrimary.startDate || pFallback.startDate || '',
       weeklyTargetHrs: pPrimary.weeklyTargetHrs || pFallback.weeklyTargetHrs || 40,
     },
-    applications: mergeById(loc.applications, cld.applications, 40),
-    dtrLogs: mergeById(loc.dtrLogs, cld.dtrLogs, 150).sort((x, y) => String(y.date).localeCompare(String(x.date))),
+    applications: mergeById(loc.applications, cld.applications, 60),
+    dtrLogs: mergeById(loc.dtrLogs, cld.dtrLogs, 400).sort((x, y) => String(y.date).localeCompare(String(x.date))),
     activeClockIn: loc.activeClockIn || cld.activeClockIn || null,
-    journals: mergeById(loc.journals, cld.journals, 150).sort((x, y) => String(y.date).localeCompare(String(x.date))),
+    journals: mergeById(loc.journals, cld.journals, 400).sort((x, y) => String(y.date).localeCompare(String(x.date))),
+    deletedIds: [...deletedSet].slice(-200),
     docs: mergedDocs,
     _cloudUpdatedAt: Math.max(loc._cloudUpdatedAt || 0, Number(cloudData.updatedAt) || 0),
     updatedAt: Math.max(loc.updatedAt || 0, Number(cloudData.updatedAt) || 0),

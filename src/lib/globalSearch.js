@@ -752,6 +752,14 @@ export function createGlobalSearchController({
     input?.blur();
   });
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen) {
+      e.preventDefault();
+      close();
+      input?.blur();
+    }
+  });
+
   termSelect?.addEventListener('change', () => {
     termFilter = termSelect.value;
     subjFilter = 'all';

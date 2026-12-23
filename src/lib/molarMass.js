@@ -111,7 +111,9 @@ export function computeMolarMass(formulaRaw) {
     return { element: el, count, atomicWeight: ATOMIC_WEIGHTS[el], mass };
   });
 
-  if (!(molarMass > 0)) throw new Error('Calculated molar mass must be positive.');
+  if (!Number.isFinite(molarMass) || !(molarMass > 0)) {
+    throw new Error('Formula molar mass is out of valid finite range — check subscripts.');
+  }
 
   breakdown.forEach((b) => {
     b.percent = (b.mass / molarMass) * 100;

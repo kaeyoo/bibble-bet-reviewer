@@ -16,6 +16,13 @@ const DIXON_Q_95 = {
   10: 0.466,
 };
 
+function parseStrictNumber(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return NaN;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 function solveExactWeakAcidH(c0, ka) {
   // Exact cubic [H+]^3 + Ka[H+]^2 - (Ka*C0 + Kw)[H+] - Ka*Kw = 0 via Newton-Raphson
   // Accurately handles dilute weak acids where water autoionization (Kw = 1e-14) matters.
@@ -148,14 +155,15 @@ export const CALCULATOR_CATALOG = [
           breakdown: bd,
         };
       }
-      const c0 = parseFloat(v.c0);
-      const ka = parseFloat(v.ka);
+      const c0 = parseStrictNumber(v.c0);
+      const ka = parseStrictNumber(v.ka);
       if (!(c0 > 0) || !(ka > 0)) {
-        throw new Error('Molarity C₀ and Ka must be greater than zero.');
+        throw new Error('Molarity C₀ and Ka must be valid positive numbers (e.g. 1.8e-5).');
       }
       const h = solveExactWeakAcidH(c0, ka);
       const ph = -Math.log10(h);
-      const pct = Math.min(100, (h / c0) * 100).toFixed(2);
+      const alpha = ka / (ka + h);
+      const pct = Math.min(100, alpha * 100).toFixed(2);
       return {
         bigNum: ph.toFixed(2),
         bigUnit: 'pH',
@@ -470,13 +478,13 @@ export const CALCULATOR_CATALOG = [
     },
     solve: (v, mode) => {
       if (mode === 'nernst') {
-        const e0 = parseFloat(v.e0);
-        const n = parseInt(v.n, 10);
-        const q = parseFloat(v.q);
-        const tc = parseFloat(v.tc);
+        const e0 = parseStrictNumber(v.e0);
+        const n = parseStrictNumber(v.n);
+        const q = parseStrictNumber(v.q);
+        const tc = parseStrictNumber(v.tc);
         const tk = tc + 273.15;
-        if (!Number.isFinite(e0) || !(n >= 1) || !(q > 0) || !(tk > 0)) {
-          throw new Error('Ensure valid E°, integer n ≥ 1, Q > 0, and T > -273.15 °C.');
+        if (!Number.isFinite(e0) || !Number.isInteger(n) || !(n >= 1) || !(q > 0) || !(tk > 0)) {
+          throw new Error('Ensure valid E°, whole integer n ≥ 1, Q > 0, and T > -273.15 °C.');
         }
         const R = 8.314462618;
         const F = 96485.33212;
@@ -566,17 +574,28 @@ export const CALCULATOR_CATALOG = [
       { id: 'x2', label: 'Upper limit x₂', type: 'number', value: '2', unit: 'x₂' },
     ],
     solve: (v) => {
-      const a = parseFloat(v.a) || 0;
-      const b = parseFloat(v.b) || 0;
-      const c = parseFloat(v.c) || 0;
-      const d = parseFloat(v.d) || 0;
-      const x = parseFloat(v.x) || 0;
-      const x1 = parseFloat(v.x1) || 0;
-      const x2 = parseFloat(v.x2) || 0;
+      const rawFields = [v.a, v.b, v.c, v.d, v.x, v.x1, v.x2];
+      if (rawFields.every((val) => String(val ?? '').trim() === '')) {
+        throw new Error('Enter polynomial coefficients (a, b, c, d) and evaluation point x₀.');
+      }
+      const parseOpt = (val) => (String(val ?? '').trim() === '' ? 0 : parseStrictNumber(val));
+      const a = parseOpt(v.a);
+      const b = parseOpt(v.b);
+      const c = parseOpt(v.c);
+      const d = parseOpt(v.d);
+      const x = parseOpt(v.x);
+      const x1 = parseOpt(v.x1);
+      const x2 = parseOpt(v.x2);
+      if ([a, b, c, d, x, x1, x2].some((n) => !Number.isFinite(n))) {
+        throw new Error('All calculus coefficients and limits must be valid finite numbers.');
+      }
       const df = 3 * a * x * x + 2 * b * x + c;
       const d2f = 6 * a * x + 2 * b;
       const F = (t) => (a / 4) * t ** 4 + (b / 3) * t ** 3 + (c / 2) * t ** 2 + d * t;
       const area = F(x2) - F(x1);
+      if (!Number.isFinite(df) || !Number.isFinite(d2f) || !Number.isFinite(area)) {
+        throw new Error('Result overflows finite numeric range — use smaller values.');
+      }
       return {
         bigNum: df.toFixed(2),
         bigUnit: `f'(${x})`,
@@ -887,27 +906,35 @@ export const CALCULATOR_CATALOG = [
           ],
         };
       }
-      const m = parseFloat(v.m);
-      const cp = parseFloat(v.cp);
-      const t1 = parseFloat(v.t1);
-      const t2 = parseFloat(v.t2);
-      const lam = parseFloat(v.lam) || 0;
-      if (!(m > 0) || !(cp > 0) || Number.isNaN(t1) || Number.isNaN(t2)) {
-        throw new Error('Enter positive mass m, specific heat Cₚ, and valid T₁, T₂.');
+      const m = parseStrictNumber(v.m);
+      const cp = parseStrictNumber(v.cp);
+      const t1 = parseStrictNumber(v.t1);
+      const t2 = parseStrictNumber(v.t2);
+      const lamRaw = String(v.lam ?? '').trim();
+      const lam = lamRaw === '' ? 0 : parseStrictNumber(lamRaw);
+      if (!(m > 0) || !(cp > 0) || !Number.isFinite(t1) || !Number.isFinite(t2) || !Number.isFinite(lam)) {
+        throw new Error('Enter positive mass m, specific heat Cₚ, and valid finite T₁, T₂, λ.');
+      }
+      if (t1 < -273.15 || t2 < -273.15) {
+        throw new Error('Temperatures T₁ and T₂ must be at or above absolute zero (−273.15 °C).');
       }
       const dT = t2 - t1;
       const qSens = m * cp * dT;
       const qLat = m * lam;
       const qTot = qSens + qLat;
+      const bd = [
+        `ΔT = ${dT.toFixed(2)} K`,
+        `Q_sensible = ${qSens.toFixed(2)} kJ`,
+        `Q_latent = ${qLat.toFixed(2)} kJ`,
+      ];
+      if (dT < 0 && lam > 0) {
+        bd.push('Note: Cooling (ΔT < 0) with positive λ — use negative λ for condensation/freezing');
+      }
       return {
         bigNum: `${qTot.toFixed(2)} kJ`,
         bigUnit: '(or kW if kg/s)',
         equation: `Q = ${qSens.toFixed(2)} (sensible) + ${qLat.toFixed(2)} (latent) = ${qTot.toFixed(2)} kJ`,
-        breakdown: [
-          `ΔT = ${dT.toFixed(2)} K`,
-          `Q_sensible = ${qSens.toFixed(2)} kJ`,
-          `Q_latent = ${qLat.toFixed(2)} kJ`,
-        ],
+        breakdown: bd,
       };
     },
   },
@@ -968,14 +995,19 @@ export const CALCULATOR_CATALOG = [
           ],
         };
       }
-      const rho = parseFloat(v.rho);
-      const vel = parseFloat(v.vel);
-      const D = parseFloat(v.diam);
-      const mu = parseFloat(v.mu);
-      const L = parseFloat(v.len);
-      const epsM = (parseFloat(v.eps) || 0) / 1000;
-      if (!(rho > 0) || !(vel > 0) || !(D > 0) || !(mu > 0) || !(L >= 0)) {
-        throw new Error('Enter positive ρ, v, D, μ and L ≥ 0.');
+      const rho = parseStrictNumber(v.rho);
+      const vel = parseStrictNumber(v.vel);
+      const D = parseStrictNumber(v.diam);
+      const mu = parseStrictNumber(v.mu);
+      const L = parseStrictNumber(v.len);
+      const epsRaw = String(v.eps ?? '').trim();
+      const epsMm = epsRaw === '' ? 0 : parseStrictNumber(epsRaw);
+      const epsM = epsMm / 1000;
+      if (!(rho > 0) || !(vel > 0) || !(D > 0) || !(mu > 0) || !(L >= 0) || !(epsMm >= 0)) {
+        throw new Error('Enter positive ρ, v, D, μ and non-negative L ≥ 0, roughness ε ≥ 0.');
+      }
+      if (epsM / D >= 0.5) {
+        throw new Error('Relative roughness ε/D must be < 0.5 (check pipe ID in meters vs ε in mm).');
       }
       const Re = (rho * vel * D) / mu;
       const regime = Re < 2100 ? 'Laminar' : Re <= 4000 ? 'Transitional' : 'Turbulent';
@@ -989,16 +1021,20 @@ export const CALCULATOR_CATALOG = [
       }
       const hf = f * (L / D) * ((vel * vel) / (2 * 9.81));
       const dP = rho * 9.81 * hf;
+      const bd = [
+        `Flow Regime: ${regime}`,
+        `Darcy Friction Factor f = ${f.toFixed(4)}`,
+        `Friction Head Loss h_f = ${hf.toFixed(2)} m`,
+        `Pressure Drop ΔP = ${(dP / 1000).toFixed(2)} kPa`,
+      ];
+      if (Re >= 2100 && Re <= 4000) {
+        bd.push('Note: Transitional zone (2100–4000) — Haaland f is an upper-bound turbulent estimate');
+      }
       return {
         bigNum: Re >= 10000 ? Re.toExponential(3) : Re.toFixed(0),
         bigUnit: `Re (${regime})`,
         equation: `f_Darcy = ${f.toFixed(4)}  ·  h_f = ${hf.toFixed(2)} m  ·  ΔP = ${(dP / 1000).toFixed(2)} kPa`,
-        breakdown: [
-          `Flow Regime: ${regime}`,
-          `Darcy Friction Factor f = ${f.toFixed(4)}`,
-          `Friction Head Loss h_f = ${hf.toFixed(2)} m`,
-          `Pressure Drop ΔP = ${(dP / 1000).toFixed(2)} kPa`,
-        ],
+        breakdown: bd,
       };
     },
   },
@@ -1058,12 +1094,18 @@ export const CALCULATOR_CATALOG = [
           ],
         };
       }
-      const thin = parseFloat(v.thin);
-      const thout = parseFloat(v.thout);
-      const tcin = parseFloat(v.tcin);
-      const tcout = parseFloat(v.tcout);
-      const qKw = parseFloat(v.qKw);
-      const U = parseFloat(v.U);
+      const thin = parseStrictNumber(v.thin);
+      const thout = parseStrictNumber(v.thout);
+      const tcin = parseStrictNumber(v.tcin);
+      const tcout = parseStrictNumber(v.tcout);
+      const qKw = parseStrictNumber(v.qKw);
+      const U = parseStrictNumber(v.U);
+      if ([thin, thout, tcin, tcout].some((n) => !Number.isFinite(n))) {
+        throw new Error('Enter valid finite inlet and outlet temperatures.');
+      }
+      if (thin < thout || tcout < tcin) {
+        throw new Error('1st-Law violation: Hot stream must cool (T_h,in ≥ T_h,out) and cold stream must heat (T_c,out ≥ T_c,in).');
+      }
       const dT1 = thin - tcout;
       const dT2 = thout - tcin;
       if (!(dT1 > 0) || !(dT2 > 0)) {
@@ -1117,13 +1159,14 @@ export const CALCULATOR_CATALOG = [
     ],
     solve: (v, mode) => {
       if (mode === 'step') {
-        const K = parseFloat(v.K);
-        const tau = parseFloat(v.tau);
-        const M = parseFloat(v.M);
-        const t = parseFloat(v.t);
-        const zeta = parseFloat(v.zeta) || 0;
-        if (!(tau > 0) || !(t >= 0) || Number.isNaN(K) || Number.isNaN(M)) {
-          throw new Error('Enter τ > 0, t ≥ 0, and valid K and M.');
+        const K = parseStrictNumber(v.K);
+        const tau = parseStrictNumber(v.tau);
+        const M = parseStrictNumber(v.M);
+        const t = parseStrictNumber(v.t);
+        const zetaRaw = String(v.zeta ?? '').trim();
+        const zeta = zetaRaw === '' ? 0 : parseStrictNumber(zetaRaw);
+        if (!(tau > 0) || !(t >= 0) || !Number.isFinite(K) || !Number.isFinite(M) || !Number.isFinite(zeta) || zeta < 0) {
+          throw new Error('Enter τ > 0, t ≥ 0, ζ ≥ 0, and valid finite K and M.');
         }
         const yFinal = K * M;
         const y1 = yFinal * (1 - Math.exp(-t / tau));
@@ -1133,9 +1176,19 @@ export const CALCULATOR_CATALOG = [
           `Settling (~95% at 3τ) = ${(3 * tau).toFixed(2)} min`,
         ];
         if (zeta > 0 && zeta < 1) {
-          const os = Math.exp((-Math.PI * zeta) / Math.sqrt(1 - zeta * zeta)) * 100;
-          const tp = (Math.PI * tau) / Math.sqrt(1 - zeta * zeta);
+          const sq = Math.sqrt(1 - zeta * zeta);
+          const phi = Math.atan2(sq, zeta);
+          const y2 = yFinal * (1 - (Math.exp((-zeta * t) / tau) / sq) * Math.sin((sq * t) / tau + phi));
+          const pct2 = yFinal !== 0 ? (y2 / yFinal) * 100 : 0;
+          const os = Math.exp((-Math.PI * zeta) / sq) * 100;
+          const tp = (Math.PI * tau) / sq;
           extra.push(`2nd-Order (ζ=${zeta}): Underdamped · Overshoot = ${os.toFixed(1)}% · Peak t_p = ${tp.toFixed(2)} min`);
+          return {
+            bigNum: y2.toFixed(3),
+            bigUnit: `2nd-order (${pct2.toFixed(1)}% of final)`,
+            equation: `y_final = K·M = ${yFinal.toFixed(3)}  |  2nd-order y(${t}) = ${y2.toFixed(3)} (ζ=${zeta})`,
+            breakdown: extra,
+          };
         } else if (zeta >= 1) {
           extra.push(`2nd-Order (ζ=${zeta}): ${zeta === 1 ? 'Critically damped (fastest non-oscillatory)' : 'Overdamped (no overshoot)'}`);
         }
@@ -1277,13 +1330,15 @@ export const CALCULATOR_CATALOG = [
     ],
     solve: (v, mode) => {
       if (mode === 'tero') {
-        const op = parseFloat(v.opHrs);
-        const n = parseFloat(v.fails);
-        const down = parseFloat(v.downHrs);
-        const pq = (parseFloat(v.perf) || 100) / 100;
-        if (!(op > 0) || !(n > 0) || !(down >= 0)) {
-          throw new Error('Enter operating hours > 0, failures > 0, and downtime ≥ 0.');
+        const op = parseStrictNumber(v.opHrs);
+        const n = parseStrictNumber(v.fails);
+        const down = parseStrictNumber(v.downHrs);
+        const perfRaw = String(v.perf ?? '').trim();
+        const perfPct = perfRaw === '' ? 100 : parseStrictNumber(perfRaw);
+        if (!(op > 0) || !(n > 0) || !(down >= 0) || !Number.isFinite(perfPct) || perfPct < 0 || perfPct > 100) {
+          throw new Error('Enter operating hours > 0, failures > 0, downtime ≥ 0, and Performance × Quality between 0 and 100%.');
         }
+        const pq = perfPct / 100;
         const mtbf = op / n;
         const mttr = down / n;
         const avail = mtbf / (mtbf + mttr);
@@ -1300,26 +1355,30 @@ export const CALCULATOR_CATALOG = [
         };
       }
       if (mode === 'boiler') {
-        const ms = parseFloat(v.ms);
-        const hs = parseFloat(v.hs);
-        const hf = parseFloat(v.hf);
-        const mf = parseFloat(v.mf);
-        const hhv = parseFloat(v.hhv);
-        if (!(ms > 0) || !(mf > 0) || !(hhv > 0) || !(hs > hf)) {
-          throw new Error('Check positive steam/fuel rates, HHV > 0, and h_s > h_f.');
+        const ms = parseStrictNumber(v.ms);
+        const hs = parseStrictNumber(v.hs);
+        const hf = parseStrictNumber(v.hf);
+        const mf = parseStrictNumber(v.mf);
+        const hhv = parseStrictNumber(v.hhv);
+        if (!(ms > 0) || !(mf > 0) || !(hhv > 0) || !Number.isFinite(hs) || !Number.isFinite(hf) || !(hs > hf) || hf < 0) {
+          throw new Error('Check positive steam/fuel rates, HHV > 0, and h_s > h_f ≥ 0.');
         }
         const qOut = ms * (hs - hf);
         const qIn = mf * hhv;
         const eff = (qOut / qIn) * 100;
+        const bd = [
+          `Steam Duty = ${(qOut / 3600).toFixed(1)} kW`,
+          `Fuel Heat Input = ${(qIn / 3600).toFixed(1)} kW`,
+          `Evaporation Ratio = ${(ms / mf).toFixed(2)} kg steam / kg fuel`,
+        ];
+        if (eff > 100) {
+          bd.push('Warning: η > 100% violates 1st Law — verify steam/fuel rates and HHV');
+        }
         return {
           bigNum: `${eff.toFixed(2)}%`,
           bigUnit: 'Boiler Efficiency η',
           equation: `η = [${ms}×(${hs}−${hf})] / (${mf}×${hhv}) = ${eff.toFixed(2)}%`,
-          breakdown: [
-            `Steam Duty = ${(qOut / 3600).toFixed(1)} kW`,
-            `Fuel Heat Input = ${(qIn / 3600).toFixed(1)} kW`,
-            `Evaporation Ratio = ${(ms / mf).toFixed(2)} kg steam / kg fuel`,
-          ],
+          breakdown: bd,
         };
       }
       const doi = parseFloat(v.doi);
@@ -1391,9 +1450,9 @@ export const CALCULATOR_CATALOG = [
       { label: '100 °C → °F & K', mode: 'temp', values: { val: '100', unit: 'C' } },
     ],
     solve: (v, mode = 'pressure') => {
-      const x = parseFloat(v.val);
+      const x = parseStrictNumber(v.val);
       const u = String(v.unit || '').trim().toLowerCase().replace(/\s+/g, '');
-      if (Number.isNaN(x)) throw new Error('Enter a valid numeric value to convert.');
+      if (!Number.isFinite(x)) throw new Error('Enter a valid finite numeric value to convert.');
 
       if (mode === 'temp') {
         let c;
@@ -1414,24 +1473,29 @@ export const CALCULATOR_CATALOG = [
         };
       }
 
-      if (x < 0) throw new Error('Enter a non-negative physical magnitude.');
-
       if (mode === 'pressure') {
-        const toKpa = { kpa: 1, pa: 0.001, bar: 100, atm: 101.325, psi: 6.894757, psig: 6.894757, mmhg: 0.13332237, torr: 0.13332237 };
-        if (!(u in toKpa)) throw new Error('Use pressure unit: bar, atm, kPa, Pa, psi, or mmHg.');
-        const kpa = x * toKpa[u];
+        const isGauge = u === 'psig' || u === 'barg';
+        const toKpa = { kpa: 1, pa: 0.001, bar: 100, barg: 100, atm: 101.325, psi: 6.894757, psia: 6.894757, psig: 6.894757, mmhg: 0.13332237, torr: 0.13332237 };
+        if (!(u in toKpa)) throw new Error('Use pressure unit: bar, barg, atm, kPa, Pa, psi, psia, psig, or mmHg.');
+        const kpa = isGauge ? x * toKpa[u] + 101.325 : x * toKpa[u];
+        if (kpa < 0) throw new Error('Absolute pressure cannot be negative (< 0 kPa abs / full vacuum).');
+        const psia = kpa / 6.894757;
+        const psig = psia - 14.69595;
         return {
           bigNum: `${(kpa / 100).toFixed(4)} bar`,
-          bigUnit: `${kpa.toFixed(2)} kPa`,
-          equation: `${x} ${v.unit} = ${kpa.toFixed(3)} kPa`,
+          bigUnit: `${kpa.toFixed(2)} kPa abs`,
+          equation: `${x} ${v.unit} = ${kpa.toFixed(3)} kPa abs (${psig.toFixed(3)} psig)`,
           breakdown: [
             `${(kpa / 101.325).toFixed(4)} atm`,
-            `${(kpa / 6.894757).toFixed(3)} psi`,
+            `${psia.toFixed(3)} psia`,
+            `${psig.toFixed(3)} psig`,
             `${(kpa / 0.13332237).toFixed(2)} mmHg (Torr)`,
             `${(kpa * 1000).toFixed(1)} Pa`,
           ],
         };
       }
+
+      if (x < 0) throw new Error('Enter a non-negative physical magnitude.');
 
       if (mode === 'energy') {
         const toKj = { kj: 1, j: 0.001, kcal: 4.184, cal: 0.004184, btu: 1.055056, kwh: 3600, wh: 3.6 };
@@ -1519,12 +1583,15 @@ const BAL_MATCH_BRACKET = { ')': '(', ']': '[' };
 function parseFormulaCounts(formula) {
   const clean = normalizeChemicalFormula(formula).replace(/^\d+\s*/, '');
   if (!clean) throw new Error('Empty species in reaction.');
-  const parts = clean.split(/[·*•.]/).map((p) => p.trim()).filter(Boolean);
+  const parts = clean
+    .split(/[*·•×]|(?<=[A-Za-z)\]]\d*)\.(?=(?:\d+(?:\.\d+)?)?\s*[A-Z(\[])/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   const totals = {};
   for (const part of parts) {
-    const mMult = part.match(/^(\d+)([A-Z(\[].*)$/);
-    const partMult = mMult ? parseInt(mMult[1], 10) : 1;
-    if (partMult <= 0) throw new Error(`Zero multiplier in "${formula}".`);
+    const mMult = part.match(/^(\d+(?:\.\d+)?)\s*([A-Z(\[].*)$/);
+    const partMult = mMult ? parseFloat(mMult[1]) : 1;
+    if (!(partMult > 0)) throw new Error(`Zero or invalid multiplier in "${formula}".`);
     const body = mMult ? mMult[2] : part;
     const stack = [{ open: null, counts: {} }];
     let i = 0;
@@ -1538,6 +1605,9 @@ function parseFormulaCounts(formula) {
         const top = stack.pop();
         if (top.open !== BAL_MATCH_BRACKET[ch]) {
           throw new Error(`Mismatched brackets "${top.open}...${ch}" in "${formula}".`);
+        }
+        if (Object.keys(top.counts).length === 0) {
+          throw new Error(`Empty brackets in "${formula}".`);
         }
         i++;
         let numStr = '';
@@ -1620,7 +1690,8 @@ export function balanceChemicalEquation(rawEq) {
   const M = Array.from({ length: rows }, (_, r) =>
     Array.from({ length: cols }, (_, c) => {
       const cnt = parsed[c][elements[r]] || 0;
-      return rat(BigInt(c < reactants.length ? cnt : -cnt), 1n);
+      const scaled = BigInt(Math.round(cnt * 1000));
+      return rat(c < reactants.length ? scaled : -scaled, 1000n);
     })
   );
 

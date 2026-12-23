@@ -69,6 +69,9 @@ export function computeAntoine(speciesId, tempC) {
   if (T + sp.C <= 0) return { error: `Temperature must be above ${(-sp.C).toFixed(1)} °C.` };
   const log10P = sp.A - sp.B / (sp.C + T);
   const pMmHg = Math.pow(10, log10P);
+  if (!Number.isFinite(pMmHg)) {
+    return { error: 'Vapor pressure overflows valid range at this temperature.' };
+  }
   const pKpa = pMmHg * 0.13332237;
   const pBar = pKpa / 100;
   const pAtm = pMmHg / 760;
@@ -198,15 +201,18 @@ export function decodeIsaTag(rawTag) {
   let rest = letters.slice(1);
   let modifier = null;
   if (rest.length >= 2 && ISA_MODIFIER[rest[0]] && !(rest[0] === 'S' && rest.length === 2 && rest[1] === 'V')) {
-    // Handle DP (Differential Pressure), FF (Flow Ratio), etc.
-    if (first === 'P' && rest[0] === 'D') {
-      modifier = ISA_MODIFIER.D;
-      rest = rest.slice(1);
-    } else if (first === 'T' && rest[0] === 'D') {
+    // Handle DP/DT (Differential), FF (Flow Ratio), FQ (Flow Totalize), FS/TS/PS (Safety)
+    if ((first === 'P' || first === 'T' || first === 'L' || first === 'F') && rest[0] === 'D') {
       modifier = ISA_MODIFIER.D;
       rest = rest.slice(1);
     } else if (first === 'F' && rest[0] === 'F') {
       modifier = ISA_MODIFIER.F;
+      rest = rest.slice(1);
+    } else if (rest[0] === 'Q') {
+      modifier = ISA_MODIFIER.Q;
+      rest = rest.slice(1);
+    } else if (rest[0] === 'S') {
+      modifier = ISA_MODIFIER.S;
       rest = rest.slice(1);
     }
   }
@@ -262,8 +268,8 @@ export function computePlantEconomics({ capex, revenue, opex, capacityPct = 100 
   const fci = Number(capex);
   const rev = Number(revenue);
   const op = Number(opex);
-  if (!(fci > 0) || !(rev > 0) || !(op >= 0)) {
-    return { error: 'Enter positive Capital Cost (CAPEX), positive Annual Revenue, and non-negative Annual Operating Cost (OPEX).' };
+  if (!Number.isFinite(fci) || !Number.isFinite(rev) || !Number.isFinite(op) || !(fci > 0) || !(rev > 0) || !(op >= 0)) {
+    return { error: 'Enter positive finite Capital Cost (CAPEX), positive Annual Revenue, and non-negative Annual Operating Cost (OPEX).' };
   }
   const grossProfit = rev - op;
   const tax = grossProfit > 0 ? grossProfit * 0.25 : 0; // PH CREATE Law 25% corporate income tax reference
@@ -774,6 +780,7 @@ export function createEngToolsController({
         showToast('Enter a working Capstone Title before exporting!');
         return;
       }
+      const latestEcon = computePlantEconomics(capState.econ || {});
       const md = [
         `# Capstone Project Proposal Outline (PROJ411-T)`,
         '',
@@ -785,9 +792,9 @@ export function createEngToolsController({
         capState.problem || '_Add your objectives and industrial gap here._',
         '',
         `## Preliminary Plant Economics`,
-        econ.error
+        latestEcon.error
           ? '_Complete CAPEX/Revenue/OPEX inputs to populate economics._'
-          : `- **CAPEX:** ${econ.fci.toLocaleString()}\n- **Annual Revenue:** ${econ.rev.toLocaleString()}\n- **Annual OPEX:** ${econ.op.toLocaleString()}\n- **Net Profit (After 25% Tax):** ${econ.netProfit.toLocaleString()}\n- **Simple ROI:** ${econ.roiPct.toFixed(1)}%\n- **Payback Period:** ${Number.isFinite(econ.paybackYrs) ? `${econ.paybackYrs.toFixed(2)} years` : 'N/A'}\n- **Break-Even Capacity:** ${Number.isFinite(econ.breakEvenPct) ? `${econ.breakEvenPct.toFixed(1)}%` : 'N/A'}`,
+          : `- **CAPEX:** ${latestEcon.fci.toLocaleString()}\n- **Annual Revenue:** ${latestEcon.rev.toLocaleString()}\n- **Annual OPEX:** ${latestEcon.op.toLocaleString()}\n- **Net Profit (After 25% Tax):** ${latestEcon.netProfit.toLocaleString()}\n- **Simple ROI:** ${latestEcon.roiPct.toFixed(1)}%\n- **Payback Period:** ${Number.isFinite(latestEcon.paybackYrs) ? `${latestEcon.paybackYrs.toFixed(2)} years` : 'N/A'}\n- **Break-Even Capacity:** ${Number.isFinite(latestEcon.breakEvenPct) ? `${latestEcon.breakEvenPct.toFixed(1)}%` : 'N/A'}`,
       ].join('\n');
       exportDocument('docx', md, 'StudyBibble_Capstone_Proposal');
     });

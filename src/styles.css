@@ -6816,6 +6816,356 @@ body.theme-dark .surface-card {
   gap: 4px;
 }
 
+/* ==========================================================================
+   APPLE HUMAN INTERFACE GUIDELINES (HIG) — MOBILE UI POLISH & CONSISTENCY
+   Foundations: Materials, Typography, Layout, >=44pt Touch Targets, Safe Area
+   ========================================================================== */
+
+/* 1. Typography, Tabular Numerals & Tactile Feedback (HIG: Typography & Inputs) */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+.result-big-num,
+.result-sub-eq,
+.seg-pill,
+.nav-due-badge,
+.ojt-pct-badge,
+.timer-pill-text,
+.bet-input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Never allow pill buttons or chips to collapse into vertical letter stacks (Screenshot 5 fix) */
+.outline-chip-btn,
+.btn-xs,
+.btn-sm,
+.btn-secondary,
+.btn-primary,
+.filter-chip,
+.seg-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Tactile iOS-style press feedback */
+.btn-primary:active,
+.btn-secondary:active,
+.outline-chip-btn:active,
+.filter-chip:active,
+.seg-btn:active,
+.icon-sq-btn:active,
+.icon-pill-btn:active,
+.list-row-card:active,
+.module-tile:active {
+  transform: scale(0.97);
+  transition: transform 0.12s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* 2. Calculator 2-Column Input Baseline Alignment (Screenshot 2 fix) */
+.grid-2-inputs {
+  align-items: end;
+}
+.grid-2-inputs .field-group {
+  height: 100%;
+  justify-content: flex-end;
+}
+.grid-2-inputs .field-label {
+  line-height: 1.32;
+}
+
+/* 3. Segmented Controls: Never Overflow Card Bounds (Screenshots 3 & 4 fix) */
+.seg-control {
+  max-width: 100%;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+#calcFormContainer .seg-control {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+#calcFormContainer .seg-control::-webkit-scrollbar {
+  display: none;
+}
+#calcFormContainer .seg-control .seg-btn {
+  flex: 1 0 auto;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  scroll-snap-align: start;
+}
+.seg-btn.is-active {
+  border-radius: 11px;
+  box-shadow: 0 2px 8px rgba(42, 24, 68, 0.1), 0 0.5px 1px rgba(42, 24, 68, 0.08);
+}
+body.theme-dark .seg-btn.is-active {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* 4. Mobile & Compact Breakpoint Refinements (<= 1023px / <= 640px) */
+@media (max-width: 1023px) {
+  /* HIG Translucent Frosted Materials for Top & Bottom Chrome */
+  .top-bar {
+    background: rgba(255, 255, 255, 0.82) !important;
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 0.5px solid rgba(42, 24, 68, 0.1) !important;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  body.theme-dark .top-bar {
+    background: rgba(20, 15, 34, 0.82) !important;
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.1) !important;
+  }
+
+  .primary-nav {
+    background: rgba(255, 255, 255, 0.86) !important;
+    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    border-top: 0.5px solid rgba(42, 24, 68, 0.1) !important;
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  }
+  body.theme-dark .primary-nav {
+    background: rgba(20, 15, 34, 0.88) !important;
+    border-top: 0.5px solid rgba(255, 255, 255, 0.1) !important;
+  }
+
+  /* Unified Top-Bar Toolbar Buttons — Consistent 44pt Touch Target & Visual Weight (Screenshot 1 fix) */
+  .top-bar-actions {
+    gap: 4px;
+    align-items: center;
+  }
+  .top-bar .icon-sq-btn,
+  .top-bar .icon-pill-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 999px;
+    background: transparent;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .top-bar .icon-pill-btn.is-running {
+    width: auto;
+    padding: 0 12px;
+    gap: 6px;
+    background: var(--bibble-orchid-mist);
+    border-color: var(--bibble-orchid);
+  }
+  .top-bar .top-profile-btn {
+    padding: 4px;
+  }
+
+  /* Generous bottom clearance so FAB never covers bottom CTAs or Privacy cards (Screenshots 1, 3, 5) */
+  .app-main {
+    padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Compact, non-intrusive FAB with frosted glass ring & safe-area offset */
+  .fab-bibble {
+    width: 50px;
+    height: 50px;
+    right: 14px;
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 6px 18px rgba(122, 46, 157, 0.24), 0 0 0 2px rgba(255, 255, 255, 0.85);
+  }
+  .fab-bibble img {
+    width: 40px;
+    height: 40px;
+  }
+  /* Keep primary sticky action bars clear of the floating FAB */
+  .sticky-action-bar {
+    padding-right: 16px;
+  }
+  #prac-seg-flashcards #srsStageWrap {
+    padding-bottom: 56px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Screenshot 1 Fix: Clean 2-row Apple HIG Card for "How StudyBibble works" (no orphan arrows) */
+  .workflow-guide-strip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "sprite title actions"
+      "steps steps steps";
+    align-items: center;
+    gap: 10px 12px;
+    padding: 14px;
+  }
+  .workflow-guide-strip > .workflow-guide-sprite {
+    grid-area: sprite;
+    width: 44px;
+    height: 44px;
+  }
+  .workflow-guide-strip > .min-w-0 {
+    display: contents;
+  }
+  .workflow-guide-strip .overline {
+    grid-area: title;
+    align-self: center;
+    margin: 0;
+  }
+  .workflow-guide-strip > .row-gap-6 {
+    grid-area: actions;
+    align-self: center;
+    flex-shrink: 0;
+  }
+  .workflow-guide-strip #homeOpenGuideBtn {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+  .workflow-guide-strip #homeWorkflowDismiss {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .workflow-guide-strip .workflow-steps-inline {
+    grid-area: steps;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .workflow-guide-strip .workflow-steps-inline > span[aria-hidden="true"] {
+    display: none;
+  }
+  .workflow-guide-strip .workflow-steps-inline > span:not([aria-hidden="true"]) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 0.5px solid rgba(166, 61, 184, 0.16);
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  body.theme-dark .workflow-guide-strip .workflow-steps-inline > span:not([aria-hidden="true"]) {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  /* Screenshot 2 & 4 Fix: Calculator Sub-Header Stacked Cleanly with Scrollable Formula Pill */
+  #screen-calc-detail .sub-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  #screen-calc-detail .sub-header .back-btn {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 6px 10px 6px 2px;
+  }
+  #calcFormulaChip {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    white-space: nowrap;
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: left;
+    box-sizing: border-box;
+  }
+  #calcFormulaChip::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Screenshot 3 Fix: Practice 4-Tab Segmented Control — Crisp Single-Row Scrollable iOS Track */
+  .seg-control.seg-4 {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 4px;
+    padding: 4px;
+  }
+  .seg-control.seg-4::-webkit-scrollbar {
+    display: none;
+  }
+  .seg-control.seg-4 .seg-btn {
+    flex: 1 0 auto;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 13px;
+    border-radius: 11px;
+  }
+
+  /* Screenshot 3 Fix: Flashcards Subject Chips Full-Width Row Above Due/All Filter Pills */
+  #prac-seg-flashcards > .section-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px !important;
+  }
+  #prac-seg-flashcards #srsSubjChips {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+  }
+  #prac-seg-flashcards > .section-row > .row-gap-6 {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  /* Screenshot 5 Fix: Dashboard Settings & Data Privacy Cards — Never Squish Action Buttons */
+  #screen-dashboard .surface-card.row-between {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  #screen-dashboard .surface-card.row-between > .row-gap-12 {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  #screen-dashboard .surface-card.row-between > .row-gap-6,
+  #screen-dashboard .surface-card.row-between > button {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  #screen-dashboard .surface-card.row-between .outline-chip-btn {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  /* Term Selector & Chip Scroller Polish (HIG: Legible Controls, No Chevron Collision) */
+  .single-term-select {
+    max-width: 215px;
+    min-height: 38px;
+    padding-right: 28px !important;
+    font-size: 12.5px;
+  }
+
+  /* Subtle Right-Edge Fade Hint on Horizontal Chip Scrollers */
+  .chip-scroller {
+    padding-right: 16px;
+    -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+  }
+
+  /* Ensure Consistent 16px Horizontal Rhythm & >=44px Interactive Touch Targets on Sheets */
+  .talk-sheet-header .icon-sq-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
 @media print {
   .app-sidebar, .top-bar, .mobile-search-slot, .context-bar, .fab-bibble, .meadow, .sky-sparkles, .sub-header {
     display: none !important;

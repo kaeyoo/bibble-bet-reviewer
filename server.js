@@ -35,6 +35,9 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  if (process.env.K_SERVICE) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 
@@ -120,7 +123,7 @@ function needsLiveSearch(rawMessages) {
   if (/^(what is (oxygen|hydrogen|carbon|nitrogen|water|molarity|molality|ph|stoichiometry|enthalpy|entropy)|molar mass of|balance )/i.test(text)) {
     return false;
   }
-  return /\b(latest|current|today|now|recent|news|release|released|movie|film|marvel|avengers|doomsday|cast|died|death|winner|score|champion|president|price|weather|update|updated|2025|2026|2027|who is|who won|when did|when is|did .* come out)\b/i.test(
+  return /\b(latest news|breaking news|today'?s news|current events|recently released|who is the (?:president|ceo|prime minister)|who won|box office|weather forecast|stock price|exchange rate)\b/i.test(
     text
   );
 }

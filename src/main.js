@@ -3158,6 +3158,9 @@ function renderCalculatorForm(calc, prefillValues = null) {
       seg.appendChild(b);
     });
     wrap.appendChild(seg);
+    requestAnimationFrame(() => {
+      seg.querySelector('.seg-btn.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    });
   }
 
   const fields = calc.modes ? calc.fieldsByMode[activeCalcMode] : calc.fields;
@@ -3263,14 +3266,30 @@ function runActiveCalculator(calc, silent = false) {
       playFx('chatter', rc);
     }
   } catch (err) {
-    // Highlight empty or NaN numeric fields inline for instant visual guidance
+    lastCalcCopyText = '';
+    const isBlankTargetCalc =
+      calc.id === 'dilution' || calc.id === 'gas' || (calc.id === 'molar' && activeCalcMode === 'mole');
+    const blankCount = inputs.filter((el) => el.value.trim() === '').length;
+    const expectsSingleBlank = isBlankTargetCalc && blankCount === 1;
+    let markedAny = false;
     inputs.forEach((el) => {
-      if (el.type === 'number' && (el.value.trim() === '' || Number.isNaN(Number(el.value)))) {
-        el.classList.add('is-invalid');
-      } else if (el.value.trim() === '') {
-        el.classList.add('is-invalid');
+      const raw = el.value.trim();
+      if (raw === '') {
+        if (!expectsSingleBlank) {
+          el.classList.add('is-invalid');
+          markedAny = true;
+        }
+      } else if (el.type === 'number') {
+        const num = Number(raw);
+        if (!Number.isFinite(num) || (num <= 0 && /positive|> 0|greater than zero|≥ 0|>= 0/i.test(err.message))) {
+          el.classList.add('is-invalid');
+          markedAny = true;
+        }
       }
     });
+    if (!markedAny && inputs.length === 1) {
+      inputs[0].classList.add('is-invalid');
+    }
     const bigNumEl = document.getElementById('calcBigNum');
     bigNumEl.textContent = 'Check input';
     bigNumEl.style.fontSize = '';
