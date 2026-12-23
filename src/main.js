@@ -63,6 +63,13 @@ import {
 import { extractTextFromFile } from './lib/extractText.js';
 import { createElementPopupController } from './lib/elementPopup.js';
 import {
+  getTermFeatureAccess,
+  isCalcVisibleForTerm,
+  isTermWithinScope,
+  isDictCategoryVisibleForTerm,
+} from './lib/termFeatures.js';
+import { createEngToolsController } from './lib/engTools.js';
+import {
   XP_REWARDS,
   computeLevelInfo,
   renderAccessoryOverlaySvg,
@@ -275,6 +282,8 @@ function hydrateStaticIcons() {
   document.getElementById('topTimerIcon').innerHTML = iconSvg('clock', 19);
   document.getElementById('authBtnIcon').innerHTML = iconSvg('user', 16);
   document.getElementById('homeInstallDismiss').innerHTML = iconSvg('x', 18);
+  const wfDismiss = document.getElementById('homeWorkflowDismiss');
+  if (wfDismiss) wfDismiss.innerHTML = iconSvg('x', 18);
   document.getElementById('closeTalkBtn').innerHTML = iconSvg('x', 20);
   document.getElementById('closeTimerModal').innerHTML = iconSvg('x', 20);
   document.getElementById('closeInstallModal').innerHTML = iconSvg('x', 20);
@@ -282,6 +291,8 @@ function hydrateStaticIcons() {
   document.getElementById('closeExamModal').innerHTML = iconSvg('x', 20);
   const closeLegal = document.getElementById('closeLegalModal');
   if (closeLegal) closeLegal.innerHTML = iconSvg('x', 20);
+  const closeOnb = document.getElementById('closeOnboardModal');
+  if (closeOnb) closeOnb.innerHTML = iconSvg('x', 20);
   document.getElementById('chatHistoryBtn').innerHTML = iconSvg('history', 18);
   document.getElementById('chatClearBtn').innerHTML = iconSvg('refresh', 18);
   const toolsBtn = document.getElementById('chatToolsBtn');
@@ -373,6 +384,7 @@ let practiceModesCtrl = null;
 let globalSearchCtrl = null;
 let virtualLabCtrl = null;
 let ojtHubCtrl = null;
+let engToolsCtrl = null;
 
 function awardXp(amount, reason = '') {
   const pts = Math.max(0, Math.round(Number(amount) || 0));
@@ -544,12 +556,21 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
 
   if (!ALL_SCREENS.includes(screen)) screen = 'home';
 
-  // Clean up Three.js scene whenever leaving the 3D lab bench
+  // Strictly block OJT Hub route when student is in Years 1–3
+  if (screen === 'ojt' && !getTermFeatureAccess(currentTerm).showOjt) {
+    screen = 'home';
+    hash = '#home';
+  }
+
+  // Clean up Three.js scene, OJT live clock, or active mock exam timer when leaving their screens
   if (currentScreen === 'lab-bench' && screen !== 'lab-bench') {
     virtualLabCtrl?.cleanup3d();
   }
   if (currentScreen === 'ojt' && screen !== 'ojt') {
     ojtHubCtrl?.cleanup();
+  }
+  if (currentScreen === 'practice' && screen !== 'practice') {
+    practiceModesCtrl?.stopActiveExam();
   }
 
   currentScreen = screen;
@@ -888,36 +909,68 @@ subscribeAuth((user) => {
 });
 
 // =========================================================================
-// 5. PAIRED YEAR + TERM SWITCHING (1st–4th Year Trisem + OJT — Persisted)
+// 5. SINGLE GROUPED YEAR & TERM SELECTOR + STRICT ADAPTIVE VISIBILITY
 // =========================================================================
-const yearSelect = document.getElementById('yearSelect');
 const termSelect = document.getElementById('termSelect');
 
 function syncYearTermDropdowns(termKey) {
-  const yr = getYearForTerm(termKey);
-  if (yearSelect) yearSelect.value = yr.id;
-  if (termSelect) {
-    termSelect.innerHTML = yr.terms
-      .map((t) => `<option value="${t.key}">${t.label}</option>`)
-      .join('');
-    termSelect.value = yr.terms.some((t) => t.key === termKey) ? termKey : yr.terms[0].key;
-  }
+  const safeKey = CURRICULUM[termKey] ? termKey : 'second';
+  if (termSelect) termSelect.value = safeKey;
+  const obSel = document.getElementById('onboardTermSelect');
+  if (obSel) obSel.value = safeKey;
 }
+
+function applyAdaptiveTermUi(termKey) {
+  const acc = getTermFeatureAccess(termKey);
+  const visibleCalcsCount = CALCULATOR_CATALOG.filter((c) => isCalcVisibleForTerm(c.id, termKey)).length;
+  const engCount = engToolsCtrl ? engToolsCtrl.getAvailableTools(termKey).length : (acc.tools.steamPipeTables ? 1 : 0);
+
+  // Strictly hide ALL OJT Hub entry points in Years 1–3; show in 4th Year (y4t1 prep + y4t2 active)
+  document.getElementById('sidebarOjtBtn')?.classList.toggle('hidden', !acc.showOjt);
+  document.getElementById('mobileOjtPill')?.classList.toggle('hidden', !acc.showOjt);
+  document.getElementById('homeOjtCtaBtn')?.classList.toggle('hidden', !acc.showOjt);
+  document.getElementById('homeMilestoneOjtBtn')?.classList.toggle('hidden', !acc.showOjt);
+  document.getElementById('dashOjtCard')?.classList.toggle('hidden', !acc.showOjt);
+
+  // Strictly hide non-applicable Lab tabs for selected Year & Term
+  document.getElementById('labTabExperiments')?.classList.toggle('hidden', !acc.showVirtualLabs);
+  document.getElementById('labTabEngTools')?.classList.toggle('hidden', engCount <= 0);
+  document.getElementById('labTabPeriodic')?.classList.toggle('hidden', !acc.showPeriodic);
+  const calcsTabBtn = document.getElementById('labTabCalcs');
+  if (calcsTabBtn) calcsTabBtn.textContent = `Calcs (${visibleCalcsCount})`;
+
+  // Reset dictionary/formula filters if the previously selected category is hidden in this term
+  if (!isDictCategoryVisibleForTerm(dictCatFilter, termKey)) {
+    dictCatFilter = 'all';
+  }
+  formulaTermFilter = 'current';
+}
+
 syncYearTermDropdowns(currentTerm);
+applyAdaptiveTermUi(currentTerm);
 
 function applyTerm(termKey, notify = true) {
   if (!CURRICULUM[termKey]) return;
+  practiceModesCtrl?.stopActiveExam();
   currentTerm = termKey;
   progress.term = termKey;
   saveProgress(progress);
   syncYearTermDropdowns(termKey);
+  applyAdaptiveTermUi(termKey);
   resSubjFilter = 'all';
   activeDeckKey = 'all';
 
   populateUploadSubjects();
   renderQuickChips();
+  globalSearchCtrl?.invalidateIndex();
   globalSearchCtrl?.syncTermFromPicker(termKey);
   syncLevelAndBadgesUi();
+
+  const acc = getTermFeatureAccess(termKey);
+  if (currentScreen === 'ojt' && !acc.showOjt) {
+    navigateTo('home');
+    return;
+  }
 
   if (CURRICULUM[termKey].isOjtTerm && notify) {
     playFx('celebrate');
@@ -929,8 +982,11 @@ function applyTerm(termKey, notify = true) {
   if (currentScreen === 'home') renderHome();
   else if (currentScreen === 'library') setLibrarySegment(currentLibrarySeg);
   else if (currentScreen === 'practice') setPracticeSegment(currentPracticeSeg);
-  else if (currentScreen === 'lab') renderToolsScreen();
-  else if (currentScreen === 'dashboard') renderProgressScreen();
+  else if (currentScreen === 'lab') {
+    setToolsSegment(currentLabSeg);
+    renderToolsScreen();
+  } else if (currentScreen === 'dashboard') renderProgressScreen();
+  else if (currentScreen === 'ojt') ojtHubCtrl?.render();
 
   if (notify) {
     const comp = CURRICULUM[termKey].companion;
@@ -939,10 +995,6 @@ function applyTerm(termKey, notify = true) {
   }
 }
 
-yearSelect?.addEventListener('change', (e) => {
-  const yr = ACADEMIC_YEARS.find((y) => y.id === e.target.value) || ACADEMIC_YEARS[0];
-  applyTerm(yr.terms[0].key, true);
-});
 termSelect?.addEventListener('change', (e) => applyTerm(e.target.value, true));
 
 // =========================================================================
@@ -1054,13 +1106,23 @@ function renderExamsViews() {
 }
 
 const examModal = document.getElementById('examModal');
+function setExamFormError(msg = '') {
+  const el = document.getElementById('examFormError');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
+}
 function openExamModal() {
   populateExamSubjects();
+  const today = localDateKey();
   const def = new Date();
   def.setDate(def.getDate() + 7);
   const iso = `${def.getFullYear()}-${String(def.getMonth() + 1).padStart(2, '0')}-${String(def.getDate()).padStart(2, '0')}`;
   document.getElementById('examTitleInput').value = '';
-  document.getElementById('examDateInput').value = iso;
+  const dateInp = document.getElementById('examDateInput');
+  dateInp.min = today;
+  dateInp.value = iso;
+  setExamFormError('');
   examModal.classList.remove('hidden');
   playFx('tap');
   setTimeout(() => document.getElementById('examTitleInput')?.focus(), 80);
@@ -1075,7 +1137,22 @@ document.getElementById('examForm')?.addEventListener('submit', (e) => {
   const subj = document.getElementById('examSubjSelect').value;
   const type = document.getElementById('examTypeSelect').value;
   const date = document.getElementById('examDateInput').value;
-  if (!title || !date) return;
+  const today = localDateKey();
+  if (title.length < 3) {
+    setExamFormError('Enter an exam or lab title (at least 3 characters).');
+    document.getElementById('examTitleInput')?.focus();
+    return;
+  }
+  if (!date || date < today) {
+    setExamFormError('Please select today or an upcoming future date.');
+    document.getElementById('examDateInput')?.focus();
+    return;
+  }
+  if ((progress.exams || []).some((x) => String(x.title || '').trim().toLowerCase() === title.toLowerCase() && x.date === date)) {
+    setExamFormError('That exact exam countdown is already saved.');
+    return;
+  }
+  setExamFormError('');
   progress.exams = [
     { id: `ex_${Date.now()}`, title: title.slice(0, 80), subj, type, date },
     ...(progress.exams || []),
@@ -1336,9 +1413,11 @@ function renderHome() {
     });
   }
 
-  // Dismissible install card
+  // Dismissible install card & 4-step workflow guide strip
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   document.getElementById('homeInstallCard')?.classList.toggle('hidden', isStandalone || Boolean(progress.installDismissed));
+  const wfDismissed = Boolean(progress.workflowDismissed) || localStorage.getItem('studybibble_wf_dismissed') === '1';
+  document.getElementById('homeWorkflowCard')?.classList.toggle('hidden', wfDismissed);
 
   syncLevelAndBadgesUi();
   renderStudyFeed();
@@ -1503,6 +1582,13 @@ document.getElementById('homeInstallDismiss').addEventListener('click', () => {
   progress.installDismissed = true;
   saveProgress(progress);
   document.getElementById('homeInstallCard').classList.add('hidden');
+  playFx('tap');
+});
+document.getElementById('homeWorkflowDismiss')?.addEventListener('click', () => {
+  progress.workflowDismissed = true;
+  try { localStorage.setItem('studybibble_wf_dismissed', '1'); } catch {}
+  saveProgress(progress);
+  document.getElementById('homeWorkflowCard')?.classList.add('hidden');
   playFx('tap');
 });
 
@@ -1942,11 +2028,18 @@ document.getElementById('loadSampleNotesBtn').addEventListener('click', () => {
 });
 
 document.getElementById('generateReviewerBtn').addEventListener('click', async () => {
-  const title = document.getElementById('uploadTitleInput').value.trim();
-  const content = document.getElementById('uploadContentInput').value.trim();
-  if (content.length < 25) {
+  const titleEl = document.getElementById('uploadTitleInput');
+  const contentEl = document.getElementById('uploadContentInput');
+  const title = titleEl.value.trim();
+  const content = contentEl.value.trim();
+  titleEl.classList.remove('is-invalid');
+  contentEl.classList.remove('is-invalid');
+
+  if (content.length < 30) {
+    contentEl.classList.add('is-invalid');
+    contentEl.focus();
     playFx('side_eye');
-    showToast('Upload a file or paste at least 25 characters of notes first.');
+    showToast('Upload a file or paste at least 30 characters of lecture notes first.');
     return;
   }
 
@@ -1954,8 +2047,17 @@ document.getElementById('generateReviewerBtn').addEventListener('click', async (
   let subjTitle = 'Custom Subject';
   let termVal = currentTerm;
   if (uploadSubjectSelect.value === '__custom__') {
-    subjCode = document.getElementById('customSubjCode').value.trim().toUpperCase() || 'CUSTOM-T';
-    subjTitle = document.getElementById('customSubjTitle').value.trim() || 'Custom BET Subject';
+    const codeEl = document.getElementById('customSubjCode');
+    subjCode = (codeEl?.value || '').trim().toUpperCase();
+    subjTitle = (document.getElementById('customSubjTitle')?.value || '').trim() || 'Custom BET Subject';
+    if (subjCode.length < 2) {
+      codeEl?.classList.add('is-invalid');
+      codeEl?.focus();
+      playFx('side_eye');
+      showToast('Enter a short subject code (e.g. CHTH211) for your custom subject.');
+      return;
+    }
+    codeEl?.classList.remove('is-invalid');
   } else {
     try {
       const parsed = JSON.parse(uploadSubjectSelect.value);
@@ -2250,11 +2352,12 @@ function renderResourcesScreen() {
   const subjWrap = document.getElementById('resSubjChips');
   subjWrap.innerHTML = '';
 
+  const inScopeCount = ALL_RESOURCES.filter((r) => isTermWithinScope(r.term, currentTerm)).length;
   const subjChips = [
     { key: 'all', label: `All ${CURRICULUM[currentTerm].name}` },
     { key: 'saved', label: `Saved (${progress.savedResources.length})` },
     ...termSubjs.map((s) => ({ key: s.code, label: s.short, labCode: s.labCode })),
-    { key: 'all-terms', label: 'All 3 Terms (89)' },
+    { key: 'all-terms', label: `All Unlocked (${inScopeCount})` },
   ];
 
   subjChips.forEach((c) => {
@@ -2465,6 +2568,13 @@ function renderCurrentQuestion() {
     optsWrap.appendChild(btn);
   });
 
+  const summaryCard = document.getElementById('quizRoundSummary');
+  const mainCard = document.getElementById('quizMainCard');
+  const actionWrap = document.getElementById('quizActionWrap');
+  summaryCard?.classList.add('hidden');
+  mainCard?.classList.remove('hidden');
+  actionWrap?.classList.remove('hidden');
+
   const fbCard = document.getElementById('quizFeedbackCard');
   if (quizChecked) {
     const isRight = quizSelected === item.ans;
@@ -2473,11 +2583,11 @@ function renderCurrentQuestion() {
     document.getElementById('quizFbIcon').innerHTML = iconSvg(isRight ? 'checkCircle' : 'xCircle', 20);
     document.getElementById('quizFbTitle').textContent = isRight ? 'Bibble says: You got it!' : 'Bibble says: Almost!';
     document.getElementById('quizFbText').textContent = item.exp;
-    primaryBtn.textContent = cur >= total ? 'Start another round' : 'Next question';
+    primaryBtn.textContent = cur >= total ? 'Finish & view summary' : 'Next question';
     primaryBtn.disabled = false;
   } else {
     fbCard.classList.add('hidden');
-    primaryBtn.textContent = 'Check';
+    primaryBtn.textContent = 'Check answer';
     primaryBtn.disabled = quizSelected === null;
   }
 }
@@ -2499,6 +2609,44 @@ async function autoSaveQuizScore(subjCode) {
     createUserDoc('quizAttempts', { ownerId: currentUser.uid, ...attempt }).catch(() => {});
   }
 }
+
+function showQuizRoundSummary() {
+  const total = Math.max(1, quizSessionTotal || quizPool.length);
+  const pct = Math.round((quizSessionCorrect / total) * 100);
+  document.getElementById('quizMainCard')?.classList.add('hidden');
+  document.getElementById('quizActionWrap')?.classList.add('hidden');
+  const sumCard = document.getElementById('quizRoundSummary');
+  if (sumCard) {
+    sumCard.classList.remove('hidden');
+    const sp = document.getElementById('quizSummarySprite');
+    if (sp) sp.src = pct >= 75 ? SPRITES.celebrate : SPRITES.thinking;
+    const sc = document.getElementById('quizSummaryScore');
+    if (sc) sc.textContent = `${quizSessionCorrect} / ${total} (${pct}%)`;
+    const msg = document.getElementById('quizSummaryMsg');
+    if (msg) {
+      msg.textContent =
+        pct >= 80
+          ? 'Awesome mastery! Ready for a timed Mock Exam or another round.'
+          : 'Great practice! Every missed question is queued in your Missed drill.';
+    }
+    const drillBtn = document.getElementById('quizSummaryDrillBtn');
+    if (drillBtn) drillBtn.classList.toggle('hidden', missedQuizItems.length === 0);
+  }
+}
+
+document.getElementById('quizSummaryRestartBtn')?.addEventListener('click', () => {
+  quizIdx = 0;
+  quizSessionCorrect = 0;
+  quizSessionTotal = 0;
+  quizSelected = null;
+  quizChecked = false;
+  playFx('berry');
+  renderCurrentQuestion();
+});
+document.getElementById('quizSummaryDrillBtn')?.addEventListener('click', () => {
+  playFx('tap');
+  setPracticeSegment('missed');
+});
 
 document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
   if (!quizPool.length) {
@@ -2528,7 +2676,6 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
     }
     recordActivityToday(progress);
     syncLevelAndBadgesUi();
-    // Save one clean attempt at the end of a round (no duplicate partial saves skewing trend chart)
     if (quizIdx + 1 >= quizPool.length) {
       autoSaveQuizScore(item.subj);
     }
@@ -2536,11 +2683,12 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
     renderCurrentQuestion();
   } else {
     const wrapping = quizIdx + 1 >= quizPool.length;
-    quizIdx = (quizIdx + 1) % quizPool.length;
     if (wrapping) {
-      quizSessionCorrect = 0;
-      quizSessionTotal = 0;
+      playFx('celebrate');
+      showQuizRoundSummary();
+      return;
     }
+    quizIdx = (quizIdx + 1) % quizPool.length;
     quizSelected = null;
     quizChecked = false;
     playFx('hmp');
@@ -2549,10 +2697,19 @@ document.getElementById('quizPrimaryBtn').addEventListener('click', () => {
 });
 
 // =========================================================================
-// 10. LAB (3D VIRTUAL LAB + 19 CALCULATORS + PERIODIC + FORMULAS + DICTIONARY)
+// 10. ADAPTIVE LAB (3D LAB · CALCS · PLANT TOOLS · ELEMENTS · FORMULAS · DICTIONARY)
 // =========================================================================
 function setToolsSegment(seg = 'experiments') {
-  currentLabSeg = ['experiments', 'calcs', 'periodic', 'formulas', 'dict'].includes(seg) ? seg : 'experiments';
+  const acc = getTermFeatureAccess(currentTerm);
+  const engAvailable = (engToolsCtrl ? engToolsCtrl.getAvailableTools(currentTerm).length : 0) > 0;
+  const allowed = [];
+  if (acc.showVirtualLabs) allowed.push('experiments');
+  allowed.push('calcs');
+  if (engAvailable) allowed.push('engtools');
+  if (acc.showPeriodic) allowed.push('periodic');
+  allowed.push('formulas', 'dict');
+
+  currentLabSeg = allowed.includes(seg) ? seg : allowed[0];
   document.querySelectorAll('#screen-lab .seg-btn').forEach((b) => {
     const active = b.dataset.toolseg === currentLabSeg;
     b.classList.toggle('is-active', active);
@@ -2560,12 +2717,17 @@ function setToolsSegment(seg = 'experiments') {
   });
   document.getElementById('lab-seg-experiments')?.classList.toggle('hidden', currentLabSeg !== 'experiments');
   document.getElementById('tools-seg-calcs')?.classList.toggle('hidden', currentLabSeg !== 'calcs');
+  document.getElementById('tools-seg-engtools')?.classList.toggle('hidden', currentLabSeg !== 'engtools');
   document.getElementById('tools-seg-periodic')?.classList.toggle('hidden', currentLabSeg !== 'periodic');
   document.getElementById('tools-seg-formulas')?.classList.toggle('hidden', currentLabSeg !== 'formulas');
   document.getElementById('tools-seg-dict')?.classList.toggle('hidden', currentLabSeg !== 'dict');
-  document.getElementById('labToolSearchWrap')?.classList.toggle('hidden', currentLabSeg === 'experiments');
+  document.getElementById('labToolSearchWrap')?.classList.toggle(
+    'hidden',
+    currentLabSeg === 'experiments' || currentLabSeg === 'engtools'
+  );
 
   if (currentLabSeg === 'experiments') virtualLabCtrl?.renderLabExperimentsHub();
+  if (currentLabSeg === 'engtools') engToolsCtrl?.render();
   if (currentLabSeg === 'periodic') renderPeriodicTable();
   if (currentLabSeg === 'formulas') renderFormulaBank();
   if (currentLabSeg === 'dict') renderDictionaryTab();
@@ -2587,8 +2749,10 @@ document.getElementById('toolsSearch')?.addEventListener('input', (e) => {
 });
 
 function renderToolsScreen() {
+  applyAdaptiveTermUi(currentTerm);
   const q = toolsSearchQuery.trim().toLowerCase();
   const matching = CALCULATOR_CATALOG.filter((c) => {
+    if (!isCalcVisibleForTerm(c.id, currentTerm)) return false;
     const nm = c.name || c.title || '';
     const sb = c.subj || c.subject || '';
     const eq = c.formula || c.equation || '';
@@ -2600,8 +2764,8 @@ function renderToolsScreen() {
   essWrap.innerHTML = '';
   moreWrap.innerHTML = '';
 
-  const essentials = matching.filter((c) => c.essential);
-  const more = matching.filter((c) => !c.essential);
+  const essentials = matching.filter((c) => c.essential || c.id === 'unitconv');
+  const more = matching.filter((c) => !(c.essential || c.id === 'unitconv'));
 
   essentials.forEach((c) => {
     const row = document.createElement('button');
@@ -2640,6 +2804,7 @@ function renderToolsScreen() {
     moreWrap.appendChild(tile);
   });
 
+  if (currentLabSeg === 'engtools') engToolsCtrl?.render();
   renderPeriodicTable();
   renderFormulaBank();
   renderDictionaryTab();
@@ -2824,15 +2989,16 @@ function renderFormulaBank() {
   const chipWrap = document.getElementById('formulaTermChips');
   if (!chipWrap) return;
   chipWrap.innerHTML = '';
-  const activeTarget = formulaTermFilter === 'current' ? currentTerm : formulaTermFilter;
+  const acc = getTermFeatureAccess(currentTerm);
   const termFilters = [
-    { key: 'all', label: 'All Years' },
     { key: 'current', label: `This Term (${CURRICULUM[currentTerm]?.shortName || 'Current'})` },
-    { key: 'y1', label: '1st Year' },
-    { key: 'y2', label: '2nd Year' },
-    { key: 'y3', label: '3rd Year' },
-    { key: 'y4', label: '4th Year' },
+    { key: 'all', label: `All Unlocked (Up to Y${acc.yearNumber})` },
   ];
+  for (let y = 1; y <= acc.yearNumber; y++) {
+    termFilters.push({ key: `y${y}`, label: `${y === 1 ? '1st' : y === 2 ? '2nd' : y === 3 ? '3rd' : '4th'} Year` });
+  }
+  const activeTarget = formulaTermFilter === 'current' ? currentTerm : formulaTermFilter;
+
   termFilters.forEach((tf) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -2857,6 +3023,7 @@ function renderFormulaBank() {
   };
 
   const items = FORMULAS.filter((f) => {
+    if (!isTermWithinScope(f.term, currentTerm)) return false;
     if (activeTarget !== 'all') {
       if (['y1', 'y2', 'y3', 'y4'].includes(activeTarget)) {
         const set = yearTermSet(activeTarget);
@@ -2870,7 +3037,7 @@ function renderFormulaBank() {
   });
 
   if (!items.length) {
-    list.innerHTML = '<div class="caption">No matching formulas found. Try "All Years" above!</div>';
+    list.innerHTML = '<div class="caption">No matching formulas for this term yet. Try "All Unlocked" above!</div>';
     return;
   }
 
@@ -2902,8 +3069,11 @@ function renderDictionaryTab() {
   const listWrap = document.getElementById('dictList');
   if (!chipWrap || !listWrap) return;
 
+  const visibleCats = CHEME_DICT_CATEGORIES.filter((cat) => isDictCategoryVisibleForTerm(cat.id, currentTerm));
+  if (!visibleCats.some((c) => c.id === dictCatFilter)) dictCatFilter = 'all';
+
   chipWrap.innerHTML = '';
-  CHEME_DICT_CATEGORIES.forEach((cat) => {
+  visibleCats.forEach((cat) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `filter-chip ${dictCatFilter === cat.id ? 'is-active' : ''}`;
@@ -2918,6 +3088,7 @@ function renderDictionaryTab() {
 
   const q = toolsSearchQuery.trim().toLowerCase();
   const filtered = CHEME_DICTIONARY.filter((d) => {
+    if (!isDictCategoryVisibleForTerm(d.cat, currentTerm)) return false;
     if (dictCatFilter !== 'all' && d.cat !== dictCatFilter) return false;
     if (q && !`${d.term} ${d.def} ${d.formula || ''} ${d.subj}`.toLowerCase().includes(q)) return false;
     return true;
@@ -2925,7 +3096,7 @@ function renderDictionaryTab() {
 
   listWrap.innerHTML = '';
   if (!filtered.length) {
-    listWrap.innerHTML = '<div class="surface-card caption">No matching ChemE dictionary terms found.</div>';
+    listWrap.innerHTML = '<div class="surface-card caption">No matching ChemE dictionary terms found for this term.</div>';
     return;
   }
 
@@ -3061,7 +3232,9 @@ function renderCalculatorForm(calc, prefillValues = null) {
 function runActiveCalculator(calc, silent = false) {
   const wrap = document.getElementById('calcFormContainer');
   const values = {};
-  wrap.querySelectorAll('[data-field]').forEach((el) => {
+  const inputs = [...wrap.querySelectorAll('[data-field]')];
+  inputs.forEach((el) => {
+    el.classList.remove('is-invalid');
     values[el.dataset.field] = el.value;
   });
 
@@ -3075,7 +3248,7 @@ function runActiveCalculator(calc, silent = false) {
     document.getElementById('calcSubstEq').textContent = res.equation;
     const bd = document.getElementById('calcBreakdownRow');
     bd.innerHTML = (res.breakdown || []).map((t) => `<span class="breakdown-pill font-mono">${escapeHtmlStr(t)}</span>`).join('');
-    lastCalcCopyText = `${calc.name}: ${res.bigNum} ${res.bigUnit} (${res.equation})`;
+    lastCalcCopyText = `${calc.name || calc.title}: ${res.bigNum} ${res.bigUnit} (${res.equation})`;
     if (!silent) {
       progress.calcRuns = (progress.calcRuns || 0) + 1;
       recordActivityToday(progress);
@@ -3090,6 +3263,14 @@ function runActiveCalculator(calc, silent = false) {
       playFx('chatter', rc);
     }
   } catch (err) {
+    // Highlight empty or NaN numeric fields inline for instant visual guidance
+    inputs.forEach((el) => {
+      if (el.type === 'number' && (el.value.trim() === '' || Number.isNaN(Number(el.value)))) {
+        el.classList.add('is-invalid');
+      } else if (el.value.trim() === '') {
+        el.classList.add('is-invalid');
+      }
+    });
     const bigNumEl = document.getElementById('calcBigNum');
     bigNumEl.textContent = 'Check input';
     bigNumEl.style.fontSize = '';
@@ -3493,6 +3674,9 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('installModal').classList.add('hidden');
   } else if (!document.getElementById('legalModal')?.classList.contains('hidden')) {
     document.getElementById('legalModal').classList.add('hidden');
+  } else if (!document.getElementById('onboardingModal')?.classList.contains('hidden')) {
+    document.getElementById('onboardingModal').classList.add('hidden');
+    try { localStorage.setItem('studybibble_onboarded_v5', '1'); } catch {}
   }
 });
 
@@ -4860,6 +5044,20 @@ ojtHubCtrl = createOjtHubController({
   },
 });
 
+engToolsCtrl = createEngToolsController({
+  getCurrentTerm: () => currentTerm,
+  playFx,
+  showToast,
+  exportDocument: (format, mdText, title) =>
+    format === 'docx'
+      ? exportTextToDocument('docx', mdText, title)
+      : exportTextToPdf(mdText, title),
+  askBibble: (promptText) => {
+    openTalkSheet();
+    solveBibblePrompt(promptText);
+  },
+});
+
 const legalModalEl = document.getElementById('legalModal');
 function setLegalTab(tab) {
   const isTerms = tab === 'terms';
@@ -4892,6 +5090,120 @@ legalModalEl?.addEventListener('click', (e) => {
   if (e.target === legalModalEl) legalModalEl.classList.add('hidden');
 });
 
+// 4-Step New-User Onboarding & Process Flow Walkthrough (Tour Guide Bibble)
+const onboardModalEl = document.getElementById('onboardingModal');
+const ONBOARD_STEPS = [
+  {
+    kicker: 'Step 1 of 4 · Pick Your Year & Term',
+    title: 'Welcome to StudyBibble!',
+    body: 'Choose your current Year & Term below — StudyBibble automatically unlocks only the subjects, calculators, and tools you need right now so nothing feels overwhelming.',
+    sprite: SPRITES.tour_guide || SPRITES.welcome,
+    showPicker: true,
+  },
+  {
+    kicker: 'Step 2 of 4 · Study → Practice → Master',
+    title: 'Your Daily Study Flow',
+    body: 'Open Library to read subject notes or upload slides to generate instant reviewers. Then head to Practice for Smart Flashcards, Missed Drills, and strict Timed Mock Exams.',
+    sprite: SPRITES.scholar_dict || SPRITES.welcome,
+    showPicker: false,
+  },
+  {
+    kicker: 'Step 3 of 4 · Lab, Plant Tools & Bibble AI',
+    title: 'Calculators, Labs & Document Studio',
+    body: 'Use term-filtered ChemE Calculators, 3D Virtual Labs, A–Z Dictionary, and Plant Tools (Steam/Pipe/Safety/P&ID/Capstone as you advance). Tap Bibble anytime for AI help or PDF ↔ Word conversions.',
+    sprite: SPRITES.process_control || SPRITES.lab_coat,
+    showPicker: false,
+  },
+  {
+    kicker: 'Step 4 of 4 · Track Growth & 4th-Year OJT',
+    title: 'Ready for Day 1 through Graduation!',
+    body: 'Monitor streaks, XP, and exam countdowns on Dashboard. When you reach 4th Year, your 720-Hour OJT Command Center automatically unlocks with company tracking, live DTR, journals, and Word/PDF exports.',
+    sprite: SPRITES.ojt_hardhat || SPRITES.celebrate,
+    showPicker: false,
+  },
+];
+let onboardStepIdx = 0;
+
+function renderOnboardStep() {
+  const st = ONBOARD_STEPS[onboardStepIdx] || ONBOARD_STEPS[0];
+  const kicker = document.getElementById('onboardStepKicker');
+  const title = document.getElementById('onboardTitle');
+  const body = document.getElementById('onboardBody');
+  const img = document.getElementById('onboardSprite');
+  const pickerWrap = document.getElementById('onboardTermPickerWrap');
+  const backBtn = document.getElementById('onboardBackBtn');
+  const nextBtn = document.getElementById('onboardNextBtn');
+  if (kicker) kicker.textContent = st.kicker;
+  if (title) title.textContent = st.title;
+  if (body) body.textContent = st.body;
+  if (img) img.src = st.sprite;
+  pickerWrap?.classList.toggle('hidden', !st.showPicker);
+  const obSel = document.getElementById('onboardTermSelect');
+  if (obSel) obSel.value = currentTerm;
+  if (backBtn) backBtn.textContent = onboardStepIdx === 0 ? 'Skip' : '← Back';
+  if (nextBtn) nextBtn.textContent = onboardStepIdx >= ONBOARD_STEPS.length - 1 ? 'Start Studying!' : 'Next →';
+
+  document.querySelectorAll('[data-ob-dot]').forEach((d) => {
+    d.classList.toggle('is-active', Number(d.dataset.obDot) === onboardStepIdx);
+  });
+  document.querySelectorAll('[data-ob-tile]').forEach((t) => {
+    t.classList.toggle('is-current', Number(t.dataset.obTile) === onboardStepIdx);
+  });
+}
+
+function openOnboardingModal(step = 0) {
+  onboardStepIdx = Math.max(0, Math.min(ONBOARD_STEPS.length - 1, step));
+  renderOnboardStep();
+  onboardModalEl?.classList.remove('hidden');
+  playFx('tap');
+}
+
+function closeOnboardingModal(markDone = true) {
+  onboardModalEl?.classList.add('hidden');
+  if (markDone) {
+    try { localStorage.setItem('studybibble_onboarded_v5', '1'); } catch {}
+  }
+}
+
+document.querySelectorAll('.guide-trigger').forEach((btn) => {
+  btn.addEventListener('click', () => openOnboardingModal(0));
+});
+document.getElementById('closeOnboardModal')?.addEventListener('click', () => closeOnboardingModal(true));
+onboardModalEl?.addEventListener('click', (e) => {
+  if (e.target === onboardModalEl) closeOnboardingModal(true);
+});
+document.getElementById('onboardTermSelect')?.addEventListener('change', (e) => {
+  applyTerm(e.target.value, false);
+  playFx('tap');
+});
+document.getElementById('onboardBackBtn')?.addEventListener('click', () => {
+  if (onboardStepIdx <= 0) {
+    closeOnboardingModal(true);
+  } else {
+    onboardStepIdx--;
+    playFx('tap');
+    renderOnboardStep();
+  }
+});
+document.getElementById('onboardNextBtn')?.addEventListener('click', () => {
+  if (onboardStepIdx >= ONBOARD_STEPS.length - 1) {
+    closeOnboardingModal(true);
+    playFx('celebrate');
+    showToast(`All set for ${CURRICULUM[currentTerm]?.name || 'your term'}!`);
+  } else {
+    onboardStepIdx++;
+    playFx('tap');
+    renderOnboardStep();
+  }
+});
+document.querySelectorAll('[data-ob-dot]').forEach((d) => {
+  d.addEventListener('click', () => {
+    onboardStepIdx = Number(d.dataset.obDot) || 0;
+    playFx('tap');
+    renderOnboardStep();
+  });
+});
+
 globalSearchCtrl = createGlobalSearchController({
   getProgress: () => progress,
   getCurrentTerm: () => currentTerm,
@@ -4906,6 +5218,9 @@ globalSearchCtrl = createGlobalSearchController({
       openElementPopupByZ(p.z);
     } else if (p.kind === 'calculator') {
       openCalculator(p.id);
+    } else if (p.kind === 'engtool') {
+      currentLabSeg = 'engtools';
+      navigateTo('lab');
     } else if (p.kind === 'experiment') {
       recordLastVisited('lab-bench', item.title, '3D Virtual Lab', `exp:${p.id}`);
       virtualLabCtrl.launchExperiment(p.id);
@@ -4930,7 +5245,7 @@ globalSearchCtrl = createGlobalSearchController({
       currentLabSeg = 'formulas';
       navigateTo('lab');
     } else if (p.kind === 'dictionary') {
-      dictCatFilter = 'All';
+      dictCatFilter = 'all';
       toolsSearchQuery = p.query || '';
       const tInput = document.getElementById('toolsSearch');
       if (tInput) tInput.value = toolsSearchQuery;
@@ -4946,6 +5261,7 @@ globalSearchCtrl = createGlobalSearchController({
 });
 
 hydrateStaticIcons();
+applyAdaptiveTermUi(currentTerm);
 populateUploadSubjects();
 renderQuickChips();
 renderSavedLibrary();
@@ -4971,3 +5287,10 @@ if (appSplashEl) {
     setTimeout(() => appSplashEl.remove(), 400);
   }, prefersReduced ? 60 : 480);
 }
+
+// Show the 4-Step Welcome Guide automatically on very first launch for new installers
+try {
+  if (!localStorage.getItem('studybibble_onboarded_v5')) {
+    setTimeout(() => openOnboardingModal(0), 680);
+  }
+} catch {}

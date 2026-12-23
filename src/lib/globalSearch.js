@@ -14,6 +14,11 @@ import { PERIODIC_ELEMENTS, ELEMENT_CATEGORIES } from '../data/periodicTable.js'
 import { CHEME_DICTIONARY } from '../data/chemeDictionary.js';
 import { iconSvg } from './icons.js';
 import { saveProgress } from './progressStore.js';
+import {
+  getTermFeatureAccess,
+  isCalcVisibleForTerm,
+  isDictCategoryVisibleForTerm,
+} from './termFeatures.js';
 
 export const LAB_EXPERIMENT_INDEX = [
   { id: 'safety', title: 'Lab safety & equipment tour', subj: 'ACHE1A-T', term: 'second', desc: 'PPE check, identify 15 lab items, spot bench hazards' },
@@ -258,52 +263,109 @@ export function createGlobalSearchController({
       });
     });
 
-    // Calculators (no subject/term restriction when All subjects)
-    CALCULATOR_CATALOG.forEach((c) => {
+    const activeTerm = getCurrentTerm() || 'second';
+    const access = getTermFeatureAccess(activeTerm);
+
+    // Calculators (strictly filtered to selected Year/Term)
+    CALCULATOR_CATALOG.filter((c) => isCalcVisibleForTerm(c.id, activeTerm)).forEach((c) => {
       const title = c.name || c.title || c.id;
       const desc = c.shortDesc || c.sub || '';
       items.push({
         type: 'calculator',
         id: `calc:${c.id}`,
         title,
-        sub: `${c.formula} · ${desc}`,
+        sub: `${c.formula || c.equation || ''} · ${desc}`,
         term: '',
         subj: '',
-        keywords: `${title} ${c.formula} ${desc} ${c.subj || ''}`,
+        keywords: `${title} ${c.formula || c.equation || ''} ${desc} ${c.subject || c.subj || ''}`,
         payload: { kind: 'calculator', id: c.id },
       });
     });
 
-    // 118 Elements
-    PERIODIC_ELEMENTS.forEach((el) => {
-      const cat = ELEMENT_CATEGORIES[el.category]?.label || el.category;
+    // Unlocked Plant & Engineering Reference Tools
+    if (access.tools.steamPipeTables) {
       items.push({
-        type: 'element',
-        id: `el:${el.z}`,
-        title: `${el.name} (${el.symbol}) · Z = ${el.z}`,
-        sub: `${cat} · ${el.mass} g/mol · ${el.phase}`,
+        type: 'calculator',
+        id: 'eng:tables',
+        title: 'Steam Table, Pipe Sch 40 & Antoine P*',
+        sub: 'Engineering Tables · Saturated steam, pipe IDs & vapor pressure solver',
         term: '',
         subj: '',
-        keywords: `${el.z} ${el.symbol} ${el.name} ${cat} ${el.phase}`,
-        payload: { kind: 'element', z: el.z },
+        keywords: 'steam table enthalpy pipe schedule 40 nps antoine vapor pressure thermo',
+        payload: { kind: 'engtool' },
       });
-    });
-
-    // Virtual Lab Experiments
-    LAB_EXPERIMENT_INDEX.forEach((exp) => {
+    }
+    if (access.tools.safetyHazop) {
       items.push({
-        type: 'experiment',
-        id: `exp:${exp.id}`,
-        title: exp.title,
-        sub: exp.desc,
-        term: exp.term,
-        subj: exp.subj,
-        keywords: `${exp.title} ${exp.desc} ${exp.subj} 3d lab virtual`,
-        payload: { kind: 'experiment', id: exp.id },
+        type: 'calculator',
+        id: 'eng:safety',
+        title: 'NFPA 704 Diamond, GHS & HAZOP Guide',
+        sub: 'Industrial Safety · Hazard ratings, PPE matrix & HAZOP guidewords',
+        term: '',
+        subj: '',
+        keywords: 'nfpa 704 hazard diamond ghs pictogram hazop safety sds ppe isaf221',
+        payload: { kind: 'engtool' },
       });
-    });
+    }
+    if (access.tools.pidDecoder) {
+      items.push({
+        type: 'calculator',
+        id: 'eng:pid',
+        title: 'P&ID & ISA-5.1 Tag Decoder',
+        sub: 'Process Control & CAD · Decode FIC, TT, PRV, LIC, PAHH instrument tags',
+        term: '',
+        subj: '',
+        keywords: 'pid p&id isa 5.1 tag decoder fic tt prv lic valve instrumentation control',
+        payload: { kind: 'engtool' },
+      });
+    }
+    if (access.tools.capstonePlanner) {
+      items.push({
+        type: 'calculator',
+        id: 'eng:capstone',
+        title: 'Capstone Proposal & Plant Economics (ROI)',
+        sub: '4th-Year Capstone · 5-chapter checklist, CAPEX/OPEX, ROI & payback',
+        term: '',
+        subj: '',
+        keywords: 'capstone thesis proposal economics capex opex roi payback break even proj411',
+        payload: { kind: 'engtool' },
+      });
+    }
 
-    // Resources (89 curated)
+    // 118 Elements (hidden in OJT plant-only term)
+    if (access.showPeriodic) {
+      PERIODIC_ELEMENTS.forEach((el) => {
+        const cat = ELEMENT_CATEGORIES[el.category]?.label || el.category;
+        items.push({
+          type: 'element',
+          id: `el:${el.z}`,
+          title: `${el.name} (${el.symbol}) · Z = ${el.z}`,
+          sub: `${cat} · ${el.mass} g/mol · ${el.phase}`,
+          term: '',
+          subj: '',
+          keywords: `${el.z} ${el.symbol} ${el.name} ${cat} ${el.phase}`,
+          payload: { kind: 'element', z: el.z },
+        });
+      });
+    }
+
+    // Virtual Lab Experiments (strictly gated to Y1-Y3)
+    if (access.showVirtualLabs) {
+      LAB_EXPERIMENT_INDEX.forEach((exp) => {
+        items.push({
+          type: 'experiment',
+          id: `exp:${exp.id}`,
+          title: exp.title,
+          sub: exp.desc,
+          term: exp.term,
+          subj: exp.subj,
+          keywords: `${exp.title} ${exp.desc} ${exp.subj} 3d lab virtual`,
+          payload: { kind: 'experiment', id: exp.id },
+        });
+      });
+    }
+
+    // Resources (curated)
     (ALL_RESOURCES || []).forEach((r, i) => {
       const rSubj = r.subj || r.subject || '';
       items.push({
@@ -318,29 +380,38 @@ export function createGlobalSearchController({
       });
     });
 
-    // A-Z ChemE & BET Technical Dictionary
-    (CHEME_DICTIONARY || []).forEach((d, i) => {
-      items.push({
-        type: 'dict',
-        id: `dict:${i}`,
-        title: d.term,
-        sub: `${d.subj} · ${d.def}`,
-        term: '',
-        subj: d.subj || '',
-        keywords: `${d.term} ${d.def} ${d.formula || ''} ${d.subj || ''} ${d.cat || ''} dictionary glossary`,
-        payload: { kind: 'dictionary', query: d.term },
+    // A-Z ChemE & BET Technical Dictionary (strictly filtered to selected Year/Term)
+    (CHEME_DICTIONARY || [])
+      .filter((d) => isDictCategoryVisibleForTerm(d.cat, activeTerm))
+      .forEach((d, i) => {
+        items.push({
+          type: 'dict',
+          id: `dict:${i}`,
+          title: d.term,
+          sub: `${d.subj} · ${d.def}`,
+          term: '',
+          subj: d.subj || '',
+          keywords: `${d.term} ${d.def} ${d.formula || ''} ${d.subj || ''} ${d.cat || ''} dictionary glossary`,
+          payload: { kind: 'dictionary', query: d.term },
+        });
       });
-    });
 
-    // App screens
-    [
+    // App screens (OJT Hub strictly visible in 4th Year only)
+    const screens = [
       { title: 'Home (Today)', sub: 'Year/Term companion, Daily quest, due cards, continue', screen: 'home' },
-      { title: 'Library', sub: 'Years 1–4 subjects, my notes & curated resources', screen: 'library' },
-      { title: 'Practice', sub: 'Quiz, smart flashcards, missed drill, mock exam', screen: 'practice' },
-      { title: 'Lab', sub: '3D Virtual Lab, 19 calculators, periodic table, formulas & ChemE dictionary', screen: 'lab' },
-      { title: 'OJT Hub (720 hrs)', sub: 'Company finder, application tracker, live DTR, daily journal & Word/PDF export', screen: 'ojt' },
+      { title: 'Library', sub: 'Subjects, my notes & curated resources for your term', screen: 'library' },
+      { title: 'Practice', sub: 'Quiz, smart flashcards, missed drill, timed mock exam', screen: 'practice' },
+      { title: 'Lab', sub: 'Calculators, engineering tools, formulas & ChemE dictionary', screen: 'lab' },
       { title: 'Dashboard', sub: 'Bibble level, 12-week heatmap, mastery, exams, badges', screen: 'dashboard' },
-    ].forEach((sc) => {
+    ];
+    if (access.showOjt) {
+      screens.splice(4, 0, {
+        title: 'OJT Hub (720 hrs)',
+        sub: 'Company finder, application tracker, live DTR, daily journal & Word/PDF export',
+        screen: 'ojt',
+      });
+    }
+    screens.forEach((sc) => {
       items.push({
         type: 'subject',
         id: `screen:${sc.screen}`,

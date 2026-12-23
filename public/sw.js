@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studybibble-v5.0.0';
+const CACHE_NAME = 'studybibble-v5.1.0';
 
 const PRECACHE_URLS = [
   '/',
@@ -19,6 +19,7 @@ const PRECACHE_URLS = [
   '/sprites/bibble_process_control.webp',
   '/sprites/bibble_capstone_grad.webp',
   '/sprites/bibble_scholar_dict.webp',
+  '/sprites/bibble_tour_guide.webp',
   '/sprites/bibble_balloon_float.webp',
   '/sprites/bibble_spark_startled.webp',
   '/sprites/bibble_magnifier_detective.webp',

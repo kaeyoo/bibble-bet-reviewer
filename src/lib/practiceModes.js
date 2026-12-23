@@ -424,8 +424,20 @@ export function createPracticeModesController({
     return pool.filter((q) => q.q && Array.isArray(q.opts) && q.opts.length >= 2);
   }
 
-  function finishMockExam() {
+  let mockValidationMsg = '';
+  let mockShowUnansweredWarn = false;
+  let mockConfirmExit = false;
+
+  function setExamModeBodyClass(active) {
+    document.body.classList.toggle('in-exam-mode', Boolean(active));
+  }
+
+  function finishMockExam(forcedByTimer = false) {
     stopMockTimer();
+    setExamModeBodyClass(false);
+    mockValidationMsg = '';
+    mockShowUnansweredWarn = false;
+    mockConfirmExit = false;
     const qs = mockState.questions;
     const ans = mockState.answers;
     let score = 0;
@@ -454,6 +466,7 @@ export function createPracticeModesController({
       pct,
       durationSec,
       topicBreakdown,
+      forcedByTimer,
       createdAt: Date.now(),
     };
     if (!Array.isArray(progress.mockExams)) progress.mockExams = [];
@@ -484,11 +497,13 @@ export function createPracticeModesController({
       return;
     }
     let chosen = shuffle(pool);
-    // Repeat shuffled pool only if user asks for more questions than unique bank size, capped at pool.length if smaller
     if (chosen.length > length) {
       chosen = chosen.slice(0, length);
     }
     stopMockTimer();
+    mockValidationMsg = '';
+    mockShowUnansweredWarn = false;
+    mockConfirmExit = false;
     mockState = {
       phase: 'running',
       subjectCode,
@@ -502,6 +517,7 @@ export function createPracticeModesController({
       timerId: null,
       lastResult: null,
     };
+    setExamModeBodyClass(true);
     mockState.timerId = setInterval(() => {
       mockState.remainingSec = Math.max(0, mockState.remainingSec - 1);
       const clock = document.getElementById('mockExamClock');
@@ -511,7 +527,8 @@ export function createPracticeModesController({
         clock.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       }
       if (mockState.remainingSec <= 0) {
-        finishMockExam();
+        showToast('Time is up — submitting your mock exam!');
+        finishMockExam(true);
       }
     }, 1000);
     playFx('berry');
@@ -525,6 +542,7 @@ export function createPracticeModesController({
     const termData = CURRICULUM[getCurrentTerm()] || CURRICULUM.second;
 
     if (mockState.phase === 'setup') {
+      setExamModeBodyClass(false);
       const recent = (progress.mockExams || []).slice(0, 4);
       wrap.innerHTML = `
         <div class="surface-card stack-12">
@@ -533,7 +551,7 @@ export function createPracticeModesController({
             <div>
               <div class="overline">Timed exam simulator</div>
               <h2 class="section-title">Mock exam</h2>
-              <p class="caption">No hints until the end. Missed items go straight into your Missed drill.</p>
+              <p class="caption">Answer every question before submitting. Missed items go straight into your Missed drill.</p>
             </div>
           </div>
 
@@ -603,27 +621,50 @@ export function createPracticeModesController({
     }
 
     if (mockState.phase === 'running') {
+      const total = mockState.questions.length;
       const q = mockState.questions[mockState.currentIdx];
       const answeredCount = mockState.answers.filter((a) => a >= 0).length;
+      const unansweredCount = total - answeredCount;
+      const isLast = mockState.currentIdx >= total - 1;
+      const currentAnswered = mockState.answers[mockState.currentIdx] >= 0;
       const m = Math.floor(mockState.remainingSec / 60);
       const s = mockState.remainingSec % 60;
       const timeStr = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 
       wrap.innerHTML = `
         <div class="surface-card stack-12">
-          <div class="section-row">
-            <span class="overline">Question ${mockState.currentIdx + 1} of ${mockState.questions.length} · ${answeredCount} answered</span>
-            <span class="streak-chip font-mono">${iconSvg('clock', 14)}<span id="mockExamClock">${timeStr}</span></span>
+          <div class="section-row" style="flex-wrap:wrap;gap:8px;">
+            <span class="overline">Question ${mockState.currentIdx + 1} of ${total} · ${answeredCount}/${total} answered</span>
+            <div class="row-gap-6">
+              <span class="streak-chip font-mono">${iconSvg('clock', 14)}<span id="mockExamClock">${timeStr}</span></span>
+              <button id="mockExitAskBtn" class="outline-chip-btn btn-xs" type="button" aria-label="Exit exam">Exit</button>
+            </div>
           </div>
 
-          <div class="mock-q-pills">
+          ${
+            mockConfirmExit
+              ? `<div class="form-error-msg row-between" style="flex-wrap:wrap;gap:8px;" role="alert">
+                  <span>Leave this mock exam? Your current progress and timer will be reset.</span>
+                  <div class="row-gap-6">
+                    <button id="mockExitCancelBtn" class="outline-chip-btn btn-xs" type="button">Keep going</button>
+                    <button id="mockExitConfirmBtn" class="btn-primary btn-xs" type="button">Yes, exit</button>
+                  </div>
+                </div>`
+              : ''
+          }
+
+          <div class="mock-q-pills" aria-label="Question navigator">
             ${mockState.questions
-              .map(
-                (_, i) =>
-                  `<button class="mock-q-dot ${i === mockState.currentIdx ? 'is-now' : ''} ${mockState.answers[i] >= 0 ? 'is-answered' : ''}" data-mq="${i}" type="button">${i + 1}</button>`
-              )
+              .map((_, i) => {
+                const isNow = i === mockState.currentIdx;
+                const isAns = mockState.answers[i] >= 0;
+                const isWarn = mockShowUnansweredWarn && !isAns;
+                return `<button class="mock-q-dot ${isNow ? 'is-now' : ''} ${isAns ? 'is-answered' : ''} ${isWarn ? 'is-unanswered-warn' : ''}" data-mq="${i}" type="button" aria-label="Question ${i + 1}${isAns ? ' (answered)' : ' (unanswered)'}">${i + 1}</button>`;
+              })
               .join('')}
           </div>
+
+          ${mockValidationMsg ? `<div id="mockValAlert" class="form-error-msg" role="alert">${esc(mockValidationMsg)}</div>` : ''}
 
           <h2 class="quiz-question-title">${esc(q.q)}</h2>
 
@@ -639,19 +680,51 @@ export function createPracticeModesController({
               .join('')}
           </div>
 
-          <div class="row-between" style="flex-wrap:wrap;gap:8px;">
-            <div class="row-gap-8">
-              <button id="mockPrevBtn" class="outline-chip-btn btn-sm" type="button" ${mockState.currentIdx <= 0 ? 'disabled' : ''}>Prev</button>
-              <button id="mockNextBtn" class="btn-secondary btn-sm" type="button" ${mockState.currentIdx >= mockState.questions.length - 1 ? 'disabled' : ''}>Next</button>
-            </div>
-            <button id="mockSubmitBtn" class="btn-primary btn-sm" type="button">Submit exam</button>
+          <div class="mock-action-bar">
+            <button id="mockPrevBtn" class="outline-chip-btn" type="button" ${mockState.currentIdx <= 0 ? 'disabled' : ''}>← Prev</button>
+            ${
+              !isLast
+                ? `<button id="mockNextPrimaryBtn" class="btn-primary flex-1" type="button">
+                    <span>${currentAnswered ? 'Next question →' : 'Skip to next →'}</span>
+                  </button>`
+                : `<button id="mockSubmitBtn" class="btn-primary flex-1 ${unansweredCount > 0 ? 'is-submit-locked' : ''}" type="button">
+                    <span>${unansweredCount > 0 ? `Answer ${unansweredCount} remaining to submit` : `Submit exam (${answeredCount}/${total})`}</span>
+                  </button>`
+            }
           </div>
+          ${
+            !isLast && unansweredCount === 0
+              ? `<button id="mockEarlySubmitBtn" class="btn-secondary btn-sm" type="button">All ${total} answered · Submit exam now</button>`
+              : ''
+          }
         </div>
       `;
+
+      wrap.querySelector('#mockExitAskBtn')?.addEventListener('click', () => {
+        mockConfirmExit = !mockConfirmExit;
+        playFx('tap');
+        renderMockExam();
+      });
+      wrap.querySelector('#mockExitCancelBtn')?.addEventListener('click', () => {
+        mockConfirmExit = false;
+        playFx('tap');
+        renderMockExam();
+      });
+      wrap.querySelector('#mockExitConfirmBtn')?.addEventListener('click', () => {
+        stopMockTimer();
+        setExamModeBodyClass(false);
+        mockConfirmExit = false;
+        mockValidationMsg = '';
+        mockShowUnansweredWarn = false;
+        mockState.phase = 'setup';
+        playFx('tap');
+        renderMockExam();
+      });
 
       wrap.querySelectorAll('[data-mq]').forEach((b) => {
         b.addEventListener('click', () => {
           mockState.currentIdx = parseInt(b.dataset.mq, 10);
+          mockValidationMsg = '';
           playFx('tap');
           renderMockExam();
         });
@@ -659,6 +732,7 @@ export function createPracticeModesController({
       wrap.querySelectorAll('[data-mchoice]').forEach((b) => {
         b.addEventListener('click', () => {
           mockState.answers[mockState.currentIdx] = parseInt(b.dataset.mchoice, 10);
+          mockValidationMsg = '';
           playFx('tap');
           renderMockExam();
         });
@@ -666,22 +740,42 @@ export function createPracticeModesController({
       wrap.querySelector('#mockPrevBtn')?.addEventListener('click', () => {
         if (mockState.currentIdx > 0) {
           mockState.currentIdx--;
+          mockValidationMsg = '';
+          playFx('tap');
           renderMockExam();
         }
       });
-      wrap.querySelector('#mockNextBtn')?.addEventListener('click', () => {
-        if (mockState.currentIdx < mockState.questions.length - 1) {
+      wrap.querySelector('#mockNextPrimaryBtn')?.addEventListener('click', () => {
+        if (mockState.currentIdx < total - 1) {
           mockState.currentIdx++;
+          mockValidationMsg = '';
+          playFx('tap');
           renderMockExam();
         }
       });
-      wrap.querySelector('#mockSubmitBtn')?.addEventListener('click', () => {
-        finishMockExam();
-      });
+
+      const attemptStrictSubmit = () => {
+        const firstUnanswered = mockState.answers.findIndex((a) => a < 0);
+        if (firstUnanswered >= 0) {
+          const left = mockState.answers.filter((a) => a < 0).length;
+          mockShowUnansweredWarn = true;
+          mockValidationMsg = `Please answer every question before submitting (${left} remaining) — jumped to Q${firstUnanswered + 1}.`;
+          mockState.currentIdx = firstUnanswered;
+          playFx('side_eye');
+          showToast(`${left} question${left === 1 ? '' : 's'} left unanswered — jumped to Q${firstUnanswered + 1}`);
+          renderMockExam();
+          return;
+        }
+        finishMockExam(false);
+      };
+
+      wrap.querySelector('#mockSubmitBtn')?.addEventListener('click', attemptStrictSubmit);
+      wrap.querySelector('#mockEarlySubmitBtn')?.addEventListener('click', attemptStrictSubmit);
       return;
     }
 
     // Review phase
+    setExamModeBodyClass(false);
     const res = mockState.lastResult;
     const topics = Object.entries(res?.topicBreakdown || {});
     wrap.innerHTML = `
@@ -691,7 +785,7 @@ export function createPracticeModesController({
           <div>
             <div class="overline">Mock exam complete · +${XP_REWARDS.mockExam} XP</div>
             <h2 class="page-title">${res.score} / ${res.total} (${res.pct}%)</h2>
-            <p class="caption">Finished in ${Math.floor(res.durationSec / 60)}m ${res.durationSec % 60}s · Missed questions added to your Missed drill.</p>
+            <p class="caption">Finished in ${Math.floor(res.durationSec / 60)}m ${res.durationSec % 60}s${res.forcedByTimer ? ' (time expired)' : ''} · Missed questions added to your Missed drill.</p>
           </div>
         </div>
 
@@ -701,8 +795,8 @@ export function createPracticeModesController({
             .map(([t, info]) => {
               const p = Math.round((info.correct / Math.max(1, info.total)) * 100);
               return `<div class="dash-weak-row">
-                <span><strong>${esc(t)}</strong></span>
-                <span class="chip-soft font-mono">${info.correct}/${info.total} (${p}%)</span>
+                <span class="min-w-0 flex-1"><strong>${esc(t)}</strong></span>
+                <span class="chip-soft font-mono review-status-pill">${info.correct}/${info.total} (${p}%)</span>
               </div>`;
             })
             .join('')}
@@ -718,9 +812,9 @@ export function createPracticeModesController({
             const picked = mockState.answers[i];
             const ok = picked === q.ans;
             return `<div class="mock-review-item ${ok ? 'is-ok' : 'is-bad'}">
-              <div class="row-between">
-                <strong>Q${i + 1}. ${esc(q.q)}</strong>
-                <span class="chip-soft">${ok ? 'Correct' : 'Missed'}</span>
+              <div class="mock-review-head">
+                <strong class="mock-review-q">Q${i + 1}. ${esc(q.q)}</strong>
+                <span class="review-status-pill ${ok ? 'is-ok' : 'is-bad'}">${ok ? 'Correct' : 'Missed'}</span>
               </div>
               <div class="caption">Your answer: <strong>${picked >= 0 ? esc(q.opts[picked]) : 'Unanswered'}</strong></div>
               ${!ok ? `<div class="caption">Correct answer: <strong>${esc(q.opts[q.ans])}</strong></div>` : ''}
@@ -743,7 +837,16 @@ export function createPracticeModesController({
     renderSmartFlashcards,
     renderMissedDrill,
     renderMockExam,
+    stopActiveExam: () => {
+      if (mockState.phase === 'running') {
+        stopMockTimer();
+        setExamModeBodyClass(false);
+        mockState.phase = 'setup';
+      }
+    },
     startMockForSubject: (code) => {
+      stopMockTimer();
+      setExamModeBodyClass(false);
       mockState.phase = 'setup';
       mockState.subjectCode = code || 'ALL';
       renderMockExam();

@@ -387,13 +387,25 @@ export function createOjtHubController({
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
       const company = String(fd.get('company') || '').trim();
-      if (!company) return;
+      if (company.length < 2) {
+        showToast('Enter a valid company name (at least 2 characters).');
+        return;
+      }
+      if ((state.applications || []).some((a) => String(a.company || '').trim().toLowerCase() === company.toLowerCase())) {
+        showToast(`${company} is already in your Application Pipeline.`);
+        return;
+      }
+      const contact = String(fd.get('contact') || '').trim().slice(0, 100);
+      if (contact.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
+        showToast('Please enter a valid HR email address.');
+        return;
+      }
       const appObj = {
         id: `app_${Date.now()}`,
         company: company.slice(0, 120),
-        role: String(fd.get('role') || 'ChemE Intern').trim().slice(0, 100),
+        role: String(fd.get('role') || 'ChemE Intern').trim().slice(0, 100) || 'ChemE Intern',
         location: String(fd.get('location') || '').trim().slice(0, 80),
-        contact: String(fd.get('contact') || '').trim().slice(0, 100),
+        contact,
         status: String(fd.get('status') || 'Shortlisted'),
         updatedAt: Date.now(),
       };
@@ -442,15 +454,32 @@ export function createOjtHubController({
 
     wrap.querySelectorAll('[data-del-app]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.dataset.armed !== '1') {
+          btn.dataset.armed = '1';
+          btn.classList.add('is-armed-del');
+          btn.textContent = 'Confirm?';
+          playFx('tap');
+          setTimeout(() => {
+            if (btn.isConnected && btn.dataset.armed === '1') {
+              btn.dataset.armed = '0';
+              btn.classList.remove('is-armed-del');
+              btn.innerHTML = iconSvg('trash', 15);
+            }
+          }, 3500);
+          return;
+        }
         state.applications = (state.applications || []).filter((x) => x.id !== btn.dataset.delApp);
         saveOjtState(state);
         playFx('tap');
+        showToast('Application removed.');
         render();
       });
     });
   }
 
   // ==================== TAB 3: LIVE DTR & 720-HR TRACKER ====================
+  let pendingShortClockOut = false;
+
   function renderDtrTab(wrap, state) {
     const p = state.profile || {};
     const active = state.activeClockIn;
@@ -474,6 +503,17 @@ export function createOjtHubController({
             }
           </div>
         </div>
+        ${
+          active && pendingShortClockOut
+            ? `<div class="form-error-msg row-between" style="flex-wrap:wrap;gap:8px;" role="alert">
+                <span>This shift is under 15 minutes. Cancel without logging, or log 0.25h minimum?</span>
+                <div class="row-gap-6">
+                  <button id="ojtCancelShiftBtn" class="outline-chip-btn btn-xs" type="button">Cancel shift</button>
+                  <button id="ojtForceSaveShiftBtn" class="btn-primary btn-xs" type="button">Save 0.25h</button>
+                </div>
+              </div>`
+            : ''
+        }
       </div>
 
       <!-- Manual DTR Entry + Export Buttons -->
@@ -486,7 +526,7 @@ export function createOjtHubController({
           </div>
         </div>
         <form id="ojtManualDtrForm" class="ojt-form-grid">
-          <label class="field-label"><span>Date</span><input name="date" class="bet-input" type="date" value="${today}" required /></label>
+          <label class="field-label"><span>Date</span><input name="date" class="bet-input" type="date" value="${today}" max="${today}" required /></label>
           <label class="field-label"><span>Time In</span><input name="timeIn" class="bet-input" type="time" value="08:00" required /></label>
           <label class="field-label"><span>Time Out</span><input name="timeOut" class="bet-input" type="time" value="17:00" required /></label>
           <label class="field-label"><span>Break (min)</span><input name="breakMin" class="bet-input" type="number" min="0" max="240" value="60" /></label>
@@ -499,9 +539,9 @@ export function createOjtHubController({
       <details class="surface-card ojt-settings-details">
         <summary class="card-title" style="cursor:pointer;">OJT Placement Details &amp; Supervisor Info</summary>
         <form id="ojtProfileForm" class="ojt-form-grid" style="margin-top:10px;">
-          <label class="field-label"><span>Host Company (HTE)</span><input name="companyName" class="bet-input" type="text" value="${esc(p.companyName || '')}" placeholder="e.g. Unilab / DOST-ITDI" /></label>
-          <label class="field-label"><span>Department / Unit</span><input name="department" class="bet-input" type="text" value="${esc(p.department || '')}" placeholder="e.g. QA/QC Analytical Lab" /></label>
-          <label class="field-label"><span>Supervisor Name</span><input name="supervisorName" class="bet-input" type="text" value="${esc(p.supervisorName || '')}" placeholder="Engr. / Chem. ..." /></label>
+          <label class="field-label"><span>Host Company (HTE)</span><input name="companyName" class="bet-input" type="text" value="${esc(p.companyName || '')}" placeholder="e.g. Unilab / DOST-ITDI" maxlength="120" /></label>
+          <label class="field-label"><span>Department / Unit</span><input name="department" class="bet-input" type="text" value="${esc(p.department || '')}" placeholder="e.g. QA/QC Analytical Lab" maxlength="100" /></label>
+          <label class="field-label"><span>Supervisor Name</span><input name="supervisorName" class="bet-input" type="text" value="${esc(p.supervisorName || '')}" placeholder="Engr. / Chem. ..." maxlength="100" /></label>
           <label class="field-label"><span>Target Hours (default 720)</span><input name="targetHours" class="bet-input" type="number" min="100" max="2000" value="${p.targetHours || 720}" /></label>
           <label class="field-label"><span>Weekly Target Hours</span><input name="weeklyTargetHrs" class="bet-input" type="number" min="8" max="60" value="${p.weeklyTargetHrs || 40}" /></label>
           <label class="field-label"><span>Start Date</span><input name="startDate" class="bet-input" type="date" value="${esc(p.startDate || '')}" /></label>
@@ -551,21 +591,13 @@ export function createOjtHubController({
       liveClockInterval = setInterval(updateElapsed, 30000);
     }
 
-    wrap.querySelector('#ojtClockInBtn')?.addEventListener('click', () => {
-      state.activeClockIn = { date: localDateKey(), timeIn: nowHHMM(), startedAt: Date.now() };
-      saveOjtState(state);
-      playFx('berry');
-      showToast(`Clocked in at ${state.activeClockIn.timeIn}! Stay safe on duty.`);
-      render();
-    });
-
-    wrap.querySelector('#ojtClockOutBtn')?.addEventListener('click', () => {
+    const commitClockOut = () => {
       const a = state.activeClockIn;
       if (!a) return;
       const tOut = nowHHMM();
       const rawHrs = computeDtrHours(a.timeIn, tOut, 0);
       const breakMin = rawHrs >= 5 ? 60 : 0;
-      const netHrs = Math.max(0.25, computeDtrHours(a.timeIn, tOut, breakMin));
+      const netHrs = Math.min(16, Math.max(0.25, computeDtrHours(a.timeIn, tOut, breakMin)));
       state.dtrLogs = [
         {
           id: `dtr_${Date.now()}`,
@@ -580,12 +612,46 @@ export function createOjtHubController({
         ...(state.dtrLogs || []),
       ].slice(0, 150);
       state.activeClockIn = null;
+      pendingShortClockOut = false;
       saveOjtState(state);
       awardXp(15, 'Logged OJT shift');
       playFx('celebrate');
       showToast(`Clocked out! +${netHrs.toFixed(2)} hrs added to your 720-hr DTR.`);
       render();
+    };
+
+    wrap.querySelector('#ojtClockInBtn')?.addEventListener('click', () => {
+      pendingShortClockOut = false;
+      state.activeClockIn = { date: localDateKey(), timeIn: nowHHMM(), startedAt: Date.now() };
+      saveOjtState(state);
+      playFx('berry');
+      showToast(`Clocked in at ${state.activeClockIn.timeIn}! Stay safe on duty.`);
+      render();
     });
+
+    wrap.querySelector('#ojtClockOutBtn')?.addEventListener('click', () => {
+      const a = state.activeClockIn;
+      if (!a) return;
+      const elapsedMin = Math.floor((Date.now() - (a.startedAt || Date.now())) / 60000);
+      if (elapsedMin < 15 && !pendingShortClockOut) {
+        pendingShortClockOut = true;
+        playFx('side_eye');
+        render();
+        return;
+      }
+      commitClockOut();
+    });
+
+    wrap.querySelector('#ojtCancelShiftBtn')?.addEventListener('click', () => {
+      state.activeClockIn = null;
+      pendingShortClockOut = false;
+      saveOjtState(state);
+      playFx('tap');
+      showToast('Short shift cancelled — nothing logged.');
+      render();
+    });
+
+    wrap.querySelector('#ojtForceSaveShiftBtn')?.addEventListener('click', commitClockOut);
 
     wrap.querySelector('#ojtManualDtrForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -593,10 +659,22 @@ export function createOjtHubController({
       const date = String(fd.get('date') || localDateKey());
       const timeIn = String(fd.get('timeIn') || '08:00');
       const timeOut = String(fd.get('timeOut') || '17:00');
-      const breakMin = Math.max(0, Number(fd.get('breakMin')) || 0);
+      const breakMin = Math.max(0, Math.min(240, Number(fd.get('breakMin')) || 0));
+      if (date > localDateKey()) {
+        showToast('Cannot log DTR hours for a future date.');
+        return;
+      }
       const hours = computeDtrHours(timeIn, timeOut, breakMin);
       if (!(hours > 0)) {
-        showToast('Check Time In/Out — net hours must be > 0.');
+        showToast('Check Time In/Out & break — net hours must be > 0.');
+        return;
+      }
+      if (hours > 16) {
+        showToast('Single shift exceeds 16 net hours — double-check AM/PM or break minutes.');
+        return;
+      }
+      if ((state.dtrLogs || []).some((x) => x.date === date && x.timeIn === timeIn && x.timeOut === timeOut)) {
+        showToast(`Duplicate shift already logged for ${date} (${timeIn}–${timeOut}).`);
         return;
       }
       state.dtrLogs = [
@@ -624,11 +702,21 @@ export function createOjtHubController({
     wrap.querySelector('#ojtProfileForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
+      const rawTarget = Number(fd.get('targetHours'));
+      const rawWeekly = Number(fd.get('weeklyTargetHrs'));
+      if (!Number.isFinite(rawTarget) || rawTarget < 100 || rawTarget > 2000) {
+        showToast('Target OJT hours must be between 100 and 2,000 hours.');
+        return;
+      }
+      if (!Number.isFinite(rawWeekly) || rawWeekly < 8 || rawWeekly > 60) {
+        showToast('Weekly target hours must be between 8 and 60 hours/week.');
+        return;
+      }
       state.profile.companyName = String(fd.get('companyName') || '').trim().slice(0, 120);
       state.profile.department = String(fd.get('department') || '').trim().slice(0, 100);
       state.profile.supervisorName = String(fd.get('supervisorName') || '').trim().slice(0, 100);
-      state.profile.targetHours = Math.max(100, Math.min(2000, Number(fd.get('targetHours')) || 720));
-      state.profile.weeklyTargetHrs = Math.max(8, Math.min(60, Number(fd.get('weeklyTargetHrs')) || 40));
+      state.profile.targetHours = Math.round(rawTarget);
+      state.profile.weeklyTargetHrs = Math.round(rawWeekly);
       state.profile.startDate = String(fd.get('startDate') || '').slice(0, 16);
       saveOjtState(state);
       playFx('tap');
@@ -638,9 +726,24 @@ export function createOjtHubController({
 
     wrap.querySelectorAll('[data-del-dtr]').forEach((b) => {
       b.addEventListener('click', () => {
+        if (b.dataset.armed !== '1') {
+          b.dataset.armed = '1';
+          b.classList.add('is-armed-del');
+          b.textContent = 'Confirm?';
+          playFx('tap');
+          setTimeout(() => {
+            if (b.isConnected && b.dataset.armed === '1') {
+              b.dataset.armed = '0';
+              b.classList.remove('is-armed-del');
+              b.innerHTML = iconSvg('trash', 14);
+            }
+          }, 3500);
+          return;
+        }
         state.dtrLogs = (state.dtrLogs || []).filter((x) => x.id !== b.dataset.delDtr);
         saveOjtState(state);
         playFx('tap');
+        showToast('DTR entry deleted.');
         render();
       });
     });
@@ -657,6 +760,7 @@ export function createOjtHubController({
   function renderJournalTab(wrap, state) {
     const journals = state.journals || [];
     const nextWeek = Math.max(1, Math.ceil(((state.dtrLogs || []).length + 1) / 5));
+    const today = localDateKey();
 
     wrap.innerHTML = `
       <div class="surface-card stack-12">
@@ -672,10 +776,10 @@ export function createOjtHubController({
         </div>
         <form id="ojtJournalForm" class="stack-8">
           <div class="ojt-form-grid">
-            <label class="field-label"><span>Date</span><input name="date" class="bet-input" type="date" value="${localDateKey()}" required /></label>
+            <label class="field-label"><span>Date</span><input name="date" class="bet-input" type="date" value="${today}" max="${today}" required /></label>
             <label class="field-label"><span>OJT Week #</span><input name="weekNo" class="bet-input" type="number" min="1" max="40" value="${nextWeek}" /></label>
           </div>
-          <label class="field-label"><span>Tasks Performed Today</span><textarea name="tasks" class="bet-textarea" rows="2" placeholder="e.g. Prepared 0.1 M NaOH standard, ran 6 wastewater BOD5 samples, assisted operator on boiler blowdown…" required maxlength="600"></textarea></label>
+          <label class="field-label"><span>Tasks Performed Today (min 8 chars)</span><textarea name="tasks" class="bet-textarea" rows="2" placeholder="e.g. Prepared 0.1 M NaOH standard, ran 6 wastewater BOD5 samples, assisted operator on boiler blowdown…" required minlength="8" maxlength="600"></textarea></label>
           <div class="ojt-form-grid">
             <label class="field-label"><span>Equipment / Processes Observed</span><input name="equipment" class="bet-input" type="text" placeholder="e.g. UV-Vis, pH meter, 2-TPH fire-tube boiler" maxlength="200" /></label>
             <label class="field-label"><span>Safety &amp; PPE Practiced</span><input name="safety" class="bet-input" type="text" placeholder="e.g. Lab coat, nitrile gloves, fume hood, SDS check" maxlength="200" /></label>
@@ -716,13 +820,22 @@ export function createOjtHubController({
     wrap.querySelector('#ojtJournalForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
+      const date = String(fd.get('date') || localDateKey());
       const tasks = String(fd.get('tasks') || '').trim();
-      if (!tasks) return;
+      if (date > localDateKey()) {
+        showToast('Cannot log a journal entry for a future date.');
+        return;
+      }
+      if (tasks.length < 8) {
+        showToast('Write at least 8 characters describing your tasks performed today.');
+        return;
+      }
+      const weekNo = Math.max(1, Math.min(40, Math.round(Number(fd.get('weekNo')) || 1)));
       state.journals = [
         {
           id: `jrn_${Date.now()}`,
-          date: String(fd.get('date') || localDateKey()),
-          weekNo: Math.max(1, Number(fd.get('weekNo')) || 1),
+          date,
+          weekNo,
           tasks: tasks.slice(0, 600),
           equipment: String(fd.get('equipment') || '').trim().slice(0, 200),
           safety: String(fd.get('safety') || '').trim().slice(0, 200),
@@ -743,9 +856,24 @@ export function createOjtHubController({
 
     wrap.querySelectorAll('[data-del-journal]').forEach((b) => {
       b.addEventListener('click', () => {
+        if (b.dataset.armed !== '1') {
+          b.dataset.armed = '1';
+          b.classList.add('is-armed-del');
+          b.textContent = 'Confirm?';
+          playFx('tap');
+          setTimeout(() => {
+            if (b.isConnected && b.dataset.armed === '1') {
+              b.dataset.armed = '0';
+              b.classList.remove('is-armed-del');
+              b.innerHTML = iconSvg('trash', 14);
+            }
+          }, 3500);
+          return;
+        }
         state.journals = (state.journals || []).filter((x) => x.id !== b.dataset.delJournal);
         saveOjtState(state);
         playFx('tap');
+        showToast('Journal entry deleted.');
         render();
       });
     });

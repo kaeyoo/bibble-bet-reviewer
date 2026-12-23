@@ -50,6 +50,7 @@ export const SPRITES = {
   process_control: '/sprites/bibble_process_control.webp',
   capstone_grad: '/sprites/bibble_capstone_grad.webp',
   scholar_dict: '/sprites/bibble_scholar_dict.webp',
+  tour_guide: '/sprites/bibble_tour_guide.webp',
   // Group 4: Dashboard, study & app states
   trophy: '/sprites/bibble_celebrate_berries.png',
   lantern: '/sprites/bibble_spark_startled.webp',

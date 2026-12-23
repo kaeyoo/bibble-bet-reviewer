@@ -141,8 +141,8 @@
 
       <div class="sidebar-spacer desk-only" aria-hidden="true"></div>
 
-      <!-- Quick OJT Hub Pill (Desktop Sidebar) -->
-      <button id="sidebarOjtBtn" class="sidebar-ojt-pill desk-only" data-nav="ojt" type="button" aria-label="Open 720-Hour OJT Hub">
+      <!-- Quick OJT Hub Pill (Desktop Sidebar · strictly visible in 4th Year only) -->
+      <button id="sidebarOjtBtn" class="sidebar-ojt-pill desk-only hidden" data-nav="ojt" type="button" aria-label="Open 720-Hour OJT Hub">
         <span data-ico="briefcase"></span>
         <span>OJT Hub · 720h</span>
       </button>
@@ -161,9 +161,11 @@
 
       <div id="sidebarAccountSlot" class="sidebar-account-slot desk-only"></div>
       <div class="sidebar-legal-links desk-only">
-        <button class="link-btn legal-trigger" data-legal-tab="privacy" type="button">Data Privacy</button>
+        <button id="sidebarGuideBtn" class="link-btn guide-trigger" type="button">How to Use</button>
         <span aria-hidden="true">·</span>
-        <button class="link-btn legal-trigger" data-legal-tab="terms" type="button">Terms &amp; Conditions</button>
+        <button class="link-btn legal-trigger" data-legal-tab="privacy" type="button">Privacy</button>
+        <span aria-hidden="true">·</span>
+        <button class="link-btn legal-trigger" data-legal-tab="terms" type="button">T&amp;C</button>
       </div>
       <div class="sidebar-meadow desk-only" aria-hidden="true"></div>
     </aside>
@@ -246,27 +248,37 @@
         </div>
       </header>
 
-      <!-- MOBILE CLEAN YEAR + TERM & OJT BAR (Paired dropdowns reparent to Desktop Sidebar) -->
+      <!-- MOBILE CLEAN SINGLE YEAR & TERM BAR (Reparents cleanly to Desktop Sidebar) -->
       <div class="context-bar">
         <div class="context-bar-inner">
           <div id="mobileTermSlot" class="term-select-wrap">
             <div id="yearTermGroup" class="year-term-group">
-              <select id="yearSelect" class="term-chip-select year-chip-select" aria-label="Select Year Level">
-                <option value="y1" selected>1st Year</option>
-                <option value="y2">2nd Year</option>
-                <option value="y3">3rd Year</option>
-                <option value="y4">4th Year</option>
-              </select>
-              <select id="termSelect" class="term-chip-select" aria-label="Select Term">
-                <option value="first">1st Term</option>
-                <option value="second" selected>2nd Term</option>
-                <option value="third">3rd Term</option>
+              <select id="termSelect" class="term-chip-select single-term-select" aria-label="Select Year and Term">
+                <optgroup label="1st Year">
+                  <option value="first">1st Year · 1st Term</option>
+                  <option value="second" selected>1st Year · 2nd Term</option>
+                  <option value="third">1st Year · 3rd Term</option>
+                </optgroup>
+                <optgroup label="2nd Year">
+                  <option value="y2t1">2nd Year · 1st Term</option>
+                  <option value="y2t2">2nd Year · 2nd Term</option>
+                  <option value="y2t3">2nd Year · 3rd Term</option>
+                </optgroup>
+                <optgroup label="3rd Year">
+                  <option value="y3t1">3rd Year · 1st Term</option>
+                  <option value="y3t2">3rd Year · 2nd Term</option>
+                  <option value="y3t3">3rd Year · 3rd Term</option>
+                </optgroup>
+                <optgroup label="4th Year · Capstone &amp; OJT">
+                  <option value="y4t1">4th Year · 1st Term (Capstone)</option>
+                  <option value="y4t2">4th Year · 2nd Term · OJT (720h)</option>
+                </optgroup>
               </select>
             </div>
           </div>
 
           <div class="row-gap-6">
-            <button id="mobileOjtPill" class="mobile-ojt-pill" data-nav="ojt" type="button" aria-label="Open 720-Hour OJT Hub">
+            <button id="mobileOjtPill" class="mobile-ojt-pill hidden" data-nav="ojt" type="button" aria-label="Open 720-Hour OJT Hub">
               <span data-ico="briefcase"></span>
               <span>OJT</span>
             </button>
@@ -319,6 +331,27 @@
         <!-- Exam Reminder Banners (7, 3, 1, 0 days before an exam) -->
         <div id="homeExamReminders" class="stack-8 hidden"></div>
 
+        <!-- Dismissible New-User 4-Step Process Flow Strip -->
+        <div id="homeWorkflowCard" class="surface-card workflow-guide-strip">
+          <img src="/sprites/bibble_tour_guide.webp" alt="Tour Guide Bibble" class="workflow-guide-sprite" />
+          <div class="min-w-0 flex-1 stack-4">
+            <div class="overline">How StudyBibble works</div>
+            <div class="workflow-steps-inline">
+              <span><strong>1.</strong> Pick Year &amp; Term</span>
+              <span aria-hidden="true">→</span>
+              <span><strong>2.</strong> Study &amp; Quiz</span>
+              <span aria-hidden="true">→</span>
+              <span><strong>3.</strong> Lab &amp; AI Tutor</span>
+              <span aria-hidden="true">→</span>
+              <span><strong>4.</strong> Track Mastery</span>
+            </div>
+          </div>
+          <div class="row-gap-6">
+            <button id="homeOpenGuideBtn" class="btn-secondary btn-xs guide-trigger" type="button">30s Guide</button>
+            <button id="homeWorkflowDismiss" class="icon-ghost-btn" type="button" aria-label="Dismiss guide strip"></button>
+          </div>
+        </div>
+
         <!-- Dismissible Install App Card (hidden once installed or dismissed) -->
         <div id="homeInstallCard" class="surface-card install-banner hidden">
           <div class="install-banner-info">
@@ -363,11 +396,11 @@
           </button>
         </div>
 
-        <!-- Year/Term Milestone Strip -->
+        <!-- Year/Term Milestone Strip (OJT quick link strictly visible in 4th Year only) -->
         <div id="homeMilestoneStrip" class="home-milestone-strip">
           <span class="chip-soft" id="homeYearBadge">1st Year · 2nd Term</span>
           <span class="caption flex-1 min-w-0" id="homeMilestoneText">1st Year Core: Analytical Chem 1 &amp; Calculus 1</span>
-          <button class="link-btn" data-nav="ojt" type="button">OJT Hub →</button>
+          <button id="homeMilestoneOjtBtn" class="link-btn hidden" data-nav="ojt" type="button">OJT Hub →</button>
         </div>
 
         <!-- Today's Plan + Continue Where You Left Off -->
@@ -782,7 +815,19 @@
             </div>
           </div>
 
-          <div class="sticky-action-bar">
+          <!-- Round Completion Summary Card (shown after final question) -->
+          <div id="quizRoundSummary" class="surface-card center-card stack-12 hidden">
+            <img id="quizSummarySprite" src="/sprites/bibble_celebrate_berries.png" alt="Bibble celebrating" class="mascot-md" />
+            <div class="overline">Round complete!</div>
+            <h2 id="quizSummaryScore" class="page-title">8 / 10 (80%)</h2>
+            <p id="quizSummaryMsg" class="caption">Great session! Missed questions were saved to your Missed drill.</p>
+            <div class="row-gap-8" style="flex-wrap:wrap;justify-content:center;">
+              <button id="quizSummaryDrillBtn" class="btn-secondary btn-sm hidden" type="button">Drill missed</button>
+              <button id="quizSummaryRestartBtn" class="btn-primary btn-sm" type="button">Start new round</button>
+            </div>
+          </div>
+
+          <div id="quizActionWrap" class="sticky-action-bar">
             <button id="quizPrimaryBtn" class="btn-primary" type="button">Check</button>
           </div>
         </div>
@@ -810,20 +855,21 @@
         </div>
       </section>
 
-      <!-- ==================== 4. LAB SCREEN (Experiments | Calculators | Periodic table | Formulas) ==================== -->
+      <!-- ==================== 4. LAB SCREEN (Adaptive by Year & Term) ==================== -->
       <section id="screen-lab" class="screen hidden">
         <header class="page-head">
           <div class="overline">Bibble's lab &amp; toolbox</div>
           <h1 class="page-title">Lab</h1>
         </header>
 
-        <!-- Segment: Labs | Calcs (19) | Elements | Formulas | Dictionary -->
-        <div class="seg-control seg-5" role="tablist" aria-label="Lab sections">
-          <button class="seg-btn is-active" data-toolseg="experiments" type="button" role="tab" aria-selected="true">Labs</button>
-          <button class="seg-btn" data-toolseg="calcs" type="button" role="tab" aria-selected="false">Calcs (19)</button>
-          <button class="seg-btn" data-toolseg="periodic" type="button" role="tab" aria-selected="false">Elements</button>
-          <button class="seg-btn" data-toolseg="formulas" type="button" role="tab" aria-selected="false">Formulas</button>
-          <button class="seg-btn" data-toolseg="dict" type="button" role="tab" aria-selected="false">Dictionary</button>
+        <!-- Adaptive Segments: strictly shows ONLY tools applicable to selected Year & Term -->
+        <div class="seg-control seg-adaptive" role="tablist" aria-label="Lab sections">
+          <button id="labTabExperiments" class="seg-btn is-active" data-toolseg="experiments" type="button" role="tab" aria-selected="true">Labs</button>
+          <button id="labTabCalcs" class="seg-btn" data-toolseg="calcs" type="button" role="tab" aria-selected="false">Calcs</button>
+          <button id="labTabEngTools" class="seg-btn hidden" data-toolseg="engtools" type="button" role="tab" aria-selected="false">Plant Tools</button>
+          <button id="labTabPeriodic" class="seg-btn" data-toolseg="periodic" type="button" role="tab" aria-selected="false">Elements</button>
+          <button id="labTabFormulas" class="seg-btn" data-toolseg="formulas" type="button" role="tab" aria-selected="false">Formulas</button>
+          <button id="labTabDict" class="seg-btn" data-toolseg="dict" type="button" role="tab" aria-selected="false">Dictionary</button>
         </div>
 
         <!-- Segment 1: 3D Virtual Lab Hub + Online PhET Simulations (Part I) -->
@@ -857,11 +903,11 @@
 
         <!-- Segment 2: Calculators -->
         <div id="tools-seg-calcs" class="stack-16 hidden">
-          <button class="berry-hero-card berry-compact berry-clickable" data-open-calc="units" type="button">
+          <button class="berry-hero-card berry-compact berry-clickable" data-open-calc="unitconv" type="button">
             <div class="berry-hero-copy">
-              <div class="hero-kicker">Quick tool</div>
-              <h2 class="hero-card-title">Unit &amp; CAD Converter</h2>
-              <p class="hero-card-sub">Convert °C ↔ K, atm ↔ kPa, mm ↔ in, CAD 1:50 &amp; heart rate zones.</p>
+              <div class="hero-kicker">All-Year Essential</div>
+              <h2 class="hero-card-title">ChemE Unit Converter</h2>
+              <p class="hero-card-sub">Convert bar ↔ psi ↔ atm ↔ kPa, kJ ↔ BTU, L/min ↔ GPM, cP ↔ Pa·s &amp; °C ↔ °F ↔ K.</p>
               <span class="btn-yellow inline-cta"><span>Open converter</span><span data-ico="arrowRight"></span></span>
             </div>
             <span class="hero-ico-badge" data-ico="sliders"></span>
@@ -876,6 +922,11 @@
             <h2 class="section-title">More calculators</h2>
             <div id="moreCalcGrid" class="grid-2-fixed"></div>
           </div>
+        </div>
+
+        <!-- Segment 2b: Year 2–4 Plant & Engineering Tools (strictly hidden in 1st Year) -->
+        <div id="tools-seg-engtools" class="stack-12 hidden">
+          <div id="engToolsRoot" class="stack-12"></div>
         </div>
 
         <!-- Segment 3: Interactive 118-Element Periodic Table -->
@@ -997,8 +1048,8 @@
           <button id="settingsInstallBtn" class="btn-secondary btn-sm" type="button">Install</button>
         </div>
 
-        <!-- OJT Hub Shortcut Card -->
-        <div class="surface-card row-between">
+        <!-- OJT Hub Shortcut Card (strictly visible in 4th Year only) -->
+        <div id="dashOjtCard" class="surface-card row-between hidden">
           <div class="row-gap-12 min-w-0">
             <span class="icon-tile tint-orchid" data-ico="briefcase"></span>
             <div class="min-w-0">
@@ -1007,6 +1058,18 @@
             </div>
           </div>
           <button class="btn-secondary btn-sm" data-nav="ojt" type="button">Open OJT</button>
+        </div>
+
+        <!-- How to Use StudyBibble Walkthrough Card -->
+        <div class="surface-card row-between">
+          <div class="row-gap-12 min-w-0">
+            <span class="icon-tile tint-mint" data-ico="compass"></span>
+            <div class="min-w-0">
+              <div class="card-title">How to Use StudyBibble</div>
+              <div class="caption">4-step quick tour of Year/Term switching, Practice, Lab &amp; AI Tutor</div>
+            </div>
+          </div>
+          <button id="dashGuideBtn" class="btn-secondary btn-sm guide-trigger" type="button">Open Guide</button>
         </div>
 
         <!-- Data Privacy & Terms Card -->
@@ -1152,6 +1215,7 @@
           <label class="field-label" for="examDateInput">Due date</label>
           <input id="examDateInput" class="bet-input" type="date" required />
         </div>
+        <div id="examFormError" class="form-error-msg hidden" role="alert"></div>
         <button class="btn-primary" type="submit">Save countdown</button>
       </form>
     </div>
@@ -1306,8 +1370,80 @@
       </div>
 
       <div class="row-between" style="padding-top:4px;">
-        <span class="caption">StudyBibble v5.0 · Free Student Companion</span>
+        <span class="caption">StudyBibble v5.1 · Free Student Companion</span>
         <button id="legalAcceptBtn" class="btn-primary btn-sm" type="button">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW-USER 4-STEP ONBOARDING & PROCESS FLOW GUIDE MODAL -->
+  <div id="onboardingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
+    <div class="bottom-sheet-card onboard-sheet-card">
+      <div class="section-row">
+        <span id="onboardStepKicker" class="overline">Step 1 of 4 · Quick Start</span>
+        <button id="closeOnboardModal" class="icon-sq-btn" type="button" aria-label="Close welcome guide"></button>
+      </div>
+
+      <div class="onboard-hero">
+        <img id="onboardSprite" src="/sprites/bibble_tour_guide.webp" alt="Tour Guide Bibble" class="onboard-sprite" />
+        <h2 id="onboardTitle" class="section-title">Welcome to StudyBibble!</h2>
+        <p id="onboardBody" class="caption" style="max-width:44ch;">Your calm, adaptive 4-Year BET-ChemE companion. Pick your current Year &amp; Term below and StudyBibble hides everything you don’t need yet.</p>
+      </div>
+
+      <div id="onboardTermPickerWrap" class="field-group">
+        <label for="onboardTermSelect" class="field-label">Select your current Year &amp; Term</label>
+        <select id="onboardTermSelect" class="bet-select">
+          <optgroup label="1st Year">
+            <option value="first">1st Year · 1st Term</option>
+            <option value="second" selected>1st Year · 2nd Term</option>
+            <option value="third">1st Year · 3rd Term</option>
+          </optgroup>
+          <optgroup label="2nd Year">
+            <option value="y2t1">2nd Year · 1st Term</option>
+            <option value="y2t2">2nd Year · 2nd Term</option>
+            <option value="y2t3">2nd Year · 3rd Term</option>
+          </optgroup>
+          <optgroup label="3rd Year">
+            <option value="y3t1">3rd Year · 1st Term</option>
+            <option value="y3t2">3rd Year · 2nd Term</option>
+            <option value="y3t3">3rd Year · 3rd Term</option>
+          </optgroup>
+          <optgroup label="4th Year · Capstone &amp; OJT">
+            <option value="y4t1">4th Year · 1st Term (Capstone)</option>
+            <option value="y4t2">4th Year · 2nd Term · OJT (720h)</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div id="onboardFlowGrid" class="onboard-flow-grid">
+        <div class="onboard-step-tile is-current" data-ob-tile="0">
+          <strong>1. Pick Year &amp; Term</strong>
+          <span class="caption">Single dropdown unlocks only your term’s subjects &amp; tools.</span>
+        </div>
+        <div class="onboard-step-tile" data-ob-tile="1">
+          <strong>2. Library → Practice</strong>
+          <span class="caption">Read notes or upload slides, then master Flashcards &amp; Mock Exams.</span>
+        </div>
+        <div class="onboard-step-tile" data-ob-tile="2">
+          <strong>3. Lab &amp; Bibble AI</strong>
+          <span class="caption">Use term calculators, Plant Tools, Dictionary &amp; PDF ↔ Word Studio.</span>
+        </div>
+        <div class="onboard-step-tile" data-ob-tile="3">
+          <strong>4. Dashboard &amp; 4th-Yr OJT</strong>
+          <span class="caption">Track streaks, exam plans, and 720-hr OJT DTR when you reach 4th Year.</span>
+        </div>
+      </div>
+
+      <div class="onboard-dots" role="tablist" aria-label="Onboarding steps">
+        <button class="onboard-dot is-active" data-ob-dot="0" type="button" aria-label="Step 1"></button>
+        <button class="onboard-dot" data-ob-dot="1" type="button" aria-label="Step 2"></button>
+        <button class="onboard-dot" data-ob-dot="2" type="button" aria-label="Step 3"></button>
+        <button class="onboard-dot" data-ob-dot="3" type="button" aria-label="Step 4"></button>
+      </div>
+
+      <div class="row-between" style="gap:8px;">
+        <button id="onboardBackBtn" class="outline-chip-btn btn-sm" type="button">Skip</button>
+        <button id="onboardNextBtn" class="btn-primary btn-sm" type="button">Next →</button>
       </div>
     </div>
   </div>

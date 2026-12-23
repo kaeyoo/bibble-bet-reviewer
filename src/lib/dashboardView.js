@@ -563,10 +563,15 @@ export function renderDashboardView({
     if (!goalEditor.classList.contains('hidden')) goalInput?.focus();
   });
   const commitGoal = () => {
-    const n = Math.max(30, Math.min(3000, parseInt(goalInput?.value, 10) || goalMin));
-    progress.weeklyGoalMin = n;
+    const raw = parseInt(goalInput?.value, 10);
+    if (!Number.isFinite(raw) || raw < 30 || raw > 3000) {
+      if (callbacks.showToast) callbacks.showToast('Please enter a weekly study goal between 30 and 3,000 minutes.');
+      goalInput?.focus();
+      return;
+    }
+    progress.weeklyGoalMin = raw;
     saveProgress(progress);
-    if (callbacks.showToast) callbacks.showToast(`Weekly goal updated to ${n} min!`);
+    if (callbacks.showToast) callbacks.showToast(`Weekly goal updated to ${raw} min!`);
     if (callbacks.onRefresh) callbacks.onRefresh();
   };
   root.querySelector('#dashGoalSaveBtn')?.addEventListener('click', commitGoal);

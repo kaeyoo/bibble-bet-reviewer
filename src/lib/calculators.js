@@ -1345,6 +1345,143 @@ export const CALCULATOR_CATALOG = [
       };
     },
   },
+  // ==================== 20. CHEME UNIT CONVERTER (SI <-> IMPERIAL) ====================
+  {
+    id: 'unitconv',
+    title: 'ChemE Unit Converter',
+    shortDesc: 'Pressure, Energy, Flow, Viscosity & Temp',
+    subject: 'All Years · ChemE Essentials',
+    icon: 'sliders',
+    tint: 'tint-aqua',
+    equation: 'bar ↔ psi ↔ atm ↔ kPa  |  kJ ↔ BTU  |  L/min ↔ GPM  |  °C ↔ °F ↔ K',
+    tip: 'Pick a domain mode above and enter any value — StudyBibble converts across every common SI and Imperial engineering unit at once!',
+    modes: [
+      { id: 'pressure', label: 'Pressure' },
+      { id: 'energy', label: 'Energy' },
+      { id: 'flow', label: 'Flow Rate' },
+      { id: 'viscosity', label: 'Viscosity' },
+      { id: 'temp', label: 'Temperature' },
+    ],
+    fieldsByMode: {
+      pressure: [
+        { key: 'val', label: 'Pressure Value', placeholder: '1.01325', value: '1.01325' },
+        { key: 'unit', label: 'Input Unit (bar, atm, kPa, psi, mmHg)', type: 'text', placeholder: 'bar', value: 'bar' },
+      ],
+      energy: [
+        { key: 'val', label: 'Energy Value', placeholder: '100', value: '100' },
+        { key: 'unit', label: 'Input Unit (kJ, kcal, BTU, kWh)', type: 'text', placeholder: 'kJ', value: 'kJ' },
+      ],
+      flow: [
+        { key: 'val', label: 'Volumetric Flow Value', placeholder: '60', value: '60' },
+        { key: 'unit', label: 'Input Unit (L/min, L/s, m3/h, GPM)', type: 'text', placeholder: 'L/min', value: 'L/min' },
+      ],
+      viscosity: [
+        { key: 'val', label: 'Dynamic Viscosity Value', placeholder: '1.0', value: '1.0' },
+        { key: 'unit', label: 'Input Unit (cP, Pa.s, mPa.s)', type: 'text', placeholder: 'cP', value: 'cP' },
+      ],
+      temp: [
+        { key: 'val', label: 'Temperature Value', placeholder: '25', value: '25' },
+        { key: 'unit', label: 'Input Unit (C, F, K, R)', type: 'text', placeholder: 'C', value: 'C' },
+      ],
+    },
+    presets: [
+      { label: '1 atm → bar/psi/kPa', mode: 'pressure', values: { val: '1', unit: 'atm' } },
+      { label: '100 BTU → kJ/kcal', mode: 'energy', values: { val: '100', unit: 'BTU' } },
+      { label: '50 GPM → L/min & m³/h', mode: 'flow', values: { val: '50', unit: 'GPM' } },
+      { label: '100 °C → °F & K', mode: 'temp', values: { val: '100', unit: 'C' } },
+    ],
+    solve: (v, mode = 'pressure') => {
+      const x = parseFloat(v.val);
+      const u = String(v.unit || '').trim().toLowerCase().replace(/\s+/g, '');
+      if (Number.isNaN(x)) throw new Error('Enter a valid numeric value to convert.');
+
+      if (mode === 'temp') {
+        let c;
+        if (u === 'c' || u === '°c' || u === 'celsius') c = x;
+        else if (u === 'f' || u === '°f' || u === 'fahrenheit') c = (x - 32) * (5 / 9);
+        else if (u === 'k' || u === 'kelvin') c = x - 273.15;
+        else if (u === 'r' || u === '°r' || u === 'rankine') c = (x - 491.67) * (5 / 9);
+        else throw new Error('Use temperature unit: C, F, K, or R.');
+        if (c < -273.15) throw new Error('Temperature cannot be below absolute zero (−273.15 °C / 0 K).');
+        const k = c + 273.15;
+        const f = c * (9 / 5) + 32;
+        const r = k * 1.8;
+        return {
+          bigNum: `${k.toFixed(2)} K`,
+          bigUnit: `${c.toFixed(2)} °C`,
+          equation: `${c.toFixed(2)} °C = ${f.toFixed(2)} °F = ${k.toFixed(2)} K = ${r.toFixed(2)} °R`,
+          breakdown: [`${c.toFixed(2)} °C`, `${f.toFixed(2)} °F`, `${k.toFixed(2)} K`, `${r.toFixed(2)} °R`],
+        };
+      }
+
+      if (x < 0) throw new Error('Enter a non-negative physical magnitude.');
+
+      if (mode === 'pressure') {
+        const toKpa = { kpa: 1, pa: 0.001, bar: 100, atm: 101.325, psi: 6.894757, psig: 6.894757, mmhg: 0.13332237, torr: 0.13332237 };
+        if (!(u in toKpa)) throw new Error('Use pressure unit: bar, atm, kPa, Pa, psi, or mmHg.');
+        const kpa = x * toKpa[u];
+        return {
+          bigNum: `${(kpa / 100).toFixed(4)} bar`,
+          bigUnit: `${kpa.toFixed(2)} kPa`,
+          equation: `${x} ${v.unit} = ${kpa.toFixed(3)} kPa`,
+          breakdown: [
+            `${(kpa / 101.325).toFixed(4)} atm`,
+            `${(kpa / 6.894757).toFixed(3)} psi`,
+            `${(kpa / 0.13332237).toFixed(2)} mmHg (Torr)`,
+            `${(kpa * 1000).toFixed(1)} Pa`,
+          ],
+        };
+      }
+
+      if (mode === 'energy') {
+        const toKj = { kj: 1, j: 0.001, kcal: 4.184, cal: 0.004184, btu: 1.055056, kwh: 3600, wh: 3.6 };
+        if (!(u in toKj)) throw new Error('Use energy unit: kJ, J, kcal, BTU, or kWh.');
+        const kj = x * toKj[u];
+        return {
+          bigNum: `${kj.toFixed(3)} kJ`,
+          bigUnit: `${(kj / 1.055056).toFixed(3)} BTU`,
+          equation: `${x} ${v.unit} = ${kj.toFixed(3)} kJ`,
+          breakdown: [
+            `${(kj / 4.184).toFixed(3)} kcal`,
+            `${(kj / 1.055056).toFixed(3)} BTU`,
+            `${(kj / 3600).toFixed(5)} kWh`,
+            `${(kj * 1000).toFixed(1)} J`,
+          ],
+        };
+      }
+
+      if (mode === 'flow') {
+        const toLmin = { 'l/min': 1, lpm: 1, 'l/s': 60, lps: 60, 'm3/h': 16.666667, 'm³/h': 16.666667, gpm: 3.785412 };
+        if (!(u in toLmin)) throw new Error('Use flow unit: L/min, L/s, m3/h, or GPM.');
+        const lmin = x * toLmin[u];
+        return {
+          bigNum: `${lmin.toFixed(2)} L/min`,
+          bigUnit: `${(lmin / 16.666667).toFixed(3)} m³/h`,
+          equation: `${x} ${v.unit} = ${lmin.toFixed(2)} L/min`,
+          breakdown: [
+            `${(lmin / 60).toFixed(4)} L/s`,
+            `${(lmin / 16.666667).toFixed(3)} m³/h`,
+            `${(lmin / 3.785412).toFixed(3)} US GPM`,
+          ],
+        };
+      }
+
+      // viscosity
+      const toCp = { cp: 1, 'mpa.s': 1, 'mpa·s': 1, 'pa.s': 1000, 'pa·s': 1000, p: 100, poise: 100 };
+      if (!(u in toCp)) throw new Error('Use viscosity unit: cP, mPa.s, Pa.s, or Poise.');
+      const cp = x * toCp[u];
+      return {
+        bigNum: `${cp.toFixed(4)} cP`,
+        bigUnit: `${(cp / 1000).toExponential(3)} Pa·s`,
+        equation: `${x} ${v.unit} = ${cp.toFixed(4)} cP (mPa·s)`,
+        breakdown: [
+          `${(cp / 1000).toFixed(6)} Pa·s (kg/m·s)`,
+          `${(cp / 100).toFixed(5)} Poise`,
+          `Water @ 20°C ≈ 1.002 cP`,
+        ],
+      };
+    },
+  },
 ];
 
 // Exact BigInt Rational Arithmetic Helpers for Chemical Equation Balancing

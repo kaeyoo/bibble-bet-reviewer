@@ -1,6 +1,6 @@
 {
   "name": "bibble-bet-reviewer",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "private": true,
   "type": "module",
   "scripts": {

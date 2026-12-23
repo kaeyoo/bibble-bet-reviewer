@@ -12,6 +12,35 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [5.1.0] - 2026-12-23
+
+### Added
+- **Single Grouped Year & Term Selector + Strict Adaptive Visibility (`src/lib/termFeatures.js`, `index.html`, `src/main.js`):**
+  - Replaced dual dropdowns with a single grouped Year & Term selector (`1st Year`, `2nd Year`, `3rd Year`, `4th Year · Capstone & OJT`).
+  - Strictly hides non-applicable modules, Lab tabs, calculators, formulas, dictionary categories, and Global Search entries for the selected Year & Term so every screen stays calm and uncluttered (OJT Hub is shown exclusively in 4th Year).
+- **5 New Adaptive Year 1–4 Engineering Tools (`src/lib/engTools.js`, `src/lib/calculators.js`):**
+  - **ChemE Unit Converter (Calculator #20):** Pressure (`bar/psi/atm/kPa/mmHg`), Energy (`kJ/BTU/kcal/kWh`), Flow (`L/min/L/s/m³/h/GPM`), Viscosity (`cP/Pa·s`), and Temperature (`°C/°F/K/°R`) across all years.
+  - **Saturated Steam, Carbon Steel Pipe Schedule 40 & Antoine Vapor Pressure Solver (`Y2T1+`).**
+  - **Interactive NFPA 704 Hazard Diamond, 9 GHS Pictograms & HAZOP Guideword Matrix (`Y2T2+`).**
+  - **P&ID & ISA-5.1 Instrumentation Tag Decoder (`FIC-101`, `TT-204`, `PRV-301`, `PAHH`) (`Y3T1+`).**
+  - **4th-Year Capstone 5-Chapter Tracker, Proposal Builder & Plant Economics Calculator (ROI, Payback & Break-Even) (`Y3T3–Y4T1`).**
+- **Clear 4-Step Process Flow & New-User Onboarding Guide (`#onboardingModal`, `public/sprites/bibble_tour_guide.webp`):**
+  - Added a new custom on-model **Tour Guide Bibble** sprite (`bibble_tour_guide.{png,webp}`), a dismissible 4-step workflow bar on Home, and a 4-step interactive Welcome Guide auto-shown for new installers (and re-openable anytime from Sidebar or Dashboard).
+- **Practice Quiz Round Completion Summary (`#quizRoundSummary`):**
+  - Finishing a Practice Quiz deck now displays a completion score card with direct "Drill missed" and "Start new round" actions.
+
+### Fixed
+- **Mock Exam UI & Strict Submission Validation (`src/lib/practiceModes.js`, `src/styles.css`):**
+  - Fixed vertically stacked `"Mis\nsed"` / `"Cor\nrect"` status pills on mobile Answer Review with unbroken semantic `.review-status-pill` badges.
+  - Replaced premature full-width `"Submit exam"` on Q1 with **`Next question →`** (`Prev` + `Next`), showing **`Submit exam`** on the final question and strictly blocking submission when any question is unanswered (highlighting unanswered dots and jumping straight to the first unanswered question).
+  - Auto-hidden the floating Bibble FAB during active timed exams (`body.in-exam-mode`) and increased mobile main bottom clearance (`120px`) so controls are never overlapped, plus added an inline `"Exit exam"` confirmation guard.
+- **App-Wide Validation Deep-Scan (`src/lib/ojtHub.js`, `src/main.js`, `src/lib/dashboardView.js`):**
+  - Added OJT Hub guards against future DTR/Journal dates, >16h shift typos, duplicate shifts/companies, invalid HR emails, accidental <15-min Clock-Out, and accidental 1-tap deletes (2-tap `"Confirm?"`).
+  - Added inline validation errors to the Exam Countdown modal (no past dates/duplicates), Reviewer Upload form (min 30 chars + custom subject code check), Calculator inputs (`.is-invalid` field highlighting), and Dashboard Weekly Goal (`30–3000 min/week`).
+  - Fixed stale `"All 3 Terms (89)"` chip in Library Resources to show dynamic term-scoped counts.
+
+---
+
 ## [5.0.0] - 2026-12-22
 
 ### Added

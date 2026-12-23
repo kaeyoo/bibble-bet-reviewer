@@ -6488,6 +6488,334 @@ body.theme-dark .ojt-doc-row.is-done {
   margin-bottom: 0;
 }
 
+/* ==================== v5.1: QA POLISH, STRICT VALIDATIONS, ADAPTIVE TOOLS & ONBOARDING ==================== */
+
+/* Screenshot 1 & 2 Fixes: Unbroken status pills, clean Mock Exam action bar, & zero FAB overlap */
+.mock-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mock-review-q {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.4;
+}
+.review-status-pill {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.review-status-pill.is-ok {
+  background: #E4F8EC;
+  color: #156C3B;
+  border: 1px solid #A8E2BF;
+}
+.review-status-pill.is-bad {
+  background: #FFEAF0;
+  color: #B4234E;
+  border: 1px solid #F3B3C6;
+}
+body.theme-dark .review-status-pill.is-ok {
+  background: rgba(34, 197, 94, 0.18);
+  color: #9BF3BA;
+  border-color: rgba(34, 197, 94, 0.36);
+}
+body.theme-dark .review-status-pill.is-bad {
+  background: rgba(244, 63, 94, 0.2);
+  color: #FFA8BE;
+  border-color: rgba(244, 63, 94, 0.42);
+}
+
+.mock-action-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.mock-action-bar .outline-chip-btn {
+  flex: 0 0 auto;
+  min-width: 88px;
+}
+.mock-q-dot.is-unanswered-warn {
+  border-color: #D93860 !important;
+  box-shadow: 0 0 0 2px rgba(217, 56, 96, 0.22);
+  color: #B4234E;
+}
+body.theme-dark .mock-q-dot.is-unanswered-warn {
+  color: #FF9BB6;
+}
+.btn-primary.is-submit-locked {
+  opacity: 0.84;
+  background: linear-gradient(135deg, #8B6C9E 0%, #735A87 100%);
+}
+
+/* Auto-hide floating Bibble FAB during active timed exams & give mobile bottom clearance */
+body.in-exam-mode .fab-bibble {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.8) translateY(16px);
+}
+@media (max-width: 1023px) {
+  .app-main {
+    padding-bottom: 120px !important;
+  }
+}
+
+/* Single Grouped Year & Term Dropdown */
+.single-term-select {
+  max-width: 240px;
+  font-weight: 800;
+  border-radius: 999px;
+}
+.sidebar-term-slot .single-term-select {
+  max-width: none;
+  width: 100%;
+  border-radius: 14px;
+}
+@media (max-width: 600px) {
+  .single-term-select {
+    max-width: 208px;
+    font-size: 12.5px;
+  }
+}
+
+/* Inline Validation & Armed 2-Tap Delete */
+.form-error-msg {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FFF0F4;
+  border: 1.5px solid #F3B3C6;
+  color: #9E1C43;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+body.theme-dark .form-error-msg {
+  background: rgba(217, 56, 96, 0.16);
+  border-color: #7D2D46;
+  color: #FFB2C6;
+}
+.bet-input.is-invalid,
+.bet-textarea.is-invalid {
+  border-color: #D93860 !important;
+  box-shadow: 0 0 0 3px rgba(217, 56, 96, 0.16);
+}
+.row-icon-del.is-armed-del {
+  width: auto !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  background: #D93860 !important;
+  color: #FFFFFF !important;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Adaptive Lab Segmented Control (flex auto-wrap, never cramped even with 3–6 tabs) */
+.seg-control.seg-adaptive {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.seg-control.seg-adaptive .seg-btn {
+  flex: 1 1 auto;
+  min-width: 78px;
+  padding: 8px 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.seg-control.seg-adaptive .seg-btn.hidden {
+  display: none !important;
+}
+
+/* Clean Home Milestone Strip (modern soft pill instead of heavy white-on-white) */
+.home-milestone-strip {
+  margin-top: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.home-milestone-strip .chip-soft {
+  white-space: nowrap;
+}
+
+/* Dismissible 4-Step New-User Process Flow Bar on Home */
+.workflow-guide-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #FBF6FF 0%, #EEF9FC 100%);
+  border: 1.5px solid #DFB5EA;
+}
+body.theme-dark .workflow-guide-strip {
+  background: linear-gradient(135deg, #251B3D 0%, #192A38 100%);
+  border-color: #4D3770;
+}
+.workflow-guide-sprite {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.workflow-steps-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Interactive 4-Step New-User Onboarding Modal */
+.onboard-sheet-card {
+  max-width: 540px;
+  max-height: min(92vh, 690px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.onboard-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 2px 4px;
+}
+.onboard-sprite {
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+}
+.onboard-flow-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+@media (max-width: 480px) {
+  .onboard-flow-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.onboard-step-tile {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.onboard-step-tile.is-current {
+  border-color: var(--bibble-orchid);
+  background: var(--bibble-orchid-mist);
+}
+body.theme-dark .onboard-step-tile.is-current {
+  background: rgba(166, 61, 184, 0.22);
+}
+.onboard-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.onboard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.onboard-dot.is-active {
+  width: 24px;
+  background: var(--bibble-orchid);
+}
+
+/* NFPA 704 Interactive Hazard Diamond */
+.nfpa-layout {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.nfpa-diamond {
+  width: 132px;
+  height: 132px;
+  margin: 18px;
+  transform: rotate(45deg);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  border: 2px solid #1E1330;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(30, 19, 48, 0.14);
+}
+.nfpa-quad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(30, 19, 48, 0.35);
+}
+.nfpa-quad span,
+.nfpa-quad small {
+  transform: rotate(-45deg);
+  line-height: 1;
+}
+.nfpa-quad span {
+  font-size: 20px;
+  font-weight: 900;
+}
+.nfpa-quad small {
+  font-size: 8px;
+  font-weight: 800;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+.nfpa-quad.q-flam { background: #EF4444; color: #FFFFFF; }
+.nfpa-quad.q-health { background: #2563EB; color: #FFFFFF; }
+.nfpa-quad.q-instab { background: #FACC15; color: #1E1330; }
+.nfpa-quad.q-spec { background: #FFFFFF; color: #1E1330; }
+
+/* Modern Subtle Card Elevation & Clean Spacing */
+.surface-card {
+  box-shadow: 0 2px 10px rgba(42, 24, 68, 0.04);
+}
+body.theme-dark .surface-card {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+}
+.stack-4 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 @media print {
   .app-sidebar, .top-bar, .mobile-search-slot, .context-bar, .fab-bibble, .meadow, .sky-sparkles, .sub-header {
     display: none !important;
