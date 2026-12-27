@@ -292,6 +292,8 @@ function hydrateStaticIcons() {
   document.getElementById('closeExamModal').innerHTML = iconSvg('x', 20);
   const closeLegal = document.getElementById('closeLegalModal');
   if (closeLegal) closeLegal.innerHTML = iconSvg('x', 20);
+  const closeSettings = document.getElementById('closeSettingsModal');
+  if (closeSettings) closeSettings.innerHTML = iconSvg('x', 20);
   const closeOnb = document.getElementById('closeOnboardModal');
   if (closeOnb) closeOnb.innerHTML = iconSvg('x', 20);
   document.getElementById('chatHistoryBtn').innerHTML = iconSvg('history', 18);
@@ -301,9 +303,10 @@ function hydrateStaticIcons() {
   document.getElementById('chatAttachBtn').innerHTML = iconSvg('paperclip', 18);
   document.getElementById('chatCameraBtn').innerHTML = iconSvg('camera', 18);
   document.getElementById('chatSendBtn').innerHTML = iconSvg('send', 19);
-  document.getElementById('topProfileBtn')?.addEventListener('click', () => {
-    playFx('tap');
-    navigateTo('dashboard');
+  document.getElementById('topProfileBtn')?.addEventListener('click', () => openSettingsModal());
+  document.getElementById('sidebarSettingsBtn')?.addEventListener('click', () => openSettingsModal());
+  document.querySelectorAll('.settings-trigger').forEach((b) => {
+    b.addEventListener('click', () => openSettingsModal());
   });
   syncSoundButtons();
   applyTheme(themeMode, false);
@@ -311,36 +314,62 @@ function hydrateStaticIcons() {
 
 function applyTheme(mode, notify = true) {
   themeMode = mode === 'dark' ? 'dark' : 'light';
-  document.body.classList.toggle('theme-dark', themeMode === 'dark');
+  const isDark = themeMode === 'dark';
+  document.body.classList.toggle('theme-dark', isDark);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', themeMode === 'dark' ? '#0D0A16' : '#F6F3F8');
+  if (meta) meta.setAttribute('content', isDark ? '#0D0A16' : '#F6F3F8');
   const btn = document.getElementById('themeToggleBtn');
   if (btn) {
-    btn.innerHTML = iconSvg(themeMode === 'dark' ? 'sun' : 'moon', 20);
-    btn.setAttribute('aria-pressed', String(themeMode === 'dark'));
-    btn.title = themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Starlight Night Mode';
+    btn.setAttribute('aria-pressed', String(isDark));
   }
+  const lightOpt = document.getElementById('settingsThemeLight');
+  const darkOpt = document.getElementById('settingsThemeDark');
+  if (lightOpt) {
+    lightOpt.classList.toggle('is-active', !isDark);
+    lightOpt.setAttribute('aria-checked', String(!isDark));
+  }
+  if (darkOpt) {
+    darkOpt.classList.toggle('is-active', isDark);
+    darkOpt.setAttribute('aria-checked', String(isDark));
+  }
+  const themeCap = document.getElementById('settingsThemeCaption');
+  if (themeCap) themeCap.textContent = isDark ? 'Starlight Night Mode' : 'Daylight Mode';
+  const obThemeBtn = document.getElementById('onboardTryThemeBtn');
+  if (obThemeBtn) obThemeBtn.textContent = isDark ? 'Switch to Light' : 'Try Dark Mode';
+
   progress.theme = themeMode;
   saveProgress(progress);
   if (notify) {
-    playFx(themeMode === 'dark' ? 'sparkle' : 'hmp');
-    showToast(themeMode === 'dark' ? 'Starlight Night Mode on' : 'Light Mode on');
+    playFx(isDark ? 'sparkle' : 'hmp');
+    showToast(isDark ? 'Starlight Night Mode on' : 'Daylight Mode on');
   }
 }
 
-document.getElementById('themeToggleBtn').addEventListener('click', () => {
+document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
   applyTheme(themeMode === 'dark' ? 'light' : 'dark', true);
+});
+document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const choice = btn.dataset.themeChoice;
+    if (choice && choice !== themeMode) applyTheme(choice, true);
+  });
 });
 
 function syncSoundButtons() {
   const ico = iconSvg(soundOn ? 'volume2' : 'volumeX', 20);
-  const topBtn = document.getElementById('soundToggleBtn');
+  const switchBtn = document.getElementById('soundToggleBtn');
+  if (switchBtn) {
+    switchBtn.classList.toggle('is-on', soundOn);
+    switchBtn.setAttribute('aria-pressed', String(soundOn));
+    switchBtn.setAttribute('aria-checked', String(soundOn));
+  }
+  const soundCap = document.getElementById('settingsSoundCaption');
+  if (soundCap) soundCap.textContent = soundOn ? 'Voice chimes & feedback on' : 'Sound effects muted';
   const chatBtn = document.getElementById('chatSoundBtn');
-  [topBtn, chatBtn].forEach((b) => {
-    if (!b) return;
-    b.innerHTML = ico;
-    b.setAttribute('aria-pressed', String(soundOn));
-  });
+  if (chatBtn) {
+    chatBtn.innerHTML = ico;
+    chatBtn.setAttribute('aria-pressed', String(soundOn));
+  }
 }
 
 function toggleSound() {
@@ -351,8 +380,8 @@ function toggleSound() {
   if (soundOn) playFx('hmp');
   showToast(soundOn ? 'Bibble sound effects on' : 'Sound effects muted');
 }
-document.getElementById('soundToggleBtn').addEventListener('click', toggleSound);
-document.getElementById('chatSoundBtn').addEventListener('click', toggleSound);
+document.getElementById('soundToggleBtn')?.addEventListener('click', toggleSound);
+document.getElementById('chatSoundBtn')?.addEventListener('click', toggleSound);
 
 // =========================================================================
 // 3. NAVIGATION, 5-TAB ROUTING, XP/LEVELS & LEGACY REDIRECTS (Parts C, E, F)
@@ -426,8 +455,9 @@ function syncLevelAndBadgesUi() {
   const mobLvl = document.getElementById('mobileLevelText');
   if (mobLvl) {
     const firstName = getUserFirstName(currentUser);
-    mobLvl.textContent = firstName ? `Lv ${info.level} · ${firstName}` : `Lv ${info.level} · Profile`;
+    mobLvl.textContent = firstName ? `Lv ${info.level} · ${firstName}` : `Lv ${info.level}`;
   }
+  syncSettingsProfileUi();
 
   // Update due flashcard counts across Practice tab, segmented tab, and Home
   const allCards = collectUnifiedFlashcards({
@@ -919,6 +949,8 @@ function syncYearTermDropdowns(termKey) {
   if (termSelect) termSelect.value = safeKey;
   const obSel = document.getElementById('onboardTermSelect');
   if (obSel) obSel.value = safeKey;
+  const setSel = document.getElementById('settingsTermSelect');
+  if (setSel) setSel.value = safeKey;
 }
 
 function applyAdaptiveTermUi(termKey) {
@@ -1414,11 +1446,10 @@ function renderHome() {
     });
   }
 
-  // Dismissible install card & 4-step workflow guide strip
+  // Keep Home calm: show install banner only when browser offers native PWA install; App Tour & Install always live in Settings
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  document.getElementById('homeInstallCard')?.classList.toggle('hidden', isStandalone || Boolean(progress.installDismissed));
-  const wfDismissed = Boolean(progress.workflowDismissed) || localStorage.getItem('studybibble_wf_dismissed') === '1';
-  document.getElementById('homeWorkflowCard')?.classList.toggle('hidden', wfDismissed);
+  document.getElementById('homeInstallCard')?.classList.toggle('hidden', isStandalone || !deferredInstallPrompt || Boolean(progress.installDismissed));
+  document.getElementById('homeWorkflowCard')?.classList.add('hidden');
 
   syncLevelAndBadgesUi();
   renderStudyFeed();
@@ -3680,6 +3711,14 @@ document.getElementById('chatHistoryBtn').addEventListener('click', () => {
 document.getElementById('chatHistoryNewBtn').addEventListener('click', () => startFreshChat(true));
 
 document.addEventListener('keydown', (e) => {
+  const obOpen = !document.getElementById('onboardingModal')?.classList.contains('hidden');
+  if (obOpen && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    e.preventDefault();
+    if (e.key === 'ArrowRight') document.getElementById('onboardNextBtn')?.click();
+    else if (e.key === 'ArrowLeft' && onboardStepIdx > 0) document.getElementById('onboardBackBtn')?.click();
+    return;
+  }
   if (e.key !== 'Escape') return;
   if (!document.getElementById('cameraModal')?.classList.contains('hidden')) {
     stopCameraStream();
@@ -3694,9 +3733,10 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('installModal').classList.add('hidden');
   } else if (!document.getElementById('legalModal')?.classList.contains('hidden')) {
     document.getElementById('legalModal').classList.add('hidden');
-  } else if (!document.getElementById('onboardingModal')?.classList.contains('hidden')) {
-    document.getElementById('onboardingModal').classList.add('hidden');
-    try { localStorage.setItem('studybibble_onboarded_v5', '1'); } catch {}
+  } else if (!document.getElementById('settingsModal')?.classList.contains('hidden')) {
+    closeSettingsModal();
+  } else if (obOpen) {
+    closeOnboardingModal(true);
   }
 });
 
@@ -5089,6 +5129,7 @@ function setLegalTab(tab) {
   document.getElementById('legalBodyTerms')?.classList.toggle('hidden', !isTerms);
 }
 function openLegalModal(tab = 'privacy') {
+  closeSettingsModal();
   setLegalTab(tab);
   legalModalEl?.classList.remove('hidden');
   playFx('tap');
@@ -5110,39 +5151,173 @@ legalModalEl?.addEventListener('click', (e) => {
   if (e.target === legalModalEl) legalModalEl.classList.add('hidden');
 });
 
-// 4-Step New-User Onboarding & Process Flow Walkthrough (Tour Guide Bibble)
+// =========================================================================
+// APPLE-STYLE SETTINGS SHEET (Profile, Theme, Sound, Year/Term, Tour, Legal)
+// =========================================================================
+const settingsModalEl = document.getElementById('settingsModal');
+
+function syncSettingsProfileUi() {
+  const info = computeLevelInfo(progress.xp || 0);
+  const avatarEl = document.getElementById('settingsAvatar');
+  const nameEl = document.getElementById('settingsName');
+  const emailEl = document.getElementById('settingsEmail');
+  const lvlEl = document.getElementById('settingsLevelBadge');
+  const signInBtn = document.getElementById('settingsAuthBtn');
+  const signOutBtnEl = document.getElementById('settingsSignOutBtn');
+  if (lvlEl) lvlEl.textContent = `Lv ${info.level} · ${info.xp} XP`;
+  if (currentUser) {
+    if (avatarEl) avatarEl.src = currentUser.photoURL || SPRITES.welcome;
+    if (nameEl) nameEl.textContent = currentUser.displayName || currentUser.email?.split('@')[0] || 'Student';
+    if (emailEl) emailEl.textContent = `${currentUser.email || 'Google Account'} · Cloud sync active`;
+    signInBtn?.classList.add('hidden');
+    signOutBtnEl?.classList.remove('hidden');
+  } else {
+    if (avatarEl) avatarEl.src = SPRITES.welcome;
+    if (nameEl) nameEl.textContent = 'Guest Student';
+    if (emailEl) emailEl.textContent = 'Saved on this device · Sign in to sync across devices';
+    signInBtn?.classList.remove('hidden');
+    signOutBtnEl?.classList.add('hidden');
+  }
+  const setSel = document.getElementById('settingsTermSelect');
+  if (setSel && CURRICULUM[currentTerm]) setSel.value = currentTerm;
+}
+
+function openSettingsModal() {
+  syncSettingsProfileUi();
+  syncSoundButtons();
+  settingsModalEl?.classList.remove('hidden');
+  playFx('tap');
+}
+
+function closeSettingsModal() {
+  settingsModalEl?.classList.add('hidden');
+}
+
+document.getElementById('closeSettingsModal')?.addEventListener('click', () => {
+  playFx('tap');
+  closeSettingsModal();
+});
+settingsModalEl?.addEventListener('click', (e) => {
+  if (e.target === settingsModalEl) closeSettingsModal();
+});
+document.getElementById('settingsAuthBtn')?.addEventListener('click', () => {
+  closeSettingsModal();
+  authBtn?.click();
+});
+document.getElementById('settingsSignOutBtn')?.addEventListener('click', () => {
+  closeSettingsModal();
+  signOutBtn?.click();
+});
+document.getElementById('settingsTermSelect')?.addEventListener('change', (e) => {
+  applyTerm(e.target.value, true);
+  syncSettingsProfileUi();
+});
+document.getElementById('settingsInstallBtn')?.addEventListener('click', () => {
+  closeSettingsModal();
+});
+
+// =========================================================================
+// APPLE-STYLE 5-STEP ONBOARDING & INTERACTIVE APP TOUR
+// =========================================================================
 const onboardModalEl = document.getElementById('onboardingModal');
 const ONBOARD_STEPS = [
   {
-    kicker: 'Step 1 of 4 · Pick Your Year & Term',
-    title: 'Welcome to StudyBibble!',
-    body: 'Choose your current Year & Term below — StudyBibble automatically unlocks only the subjects, calculators, and tools you need right now so nothing feels overwhelming.',
+    kicker: '1 of 5 · Welcome',
+    title: 'Welcome to StudyBibble',
+    body: 'Choose your current Year & Term. StudyBibble adapts automatically so you only see what matters right now.',
     sprite: SPRITES.tour_guide || SPRITES.welcome,
     showPicker: true,
+    previewScreen: 'home',
+    spotlightLabel: '',
+    features: [],
   },
   {
-    kicker: 'Step 2 of 4 · Study → Practice → Master',
-    title: 'Your Daily Study Flow',
-    body: 'Open Library to read subject notes or upload slides to generate instant reviewers. Then head to Practice for Smart Flashcards, Missed Drills, and strict Timed Mock Exams.',
+    kicker: '2 of 5 · Home & Library',
+    title: 'Calm Home, Focused Library',
+    body: 'Start every session with your daily plan, then open your term subjects or turn class slides into instant reviewers.',
     sprite: SPRITES.scholar_dict || SPRITES.welcome,
     showPicker: false,
+    previewScreen: 'library',
+    spotlightLabel: 'Previewing Library behind tour',
+    features: [
+      { icon: 'home', tint: 'tint-orchid', title: 'Focused Home', desc: 'Daily quest, flashcards due, and where you left off — zero clutter.' },
+      { icon: 'bookOpen', tint: 'tint-lilac', title: 'Term Subjects & Handouts', desc: 'Curated notes, worked examples, and downloadable handouts.' },
+      { icon: 'upload', tint: 'tint-mint', title: 'My Notes → AI Reviewer', desc: 'Drop any PDF, DOCX, or notes to auto-generate cards & quizzes.' },
+    ],
   },
   {
-    kicker: 'Step 3 of 4 · Lab, Plant Tools & Bibble AI',
-    title: 'Calculators, Labs & Document Studio',
-    body: 'Use term-filtered ChemE Calculators, 3D Virtual Labs, A–Z Dictionary, and Plant Tools (Steam/Pipe/Safety/P&ID/Capstone as you advance). Tap Bibble anytime for AI help or PDF ↔ Word conversions.',
+    kicker: '3 of 5 · Active Recall',
+    title: 'Practice That Actually Sticks',
+    body: 'Four crisp study modes built for ChemE exams — from quick drills to strict timed mock boards.',
+    sprite: SPRITES.flashcards || SPRITES.celebrate,
+    showPicker: false,
+    previewScreen: 'practice',
+    spotlightLabel: 'Previewing Practice behind tour',
+    features: [
+      { icon: 'zap', tint: 'tint-orchid', title: 'Quiz & Smart Flashcards', desc: 'Instant Bibble explanations plus spaced repetition scheduling.' },
+      { icon: 'flag', tint: 'tint-rose', title: 'Missed Question Bank', desc: 'Every mistake is saved automatically until you master it.' },
+      { icon: 'clock', tint: 'tint-aqua', title: 'Strict Timed Mock Exam', desc: 'Real exam pressure with unanswered-item checks before submit.' },
+    ],
+  },
+  {
+    kicker: '4 of 5 · Lab & Bibble AI',
+    title: 'Engineering Lab & AI Studio',
+    body: 'Everything you need for problem sets, lab reports, and document conversions in one place.',
     sprite: SPRITES.process_control || SPRITES.lab_coat,
     showPicker: false,
+    previewScreen: 'lab',
+    spotlightLabel: 'Previewing Lab Toolbox behind tour',
+    features: [
+      { icon: 'calculator', tint: 'tint-mint', title: 'Calculators & 3D Lab', desc: 'Term-filtered ChemE calculators, periodic table, formulas & A–Z dictionary.' },
+      { icon: 'sparkles', tint: 'tint-orchid', title: 'Talk to Bibble AI', desc: 'Tap the floating Bibble button anytime for step-by-step tutoring.' },
+      { icon: 'fileText', tint: 'tint-lilac', title: 'Document Studio', desc: 'Convert PDF ↔ Word and multi-photo notes to A4 PDF inside chat.' },
+    ],
   },
   {
-    kicker: 'Step 4 of 4 · Track Growth & 4th-Year OJT',
-    title: 'Ready for Day 1 through Graduation!',
-    body: 'Monitor streaks, XP, and exam countdowns on Dashboard. When you reach 4th Year, your 720-Hour OJT Command Center automatically unlocks with company tracking, live DTR, journals, and Word/PDF exports.',
+    kicker: '5 of 5 · Settings & OJT',
+    title: 'Personalize & Grow to 4th Year',
+    body: 'Manage your profile, Light/Dark theme, and sounds in Settings. Reach 4th Year to unlock the 720h OJT Hub.',
     sprite: SPRITES.ojt_hardhat || SPRITES.celebrate,
     showPicker: false,
+    previewScreen: 'dashboard',
+    spotlightLabel: 'Tap Settings (gear) anytime for Profile & Theme',
+    showThemeTry: true,
+    features: [
+      { icon: 'settings', tint: 'tint-lilac', title: 'Settings (Top Right / Sidebar)', desc: 'Google Cloud sync, Light & Dark theme, sound switch, and this tour.' },
+      { icon: 'trendingUp', tint: 'tint-aqua', title: 'Dashboard Analytics', desc: 'Track study streaks, subject mastery, exam plans & lab records.' },
+      { icon: 'briefcase', tint: 'tint-orchid', title: '720-Hour OJT Hub (4th Yr)', desc: 'Company tracker, live DTR, daily journal & Word/PDF exports.' },
+    ],
   },
 ];
 let onboardStepIdx = 0;
+
+function renderOnboardTermPreview(termKey) {
+  const box = document.getElementById('onboardTermPreview');
+  if (!box) return;
+  const t = CURRICULUM[termKey] || CURRICULUM.second;
+  const acc = getTermFeatureAccess(termKey);
+  const subjCount = (t.subjects || []).length;
+  const calcCount = CALCULATOR_CATALOG.filter((c) => isCalcVisibleForTerm(c.id, termKey)).length;
+  const engCount = engToolsCtrl ? engToolsCtrl.getAvailableTools(termKey).length : 0;
+  const extras = [];
+  if (acc.showVirtualLabs) extras.push('3D Labs');
+  if (engCount > 0) extras.push(`${engCount} Plant Tool${engCount === 1 ? '' : 's'}`);
+  if (acc.showOjt) extras.push('720h OJT Hub');
+  box.innerHTML = `
+    <div class="apple-tour-preview-row">
+      <span class="apple-tour-preview-label">Subjects</span>
+      <strong>${subjCount} ${t.name} courses</strong>
+    </div>
+    <div class="apple-tour-preview-row">
+      <span class="apple-tour-preview-label">Calculators</span>
+      <strong>${calcCount} unlocked for this term</strong>
+    </div>
+    <div class="apple-tour-preview-row">
+      <span class="apple-tour-preview-label">Adaptive Modules</span>
+      <strong>${extras.length ? extras.join(' · ') : 'Core ChemE & Dictionary'}</strong>
+    </div>
+  `;
+}
 
 function renderOnboardStep() {
   const st = ONBOARD_STEPS[onboardStepIdx] || ONBOARD_STEPS[0];
@@ -5151,37 +5326,86 @@ function renderOnboardStep() {
   const body = document.getElementById('onboardBody');
   const img = document.getElementById('onboardSprite');
   const pickerWrap = document.getElementById('onboardTermPickerWrap');
+  const featList = document.getElementById('onboardFeatureList');
+  const spotWrap = document.getElementById('onboardSpotlightWrap');
+  const spotLbl = document.getElementById('onboardSpotlightLabel');
+  const tryThemeBtn = document.getElementById('onboardTryThemeBtn');
   const backBtn = document.getElementById('onboardBackBtn');
   const nextBtn = document.getElementById('onboardNextBtn');
+
   if (kicker) kicker.textContent = st.kicker;
   if (title) title.textContent = st.title;
   if (body) body.textContent = st.body;
   if (img) img.src = st.sprite;
+
   pickerWrap?.classList.toggle('hidden', !st.showPicker);
   const obSel = document.getElementById('onboardTermSelect');
   if (obSel) obSel.value = currentTerm;
-  if (backBtn) backBtn.textContent = onboardStepIdx === 0 ? 'Skip' : '← Back';
-  if (nextBtn) nextBtn.textContent = onboardStepIdx >= ONBOARD_STEPS.length - 1 ? 'Start Studying!' : 'Next →';
+  if (st.showPicker) renderOnboardTermPreview(currentTerm);
+
+  if (featList) {
+    if (st.features && st.features.length) {
+      featList.classList.remove('hidden');
+      featList.innerHTML = st.features
+        .map(
+          (f) => `
+          <div class="apple-tour-feat-row">
+            <span class="settings-icon-badge ${f.tint}">${iconSvg(f.icon, 18)}</span>
+            <div class="min-w-0 flex-1">
+              <div class="apple-tour-feat-title">${f.title}</div>
+              <div class="caption">${f.desc}</div>
+            </div>
+          </div>`
+        )
+        .join('');
+    } else {
+      featList.classList.add('hidden');
+      featList.innerHTML = '';
+    }
+  }
+
+  if (spotWrap && spotLbl) {
+    const showSpot = Boolean(st.spotlightLabel || st.showThemeTry);
+    spotWrap.classList.toggle('hidden', !showSpot);
+    spotLbl.textContent = st.spotlightLabel || '';
+  }
+  if (tryThemeBtn) {
+    tryThemeBtn.classList.toggle('hidden', !st.showThemeTry);
+    tryThemeBtn.textContent = themeMode === 'dark' ? 'Switch to Light' : 'Try Dark Mode';
+  }
+
+  // Gently preview the corresponding screen behind the translucent Apple sheet
+  if (st.previewScreen && currentScreen !== st.previewScreen) {
+    navigateTo(st.previewScreen);
+  }
+
+  if (backBtn) backBtn.textContent = onboardStepIdx === 0 ? 'Skip' : 'Back';
+  if (nextBtn) nextBtn.textContent = onboardStepIdx >= ONBOARD_STEPS.length - 1 ? 'Start Studying' : 'Continue';
 
   document.querySelectorAll('[data-ob-dot]').forEach((d) => {
     d.classList.toggle('is-active', Number(d.dataset.obDot) === onboardStepIdx);
   });
-  document.querySelectorAll('[data-ob-tile]').forEach((t) => {
-    t.classList.toggle('is-current', Number(t.dataset.obTile) === onboardStepIdx);
-  });
 }
 
 function openOnboardingModal(step = 0) {
+  closeSettingsModal();
   onboardStepIdx = Math.max(0, Math.min(ONBOARD_STEPS.length - 1, step));
   renderOnboardStep();
   onboardModalEl?.classList.remove('hidden');
   playFx('tap');
 }
 
-function closeOnboardingModal(markDone = true) {
+function closeOnboardingModal(markDone = true, returnHome = true) {
   onboardModalEl?.classList.add('hidden');
   if (markDone) {
-    try { localStorage.setItem('studybibble_onboarded_v5', '1'); } catch {}
+    try {
+      localStorage.setItem('studybibble_onboarded_v5', '1');
+      localStorage.setItem('studybibble_onboarded_v6', '1');
+    } catch {}
+  }
+  if (returnHome) {
+    if (CURRICULUM[currentTerm]?.isOjtTerm) navigateTo('ojt');
+    else navigateTo('home');
   }
 }
 
@@ -5194,7 +5418,11 @@ onboardModalEl?.addEventListener('click', (e) => {
 });
 document.getElementById('onboardTermSelect')?.addEventListener('change', (e) => {
   applyTerm(e.target.value, false);
+  renderOnboardTermPreview(currentTerm);
   playFx('tap');
+});
+document.getElementById('onboardTryThemeBtn')?.addEventListener('click', () => {
+  applyTheme(themeMode === 'dark' ? 'light' : 'dark', true);
 });
 document.getElementById('onboardBackBtn')?.addEventListener('click', () => {
   if (onboardStepIdx <= 0) {
@@ -5308,9 +5536,9 @@ if (appSplashEl) {
   }, prefersReduced ? 60 : 480);
 }
 
-// Show the 4-Step Welcome Guide automatically on very first launch for new installers
+// Show the Apple-Style 5-Step Onboarding & App Tour automatically on first launch
 try {
-  if (!localStorage.getItem('studybibble_onboarded_v5')) {
+  if (!localStorage.getItem('studybibble_onboarded_v6')) {
     setTimeout(() => openOnboardingModal(0), 680);
   }
 } catch {}

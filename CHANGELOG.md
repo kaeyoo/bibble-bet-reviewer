@@ -12,6 +12,22 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [6.1.0] - 2026-12-27
+
+### Added
+- **Dedicated Apple HIG Settings Sheet (`#settingsModal` in `index.html`, `src/main.js`, `src/styles-apple-hig.css`, `src/lib/icons.js`):**
+  - Accessible from the Top Bar Settings/Profile button (both Mobile & Desktop), the Desktop Sidebar `Settings` button, and the Dashboard header.
+  - Features an Apple ID-style **Profile & Google Cloud Sync** card, an Inset Grouped **Preferences** section (**Light / Dark** segmented theme picker, authentic iOS green **Bibble Sound Effects** switch, and synced **Current Year & Term** selector), and a **Guide & App** section (**App Tour & Onboarding**, **Install StudyBibble App**, **Data Privacy Policy RA 10173**, and **Terms & Conditions**).
+- **Apple-Style 5-Step Onboarding & Interactive App Tour (`#onboardingModal` in `index.html`, `src/main.js`, `src/styles-apple-hig.css`):**
+  - Guided 5-step Apple Welcome sheet with live **Year & Term Unlock Preview** (showing exact subjects, calculators, and adaptive modules), crisp Apple feature highlight rows, live tab preview behind the translucent sheet, an interactive **Try Dark Mode** toggle on Step 5, paging dots, and keyboard arrow navigation.
+
+### Fixed
+- **Library → My Notes Upload Text Crush:** Stacked the `Generate reviewer + quiz` button cleanly above `#uploadSaveHint` and added global `.row-between` flex-wrap & `min-width: 0` guards so mobile captions never wrap into 1-character vertical columns.
+- **Practice 4-Tab Mobile Clipping:** Converted `.seg-control.seg-4` to a 4-column CSS grid with crisp Apple labels (`Quiz`, `Cards`, `Missed`, `Mock`) and compact pill badges so all four tabs fit cleanly down to `320px` phones with zero clipping.
+- **Top Bar, Home & Dashboard Information Overload:** Removed Moon/Speaker/Department pill clutter from the Top Bar (now Timer + Settings/Profile only), streamlined Home into 3 calm scannable blocks with a collapsible `Recommended for your term` disclosure, and collapsed bulky Dashboard sections (`Virtual lab record`, `Badges & Element Collector`) into Apple progressive disclosures while moving non-analytics settings/legal cards into Settings.
+
+---
+
 ## [6.0.0] - 2026-12-27
 
 ### Changed

@@ -195,30 +195,6 @@ export function renderDashboardView({
   const profileAvatar = currentUser?.photoURL || SPRITES.welcome;
 
   root.innerHTML = `
-    <!-- 0. PROFILE & ACCOUNT MANAGEMENT MODULE -->
-    <div id="dashProfileCard" class="surface-card dash-profile-card">
-      <div class="dash-profile-left">
-        <div class="dash-profile-avatar-wrap">
-          <img src="${esc(profileAvatar)}" alt="${esc(profileName)}" class="dash-profile-avatar" referrerpolicy="no-referrer" />
-          ${!currentUser ? renderAccessoryOverlaySvg(levelInfo.level) : ''}
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="row-gap-6" style="flex-wrap:wrap;">
-            <span class="card-title">${esc(profileName)}</span>
-            <span class="chip-soft">Lv ${levelInfo.level} · ${esc(levelInfo.title)}</span>
-          </div>
-          <div class="caption" style="margin-top:2px;">${esc(profileSub)}</div>
-        </div>
-      </div>
-      <div class="dash-profile-actions">
-        ${
-          currentUser
-            ? `<button id="dashSignOutBtn" class="outline-chip-btn btn-sm" type="button">Sign out</button>`
-            : `<button id="dashSignInBtn" class="btn-primary btn-sm" type="button">${iconSvg('user', 15)}<span>Sign in with Google</span></button>`
-        }
-      </div>
-    </div>
-
     <!-- 1. TOP ROW OF 4 STAT CARDS -->
     <div class="dash-stats-4">
       <div class="surface-card dash-stat-card">
@@ -454,80 +430,94 @@ export function renderDashboardView({
       }
     </div>
 
-    <!-- 7. LAB RECORD -->
-    <div class="surface-card stack-12">
-      <div class="section-row">
-        <div class="row-gap-8">
+    <!-- 7. LAB RECORD (Collapsible Apple Disclosure) -->
+    <details class="surface-card apple-disclosure">
+      <summary class="apple-disclosure-summary">
+        <div class="row-gap-10 min-w-0">
           <span class="icon-tile tint-mint">${iconSvg('flask', 18)}</span>
-          <div>
-            <h2 class="section-title">Lab record</h2>
-            <div class="caption">${bestLabByExp.size} of 6 virtual lab experiments completed</div>
+          <div class="min-w-0">
+            <div class="section-title">Virtual lab record</div>
+            <div class="caption">${bestLabByExp.size} of 6 experiments completed</div>
           </div>
         </div>
-        <button id="dashOpenLabBtn" class="btn-secondary btn-sm" type="button">Open 3D Lab</button>
-      </div>
-      ${
-        labRuns.length
-          ? `<div class="stack-8">
-              ${Array.from(bestLabByExp.values())
-                .map(
-                  (run) => `
-                <div class="dash-lab-row">
-                  <div class="min-w-0 flex-1">
-                    <strong>${esc(run.title)}</strong>
-                    <div class="caption">Best score: <strong>${run.score}/100</strong> · Mode: ${esc(run.mode || 'Guided')} · Last run ${new Date(run.createdAt || Date.now()).toLocaleDateString()}</div>
-                  </div>
-                  <button class="outline-chip-btn btn-sm dash-lab-report-btn" data-run-id="${esc(run.id)}" type="button">
-                    ${iconSvg('fileText', 14)}<span>Lab report</span>
-                  </button>
-                </div>`
-                )
-                .join('')}
-            </div>`
-          : `<div class="dash-empty">
-              <img src="${SPRITES.lab_coat || SPRITES.thinking}" alt="" />
-              <div>Complete an experiment in Lab &gt; Experiments to record your scores and lab reports here!</div>
-            </div>`
-      }
-    </div>
-
-    <!-- 8. BADGES & 118-ELEMENT COLLECTOR MINI PERIODIC TABLE -->
-    <div class="surface-card stack-12">
-      <div class="section-row">
-        <h2 class="section-title">Badges (${badges.filter((b) => b.earned).length} / ${badges.length})</h2>
-        <span class="caption">Earn XP &amp; unlock Fairytopia perks</span>
-      </div>
-      <div class="dash-badges-grid">
-        ${badges
-          .map(
-            (b) => `
-          <div class="badge-tile ${b.earned ? 'is-earned' : 'is-locked'}">
-            <span class="icon-tile ${b.tint}">${iconSvg(b.icon, 18)}</span>
-            <div class="min-w-0">
-              <div class="card-title">${esc(b.name)}</div>
-              <div class="caption">${esc(b.desc)}</div>
-            </div>
-          </div>`
-          )
-          .join('')}
-      </div>
-
-      <div class="dash-collector-box">
+        <span class="chip-soft">${bestLabByExp.size}/6</span>
+      </summary>
+      <div class="stack-12 apple-disclosure-body">
         <div class="section-row">
-          <div>
-            <div class="card-title">Element Collector</div>
-            <div class="caption">${viewedSet.size} / 118 elements discovered in the periodic table</div>
-          </div>
-          <button id="dashOpenPeriodicBtn" class="outline-chip-btn btn-sm" type="button">Explore table</button>
+          <span class="caption">Guided 3D virtual lab experiments</span>
+          <button id="dashOpenLabBtn" class="btn-secondary btn-sm" type="button">Open 3D Lab</button>
         </div>
-        <div class="mini-pt-grid" role="img" aria-label="${viewedSet.size} of 118 elements collected">
-          ${PERIODIC_ELEMENTS.map(
-            (el) =>
-              `<button type="button" class="mini-pt-cell ${viewedSet.has(el.z) ? 'is-found' : ''}" data-open-el="${el.z}" title="${el.z} ${el.symbol} — ${esc(el.name)}${viewedSet.has(el.z) ? ' (Collected)' : ''}">${el.symbol}</button>`
-          ).join('')}
+        ${
+          labRuns.length
+            ? `<div class="stack-8">
+                ${Array.from(bestLabByExp.values())
+                  .map(
+                    (run) => `
+                  <div class="dash-lab-row">
+                    <div class="min-w-0 flex-1">
+                      <strong>${esc(run.title)}</strong>
+                      <div class="caption">Best score: <strong>${run.score}/100</strong> · Mode: ${esc(run.mode || 'Guided')} · Last run ${new Date(run.createdAt || Date.now()).toLocaleDateString()}</div>
+                    </div>
+                    <button class="outline-chip-btn btn-sm dash-lab-report-btn" data-run-id="${esc(run.id)}" type="button">
+                      ${iconSvg('fileText', 14)}<span>Lab report</span>
+                    </button>
+                  </div>`
+                  )
+                  .join('')}
+              </div>`
+            : `<div class="dash-empty">
+                <img src="${SPRITES.lab_coat || SPRITES.thinking}" alt="" />
+                <div>Complete an experiment in Lab &gt; Experiments to record your scores and lab reports here!</div>
+              </div>`
+        }
+      </div>
+    </details>
+
+    <!-- 8. BADGES & 118-ELEMENT COLLECTOR (Collapsible Apple Disclosure) -->
+    <details class="surface-card apple-disclosure">
+      <summary class="apple-disclosure-summary">
+        <div class="row-gap-10 min-w-0">
+          <span class="icon-tile tint-lilac">${iconSvg('award', 18)}</span>
+          <div class="min-w-0">
+            <div class="section-title">Badges &amp; Element Collector</div>
+            <div class="caption">${badges.filter((b) => b.earned).length}/${badges.length} badges · ${viewedSet.size}/118 elements</div>
+          </div>
+        </div>
+        <span class="chip-soft">${viewedSet.size}/118</span>
+      </summary>
+      <div class="stack-12 apple-disclosure-body">
+        <div class="dash-badges-grid">
+          ${badges
+            .map(
+              (b) => `
+            <div class="badge-tile ${b.earned ? 'is-earned' : 'is-locked'}">
+              <span class="icon-tile ${b.tint}">${iconSvg(b.icon, 18)}</span>
+              <div class="min-w-0">
+                <div class="card-title">${esc(b.name)}</div>
+                <div class="caption">${esc(b.desc)}</div>
+              </div>
+            </div>`
+            )
+            .join('')}
+        </div>
+
+        <div class="dash-collector-box">
+          <div class="section-row">
+            <div>
+              <div class="card-title">Element Collector</div>
+              <div class="caption">${viewedSet.size} / 118 elements discovered in the periodic table</div>
+            </div>
+            <button id="dashOpenPeriodicBtn" class="outline-chip-btn btn-sm" type="button">Explore table</button>
+          </div>
+          <div class="mini-pt-grid" role="img" aria-label="${viewedSet.size} of 118 elements collected">
+            ${PERIODIC_ELEMENTS.map(
+              (el) =>
+                `<button type="button" class="mini-pt-cell ${viewedSet.has(el.z) ? 'is-found' : ''}" data-open-el="${el.z}" title="${el.z} ${el.symbol} — ${esc(el.name)}${viewedSet.has(el.z) ? ' (Collected)' : ''}">${el.symbol}</button>`
+            ).join('')}
+          </div>
         </div>
       </div>
-    </div>
+    </details>
 
     <!-- 9. CHAT SUMMARY + SYNC STATUS -->
     <div class="dash-grid-2">
@@ -536,17 +526,17 @@ export function renderDashboardView({
           <span class="icon-tile tint-lilac">${iconSvg('history', 18)}</span>
           <div class="min-w-0">
             <div class="card-title">Bibble study chats</div>
-            <div class="caption">${chatCount} saved ${chatCount === 1 ? 'conversation' : 'conversations'} in the chat drawer</div>
+            <div class="caption">${chatCount} saved ${chatCount === 1 ? 'conversation' : 'conversations'}</div>
           </div>
         </div>
-        <button id="dashOpenChatsBtn" class="btn-secondary btn-sm" type="button">Open chats</button>
+        <button id="dashOpenChatsBtn" class="btn-secondary btn-sm" type="button">Open</button>
       </div>
 
       <div class="surface-card row-between">
         <div class="row-gap-12 min-w-0">
           <span class="icon-tile tint-mint">${iconSvg('shield', 18)}</span>
           <div class="min-w-0">
-            <div class="card-title">Sync status</div>
+            <div class="card-title">Cloud sync</div>
             <div class="caption">${syncText}</div>
           </div>
         </div>
