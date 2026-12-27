@@ -397,8 +397,8 @@ const ALL_SCREENS = [
   'lab',
   'lab-bench',
   'calc-detail',
-  'dashboard',
   'ojt',
+  'profile',
 ];
 
 const SUB_SCREENS_WITH_STICKY = new Set([
@@ -487,7 +487,7 @@ function syncLevelAndBadgesUi() {
 
 function setLibrarySegment(seg = 'subjects') {
   currentLibrarySeg = ['subjects', 'notes', 'resources'].includes(seg) ? seg : 'subjects';
-  document.querySelectorAll('#screen-library .seg-btn').forEach((b) => {
+  document.querySelectorAll('#screen-library .seg-btn[data-libseg]').forEach((b) => {
     const active = b.dataset.libseg === currentLibrarySeg;
     b.classList.toggle('is-active', active);
     b.setAttribute('aria-selected', String(active));
@@ -500,7 +500,7 @@ function setLibrarySegment(seg = 'subjects') {
   else if (currentLibrarySeg === 'resources') renderResourcesScreen();
 }
 
-document.querySelectorAll('#screen-library .seg-btn').forEach((b) => {
+document.querySelectorAll('#screen-library .seg-btn[data-libseg]').forEach((b) => {
   b.addEventListener('click', () => {
     playFx('tap');
     setLibrarySegment(b.dataset.libseg);
@@ -509,7 +509,7 @@ document.querySelectorAll('#screen-library .seg-btn').forEach((b) => {
 
 function setPracticeSegment(seg = 'quiz', subjectFilter = null) {
   currentPracticeSeg = ['quiz', 'flashcards', 'missed', 'mock'].includes(seg) ? seg : 'quiz';
-  document.querySelectorAll('#screen-practice .seg-btn').forEach((b) => {
+  document.querySelectorAll('#screen-practice .seg-btn[data-pracseg]').forEach((b) => {
     const active = b.dataset.pracseg === currentPracticeSeg;
     b.classList.toggle('is-active', active);
     b.setAttribute('aria-selected', String(active));
@@ -533,7 +533,7 @@ function setPracticeSegment(seg = 'quiz', subjectFilter = null) {
   }
 }
 
-document.querySelectorAll('#screen-practice .seg-btn').forEach((b) => {
+document.querySelectorAll('#screen-practice .seg-btn[data-pracseg]').forEach((b) => {
   b.addEventListener('click', () => {
     playFx('tap');
     setPracticeSegment(b.dataset.pracseg);
@@ -572,16 +572,30 @@ document.querySelectorAll('#screen-home .home-seg-control .seg-btn').forEach((b)
   });
 });
 
+let lastStudyMode = 'library';
+
 function ownerTabFor(screen) {
-  if (['library', 'subject-detail', 'reviewer'].includes(screen)) return 'library';
-  if (screen === 'practice') return 'practice';
+  if (['library', 'subject-detail', 'reviewer', 'practice'].includes(screen)) return 'study';
   if (['lab', 'lab-bench', 'calc-detail', 'sim'].includes(screen)) return 'lab';
+  if (screen === 'profile') return 'profile';
   return 'home';
 }
 
+document.querySelectorAll('[data-studymode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.studymode === 'practice' ? 'practice' : 'library';
+    lastStudyMode = mode;
+    playFx('tap');
+    navigateTo(mode);
+  });
+});
+
 function navigateTo(screen, { hash = null, pushHash = true } = {}) {
-  // Legacy route redirects & unified 4-tab Home (Today | Progress) mapping
-  if (screen === 'subjects') {
+  // Unified 5-module routing (Home · Study [Library+Practice] · Bibble AI · Lab · Profile)
+  if (screen === 'study') {
+    screen = lastStudyMode === 'practice' ? 'practice' : 'library';
+    hash = `#${screen}`;
+  } else if (screen === 'subjects') {
     screen = 'library';
     setLibrarySegment('subjects');
     hash = '#library';
@@ -605,8 +619,20 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
     screen = 'home';
     currentHomeSeg = 'progress';
     hash = '#progress';
+  } else if (screen === 'settings') {
+    screen = 'profile';
+    hash = '#profile';
   } else if (screen === 'home' && currentScreen !== 'home') {
     currentHomeSeg = 'today';
+  }
+
+  if (screen === 'library' || screen === 'practice') {
+    lastStudyMode = screen;
+    document.querySelectorAll('[data-studymode]').forEach((b) => {
+      const active = b.dataset.studymode === screen;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
   }
 
   if (!ALL_SCREENS.includes(screen)) screen = 'home';
@@ -635,7 +661,7 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
   });
 
   const owner = ownerTabFor(screen);
-  document.querySelectorAll('#primaryNav .tab-btn').forEach((b) => {
+  document.querySelectorAll('#primaryNav .tab-btn[data-tab]').forEach((b) => {
     b.classList.toggle('is-active', b.dataset.tab === owner);
   });
 
@@ -659,6 +685,9 @@ function navigateTo(screen, { hash = null, pushHash = true } = {}) {
   else if (screen === 'lab') {
     setToolsSegment(currentLabSeg);
     renderToolsScreen();
+  } else if (screen === 'profile') {
+    syncSettingsProfileUi();
+    syncSoundButtons();
   } else if (screen === 'ojt') ojtHubCtrl?.render();
 
   syncLevelAndBadgesUi();
@@ -712,12 +741,22 @@ function applyHashRoute() {
 
 window.addEventListener('hashchange', applyHashRoute);
 
-document.querySelectorAll('#primaryNav .tab-btn').forEach((btn) => {
+document.querySelectorAll('#primaryNav .tab-btn[data-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
     playFx('tap');
     const t = btn.dataset.tab;
-    navigateTo(t);
+    if (t) navigateTo(t);
   });
+});
+
+document.getElementById('dockBibbleBtn')?.addEventListener('click', (e) => {
+  hopElement(e.currentTarget);
+  if (talkSheet.classList.contains('is-open')) {
+    playFx('tap');
+    closeTalkSheet();
+  } else {
+    openTalkSheet();
+  }
 });
 
 document.getElementById('brandBtn').addEventListener('click', () => {
@@ -845,16 +884,22 @@ subscribeAuth((user) => {
     userPhoto.src = user.photoURL || SPRITES.welcome;
     const topProfImg = document.getElementById('topProfileImg');
     const topProfIco = document.getElementById('topProfileIco');
-    if (topProfImg && topProfIco) {
+    const dockProfImg = document.getElementById('dockProfileImg');
+    const dockProfIco = document.getElementById('dockProfileIco');
+    [
+      [topProfImg, topProfIco],
+      [dockProfImg, dockProfIco],
+    ].forEach(([imgEl, icoEl]) => {
+      if (!imgEl || !icoEl) return;
       if (user.photoURL) {
-        topProfImg.src = user.photoURL;
-        topProfImg.classList.remove('hidden');
-        topProfIco.classList.add('hidden');
+        imgEl.src = user.photoURL;
+        imgEl.classList.remove('hidden');
+        icoEl.classList.add('hidden');
       } else {
-        topProfImg.classList.add('hidden');
-        topProfIco.classList.remove('hidden');
+        imgEl.classList.add('hidden');
+        icoEl.classList.remove('hidden');
       }
-    }
+    });
     const hintEl = document.getElementById('uploadSaveHint');
     if (hintEl) hintEl.textContent = 'Signed in · Reviewers sync to your account.';
     const subEl = document.getElementById('progressSub');
@@ -952,6 +997,10 @@ subscribeAuth((user) => {
     const topProfIco = document.getElementById('topProfileIco');
     if (topProfImg) topProfImg.classList.add('hidden');
     if (topProfIco) topProfIco.classList.remove('hidden');
+    const dockProfImg = document.getElementById('dockProfileImg');
+    const dockProfIco = document.getElementById('dockProfileIco');
+    if (dockProfImg) dockProfImg.classList.add('hidden');
+    if (dockProfIco) dockProfIco.classList.remove('hidden');
     const hintEl = document.getElementById('uploadSaveHint');
     if (hintEl) hintEl.textContent = 'Sign in with Google on save to sync reviewers across devices.';
     const subEl = document.getElementById('progressSub');
@@ -1356,6 +1405,8 @@ function renderHome() {
   }
   if (homeBibbleImg) homeBibbleImg.src = compSprite;
   if (sidebarBibbleImg) sidebarBibbleImg.src = compSprite;
+  const dockBibbleImg = document.getElementById('dockBibbleImg');
+  if (dockBibbleImg) dockBibbleImg.src = compSprite;
   if (homeYearBadge) homeYearBadge.textContent = data.name;
   if (homeMilestoneText) homeMilestoneText.textContent = comp.milestone;
   if (homeOjtCtaBtn) homeOjtCtaBtn.classList.toggle('hidden', !(data.year === 'y4' || data.isOjtTerm));
@@ -1370,7 +1421,7 @@ function renderHome() {
     renderProgressScreen();
   }
 
-  // Next exam study plan row in Today's plan
+  // Next exam study plan row in Today's focus
   const todayPlans = getTodayExamPlanItems(progress);
   const exPlanTitle = document.getElementById('homeExamPlanTitle');
   const exPlanMeta = document.getElementById('homeExamPlanMeta');
@@ -1381,7 +1432,7 @@ function renderHome() {
       exPlanMeta.textContent = top.step.label;
     } else {
       exPlanTitle.textContent = 'Exam study plan';
-      exPlanMeta.textContent = 'Add an exam on Dashboard to auto-build a daily plan';
+      exPlanMeta.textContent = 'Add an exam in Progress to build a plan';
     }
   }
 
@@ -1780,9 +1831,9 @@ document.getElementById('questNextBtn').addEventListener('click', () => {
 function renderSubjectsScreen() {
   const data = CURRICULUM[currentTerm];
   const titleEl = document.getElementById('subjectsTitle');
-  if (titleEl) titleEl.textContent = `Library · ${data.name}`;
+  if (titleEl) titleEl.textContent = 'Study';
   document.getElementById('subjectsMeta').textContent =
-    data.unitsBadge === '—' ? `${data.subjects.length} subjects` : data.unitsBadge;
+    data.unitsBadge === '—' ? `${data.name} · ${data.subjects.length} subjects` : `${data.name} · ${data.unitsBadge}`;
   const chipEl = document.getElementById('termUnitsChip');
   if (chipEl) chipEl.textContent = data.unitsBadge === '—' ? 'Units: —' : data.unitsBadge;
 
@@ -3676,25 +3727,51 @@ document.getElementById('closeTalkBtn').addEventListener('click', () => {
 });
 talkBackdrop.addEventListener('click', closeTalkSheet);
 
-// Responsive slot placement: move Brand & Spotlight Search cleanly between Desktop sidebar/bar & Mobile bars
+// Responsive slot placement: Global Search lives in Desktop top bar (>=1024px) or Mobile Spotlight overlay (<1024px)
 const desktopLayoutMq = window.matchMedia('(min-width: 1024px)');
-function syncResponsiveSlots(isDesktop = desktopLayoutMq.matches) {
-  const brandBtnEl = document.getElementById('brandBtn');
-  const searchHostEl = document.getElementById('globalSearchHost');
-  const brandTarget = document.getElementById(isDesktop ? 'sidebarBrandSlot' : 'mobileBrandSlot');
-  const searchTarget = document.getElementById(isDesktop ? 'desktopSearchSlot' : 'mobileSearchSlot');
+const spotlightModalEl = document.getElementById('spotlightModal');
 
-  if (brandBtnEl && brandTarget && brandBtnEl.parentElement !== brandTarget) {
-    brandTarget.appendChild(brandBtnEl);
-  }
+function openSpotlightModal() {
+  if (!spotlightModalEl) return;
+  syncResponsiveSlots(false);
+  spotlightModalEl.classList.remove('hidden');
+  globalSearchCtrl?.open();
+  setTimeout(() => document.getElementById('globalSearchInput')?.focus(), 40);
+  playFx('tap');
+}
+
+function closeSpotlightModal() {
+  if (!spotlightModalEl) return;
+  spotlightModalEl.classList.add('hidden');
+  globalSearchCtrl?.close();
+}
+
+document.querySelectorAll('.spotlight-trigger').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openSpotlightModal();
+  });
+});
+document.getElementById('closeSpotlightModal')?.addEventListener('click', () => {
+  playFx('tap');
+  closeSpotlightModal();
+});
+spotlightModalEl?.addEventListener('click', (e) => {
+  if (e.target === spotlightModalEl) closeSpotlightModal();
+});
+
+function syncResponsiveSlots(isDesktop = desktopLayoutMq.matches) {
+  const searchHostEl = document.getElementById('globalSearchHost');
+  const searchTarget = document.getElementById(isDesktop ? 'desktopSearchSlot' : 'spotlightSearchSlot');
   if (searchHostEl && searchTarget && searchHostEl.parentElement !== searchTarget) {
     searchTarget.appendChild(searchHostEl);
+  }
+  if (isDesktop && spotlightModalEl && !spotlightModalEl.classList.contains('hidden')) {
+    spotlightModalEl.classList.add('hidden');
   }
 }
 syncResponsiveSlots();
 if (desktopLayoutMq.addEventListener) {
-  desktopLayoutMq.addEventListener('change', (e) => syncResponsiveSlots(e.matches));
-} else if (desktopLayoutMq.addListener) {
   desktopLayoutMq.addEventListener('change', (e) => syncResponsiveSlots(e.matches));
 }
 
@@ -3717,7 +3794,9 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key !== 'Escape') return;
-  if (!document.getElementById('applePickerModal')?.classList.contains('hidden')) {
+  if (!document.getElementById('spotlightModal')?.classList.contains('hidden')) {
+    closeSpotlightModal();
+  } else if (!document.getElementById('applePickerModal')?.classList.contains('hidden')) {
     closeApplePicker();
   } else if (!document.getElementById('cameraModal')?.classList.contains('hidden')) {
     stopCameraStream();
@@ -3732,8 +3811,6 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('installModal').classList.add('hidden');
   } else if (!document.getElementById('legalModal')?.classList.contains('hidden')) {
     document.getElementById('legalModal').classList.add('hidden');
-  } else if (!document.getElementById('settingsModal')?.classList.contains('hidden')) {
-    closeSettingsModal();
   } else if (obOpen) {
     closeOnboardingModal(true);
   }
@@ -4919,12 +4996,20 @@ function updatePomoUI() {
   const s = String(pomoSeconds % 60).padStart(2, '0');
   const txt = `${m}:${s}`;
   document.getElementById('pomoClock').textContent = txt;
-  document.getElementById('topTimerText').textContent = txt;
-  document.getElementById('topTimerPill').classList.toggle('is-running', Boolean(pomoTimer));
+  const topTxt = document.getElementById('topTimerText');
+  if (topTxt) topTxt.textContent = txt;
+  const topPill = document.getElementById('topTimerPill');
+  if (topPill) topPill.classList.toggle('is-running', Boolean(pomoTimer));
+  const profCap = document.getElementById('profileTimerCaption');
+  if (profCap) profCap.textContent = pomoTimer ? `Running · ${txt} left` : `${txt} study sprint`;
 }
 
 const timerModal = document.getElementById('timerModal');
-document.getElementById('topTimerPill').addEventListener('click', () => {
+document.getElementById('topTimerPill')?.addEventListener('click', () => {
+  playFx('tap');
+  timerModal.classList.remove('hidden');
+});
+document.getElementById('profileTimerBtn')?.addEventListener('click', () => {
   playFx('tap');
   timerModal.classList.remove('hidden');
 });
@@ -5352,23 +5437,13 @@ function syncSettingsProfileUi() {
 }
 
 function openSettingsModal() {
-  syncSettingsProfileUi();
-  syncSoundButtons();
-  settingsModalEl?.classList.remove('hidden');
-  playFx('tap');
+  navigateTo('profile');
 }
 
 function closeSettingsModal() {
-  settingsModalEl?.classList.add('hidden');
+  // Settings lives inline inside the Profile tab
 }
 
-document.getElementById('closeSettingsModal')?.addEventListener('click', () => {
-  playFx('tap');
-  closeSettingsModal();
-});
-settingsModalEl?.addEventListener('click', (e) => {
-  if (e.target === settingsModalEl) closeSettingsModal();
-});
 document.getElementById('settingsSaveNameBtn')?.addEventListener('click', () => {
   const input = document.getElementById('settingsDisplayNameInput');
   const val = (input?.value || '').trim();
@@ -5383,11 +5458,9 @@ document.getElementById('settingsDisplayNameInput')?.addEventListener('keydown',
   }
 });
 document.getElementById('settingsAuthBtn')?.addEventListener('click', () => {
-  closeSettingsModal();
   authBtn?.click();
 });
 document.getElementById('settingsSignOutBtn')?.addEventListener('click', () => {
-  closeSettingsModal();
   signOutBtn?.click();
 });
 document.getElementById('settingsTermPickerBtn')?.addEventListener('click', () => {
@@ -5406,21 +5479,18 @@ document.getElementById('settingsTermSelect')?.addEventListener('change', (e) =>
   applyTerm(e.target.value, true);
   syncSettingsProfileUi();
 });
-document.getElementById('settingsInstallBtn')?.addEventListener('click', () => {
-  closeSettingsModal();
-});
 
 // =========================================================================
-// APPLE-STYLE 5-STEP ONBOARDING (Name First → Apple Year/Term Picker → App Tour)
+// APPLE-STYLE 4-STEP ONBOARDING (Name First → Zero-Redundancy Year/Term → Dock → Profile)
 // =========================================================================
 const onboardModalEl = document.getElementById('onboardingModal');
 let onboardActiveYear = (CURRICULUM[currentTerm]?.year) || 'y1';
 
 const ONBOARD_STEPS = [
   {
-    kicker: '1 of 5 · Welcome',
+    kicker: '1 of 4 · Welcome',
     title: () => 'Welcome to StudyBibble',
-    body: () => 'Your calm BET-ChemE study companion. First, what should Bibble call you?',
+    body: () => 'First, what should Bibble call you?',
     sprite: SPRITES.welcome,
     mode: 'name',
     previewScreen: 'home',
@@ -5428,9 +5498,9 @@ const ONBOARD_STEPS = [
     features: [],
   },
   {
-    kicker: '2 of 5 · Year & Term',
-    title: (name) => (name ? `Nice to meet you, ${name}.` : 'Pick your Year & Term'),
-    body: () => 'Choose where you are right now. StudyBibble hides everything else so every module stays focused.',
+    kicker: '2 of 4 · Year & Term',
+    title: (name) => (name ? `Hi, ${name}. Pick your term.` : 'Pick your Year & Term'),
+    body: () => 'Everything adapts to show only your current subjects and tools.',
     sprite: SPRITES.tour_guide || SPRITES.welcome,
     mode: 'term',
     previewScreen: 'home',
@@ -5438,50 +5508,43 @@ const ONBOARD_STEPS = [
     features: [],
   },
   {
-    kicker: '3 of 5 · 4 Clean Tabs',
-    title: () => 'Everything in 4 Tabs',
-    body: () => 'Simple navigation inspired by Apple apps — zero clutter on every screen.',
+    kicker: '3 of 4 · Floating Dock',
+    title: () => '5 Floating Modules',
+    body: () => 'Everything you need sits in one clean Apple-style floating bar.',
     sprite: SPRITES.scholar_dict || SPRITES.welcome,
     mode: 'features',
     previewScreen: 'library',
-    spotlightLabel: 'Previewing Library behind tour',
+    spotlightLabel: '',
     features: [
-      { icon: 'home', tint: 'tint-orchid', title: 'Home (Today & Progress)', desc: 'Daily focus plus study streaks, mastery, and exam plans in one tab.' },
-      { icon: 'bookOpen', tint: 'tint-lilac', title: 'Library & My Notes', desc: 'Your current term subjects, handouts, and AI Note-to-Reviewer upload.' },
-      { icon: 'zap', tint: 'tint-aqua', title: 'Practice & Lab', desc: 'Quizzes, Flashcards, strict Mock Exams, 3D Lab, Calculators & Dictionary.' },
+      { icon: 'home', tint: 'tint-orchid', title: 'Home', desc: 'Daily focus, study progress, streaks & exam plans.' },
+      { icon: 'bookOpen', tint: 'tint-lilac', title: 'Study (Library + Practice)', desc: 'Subjects, My Notes, Flashcards, Missed drills & Mock Exams.' },
+      { icon: 'sparkles', tint: 'tint-aqua', title: 'Bibble AI (Center) & Lab', desc: 'Tap Bibble in the middle anytime for AI tutoring, PDF ↔ Word & 3D Lab.' },
     ],
   },
   {
-    kicker: '4 of 5 · Active Recall & AI',
-    title: () => 'Study Smarter with Bibble AI',
-    body: () => 'Practice with spaced repetition, solve with ChemE calculators, and chat with Bibble from the top bar.',
-    sprite: SPRITES.process_control || SPRITES.lab_coat,
-    mode: 'features',
-    previewScreen: 'practice',
-    spotlightLabel: 'Previewing Practice behind tour',
-    features: [
-      { icon: 'clock', tint: 'tint-rose', title: 'Strict Timed Mock Exams', desc: 'Tracks missed questions automatically and checks unanswered items.' },
-      { icon: 'calculator', tint: 'tint-mint', title: 'Term-Filtered Lab & Tools', desc: 'Only unlocks calculators, 3D Labs, and Plant Tools for your term.' },
-      { icon: 'messageCircle', tint: 'tint-orchid', title: 'Top-Bar Bibble AI & Docs', desc: 'Ask questions or convert PDF ↔ Word anytime without floating clutter.' },
-    ],
-  },
-  {
-    kicker: '5 of 5 · Settings & Sync',
-    title: (name) => (name ? `You're all set, ${name}!` : "You're All Set"),
-    body: () => 'Change Year & Term, switch Light/Dark theme, or sign in with Google for cloud sync anytime in Settings.',
-    sprite: SPRITES.ojt_hardhat || SPRITES.celebrate,
+    kicker: '4 of 4 · Ready',
+    title: (name) => (name ? `You're ready, ${name}.` : "You're Ready"),
+    body: () => 'Open Profile anytime for Settings, Year & Term, theme, Focus Timer, and optional Google Sync.',
+    sprite: SPRITES.celebrate || SPRITES.welcome,
     mode: 'features',
     previewScreen: 'home',
-    spotlightLabel: 'Settings (top-right icon) holds Login, Term & Theme',
+    spotlightLabel: 'Preview Light or Dark mode',
     showThemeTry: true,
     features: [
-      { icon: 'settings', tint: 'tint-lilac', title: 'Year & Term in Settings', desc: 'Switch terms cleanly whenever a new trimester starts.' },
-      { icon: 'user', tint: 'tint-aqua', title: 'Optional Google Cloud Sync', desc: 'Sign in inside Settings whenever you want cross-device backup.' },
-      { icon: 'briefcase', tint: 'tint-orchid', title: '4th-Year 720h OJT Hub', desc: 'Unlocks automatically with live DTR, journals & exports in 4th Year.' },
+      { icon: 'user', tint: 'tint-lilac', title: 'Profile & Settings', desc: 'Switch terms, toggle Light/Dark, manage sounds & Focus Timer.' },
+      { icon: 'shield', tint: 'tint-mint', title: 'Optional Google Sync', desc: 'Study offline first — sign in inside Profile whenever you want cloud backup.' },
+      { icon: 'briefcase', tint: 'tint-orchid', title: '4th-Year 720h OJT Hub', desc: 'Unlocks automatically with live DTR & journals in 4th Year.' },
     ],
   },
 ];
 let onboardStepIdx = 0;
+
+function formatCleanTermRowLabel(termObj, td) {
+  if (td?.isOjtTerm) return '2nd Term · OJT (720h)';
+  if (termObj.key === 'y4t1') return '1st Term · Capstone';
+  const raw = td?.shortName || termObj.label || '';
+  return raw.replace(/^.*·\s*/, '') || td?.name || termObj.label;
+}
 
 function renderOnboardTermPicker() {
   const yearObj = ACADEMIC_YEARS.find((y) => y.id === onboardActiveYear) || ACADEMIC_YEARS[0];
@@ -5495,6 +5558,17 @@ function renderOnboardTermPicker() {
     rowsWrap.innerHTML = '';
     yearObj.terms.forEach((t) => {
       const td = CURRICULUM[t.key];
+      const acc = getTermFeatureAccess(t.key);
+      const subjCount = (td?.subjects || []).length;
+      const calcCount = CALCULATOR_CATALOG.filter((c) => isCalcVisibleForTerm(c.id, t.key)).length;
+      const engCount = engToolsCtrl ? engToolsCtrl.getAvailableTools(t.key).length : 0;
+      const parts = [
+        td?.isOjtTerm ? '720h OJT Hub' : `${subjCount} subjects`,
+        `${calcCount} calcs`,
+      ];
+      if (engCount > 0) parts.push(`${engCount} plant tools`);
+      else if (acc.showVirtualLabs) parts.push('3D Labs');
+
       const isSelected = currentTerm === t.key;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -5503,8 +5577,8 @@ function renderOnboardTermPicker() {
       btn.className = `apple-picker-item ${isSelected ? 'is-selected' : ''}`;
       btn.innerHTML = `
         <div class="min-w-0 flex-1">
-          <div class="apple-picker-item-title">${escapeHtmlStr(td?.name || t.label)}</div>
-          <div class="caption">${td?.isOjtTerm ? '720-Hour OJT Command Center' : `${(td?.subjects || []).length} subjects`}</div>
+          <div class="apple-picker-item-title">${escapeHtmlStr(formatCleanTermRowLabel(t, td))}</div>
+          <div class="caption">${escapeHtmlStr(parts.join(' · '))}</div>
         </div>
         <span class="apple-picker-check" aria-hidden="true">${isSelected ? iconSvg('check', 18) : ''}</span>
       `;
@@ -5512,40 +5586,10 @@ function renderOnboardTermPicker() {
         applyTerm(t.key, false);
         playFx('tap');
         renderOnboardTermPicker();
-        renderOnboardTermPreview(t.key);
       });
       rowsWrap.appendChild(btn);
     });
   }
-  renderOnboardTermPreview(currentTerm);
-}
-
-function renderOnboardTermPreview(termKey) {
-  const box = document.getElementById('onboardTermPreview');
-  if (!box) return;
-  const t = CURRICULUM[termKey] || CURRICULUM.second;
-  const acc = getTermFeatureAccess(termKey);
-  const subjCount = (t.subjects || []).length;
-  const calcCount = CALCULATOR_CATALOG.filter((c) => isCalcVisibleForTerm(c.id, termKey)).length;
-  const engCount = engToolsCtrl ? engToolsCtrl.getAvailableTools(termKey).length : 0;
-  const extras = [];
-  if (acc.showVirtualLabs) extras.push('3D Labs');
-  if (engCount > 0) extras.push(`${engCount} Plant Tool${engCount === 1 ? '' : 's'}`);
-  if (acc.showOjt) extras.push('720h OJT Hub');
-  box.innerHTML = `
-    <div class="apple-tour-preview-row">
-      <span class="apple-tour-preview-label">Subjects</span>
-      <strong>${subjCount} ${t.name} courses</strong>
-    </div>
-    <div class="apple-tour-preview-row">
-      <span class="apple-tour-preview-label">Calculators</span>
-      <strong>${calcCount} unlocked</strong>
-    </div>
-    <div class="apple-tour-preview-row">
-      <span class="apple-tour-preview-label">Adaptive Modules</span>
-      <strong>${extras.length ? extras.join(' · ') : 'Core ChemE & Dictionary'}</strong>
-    </div>
-  `;
 }
 
 function renderOnboardStep() {
@@ -5612,10 +5656,6 @@ function renderOnboardStep() {
     tryThemeBtn.textContent = themeMode === 'dark' ? 'Switch to Light' : 'Try Dark Mode';
   }
 
-  if (st.previewScreen && currentScreen !== st.previewScreen) {
-    navigateTo(st.previewScreen);
-  }
-
   if (backBtn) backBtn.textContent = onboardStepIdx === 0 ? 'Skip' : 'Back';
   if (nextBtn) nextBtn.textContent = onboardStepIdx >= ONBOARD_STEPS.length - 1 ? 'Get Started' : 'Continue';
 
@@ -5632,7 +5672,6 @@ function commitOnboardNameStep() {
 }
 
 function openOnboardingModal(step = 0) {
-  closeSettingsModal();
   onboardStepIdx = Math.max(0, Math.min(ONBOARD_STEPS.length - 1, step));
   renderOnboardStep();
   onboardModalEl?.classList.remove('hidden');
@@ -5647,6 +5686,7 @@ function closeOnboardingModal(markDone = true, returnHome = true) {
       localStorage.setItem('studybibble_onboarded_v5', '1');
       localStorage.setItem('studybibble_onboarded_v6', '1');
       localStorage.setItem('studybibble_onboarded_v62', '1');
+      localStorage.setItem('studybibble_onboarded_v7', '1');
     } catch {}
   }
   if (returnHome) {
@@ -5699,7 +5739,7 @@ document.getElementById('onboardNextBtn')?.addEventListener('click', () => {
     closeOnboardingModal(true);
     playFx('celebrate');
     const fn = getUserFirstName(currentUser);
-    showToast(fn ? `Welcome, ${fn}! Ready for ${CURRICULUM[currentTerm]?.name || 'your term'}.` : `Ready for ${CURRICULUM[currentTerm]?.name || 'your term'}.`);
+    showToast(fn ? `Welcome, ${fn}!` : `Ready for ${CURRICULUM[currentTerm]?.name || 'your term'}.`);
   } else {
     onboardStepIdx++;
     playFx('tap');
@@ -5721,6 +5761,7 @@ globalSearchCtrl = createGlobalSearchController({
   getUserReviewers: () => savedReviewers,
   playFx,
   onSelectResult: (item) => {
+    closeSpotlightModal();
     const p = item?.payload;
     if (!p) return;
     if (p.kind === 'element') {
@@ -5801,9 +5842,9 @@ if (appSplashEl) {
   }, prefersReduced ? 60 : 480);
 }
 
-// Show the Apple-Style Name-First Welcome & App Tour automatically on first v6.2 launch
+// Show the Apple-Style Name-First 4-Step Onboarding automatically on first v7.0 launch
 try {
-  if (!localStorage.getItem('studybibble_onboarded_v62')) {
+  if (!localStorage.getItem('studybibble_onboarded_v7')) {
     setTimeout(() => openOnboardingModal(0), 680);
   }
 } catch {}

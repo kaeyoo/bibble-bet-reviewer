@@ -806,9 +806,12 @@ export function createGlobalSearchController({
     renderResults();
   });
 
-  // Click outside closes desktop dropdown
+  // Click outside closes desktop dropdown (never dismisses active Mobile Spotlight modal)
   document.addEventListener('click', (e) => {
     if (!isOpen) return;
+    if (e.target.closest?.('.spotlight-trigger')) return;
+    const spotModal = document.getElementById('spotlightModal');
+    if (spotModal && !spotModal.classList.contains('hidden') && spotModal.contains(e.target)) return;
     if (host && !host.contains(e.target)) {
       close();
     }

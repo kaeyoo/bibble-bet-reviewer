@@ -93,34 +93,46 @@
     } catch {}
   </script>
 
-  <!-- APP SHELL: Full-Height Left Sidebar (Desktop >=1024px) | Workspace Pane (Top Bar + Content) -->
+  <!-- APP SHELL: Full-Height Left Sidebar (Desktop >=1024px) | Floating 5-Module Dock (Mobile <1024px) -->
   <div class="app-shell">
-    <!-- FULL-HEIGHT LEFT SIDEBAR (Desktop >=1024px) · Transparent wrapper on Mobile (<1024px) -->
+    <!-- SIDEBAR (Desktop >=1024px) · Transparent wrapper for Floating Dock (Mobile <1024px) -->
     <aside id="appSidebar" class="app-sidebar" aria-label="StudyBibble navigation">
-      <div id="sidebarBrandSlot" class="sidebar-brand-slot desk-only"></div>
+      <div id="sidebarBrandSlot" class="sidebar-brand-slot desk-only">
+        <button id="brandBtn" class="brand-btn" type="button" aria-label="Go to Home">
+          <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="StudyBibble" /></span>
+          <span class="brand-title">StudyBibble</span>
+        </button>
+      </div>
       <button id="sidebarLevelPill" class="sidebar-level-pill desk-only" data-nav="dashboard" type="button" aria-label="View Progress and Level">
         <span data-ico="sparkles"></span>
         <span id="sidebarLevelText">Level 1 · 0 XP</span>
       </button>
 
-      <!-- PRIMARY NAVIGATION (4 Clean Apple Tabs: Home, Library, Practice, Lab) -->
-      <nav id="primaryNav" class="primary-nav nav-4" aria-label="Primary navigation">
+      <!-- PRIMARY NAVIGATION (5 Floating Apple Modules: Home · Study · Bibble AI · Lab · Profile) -->
+      <nav id="primaryNav" class="primary-nav nav-5-dock" aria-label="Primary navigation">
         <button class="tab-btn is-active" data-tab="home" type="button">
           <span class="tab-ico" data-ico="home"></span>
           <span class="tab-lbl">Home</span>
         </button>
-        <button class="tab-btn" data-tab="library" type="button">
-          <span class="tab-ico" data-ico="library"></span>
-          <span class="tab-lbl">Library</span>
-        </button>
-        <button class="tab-btn" data-tab="practice" type="button">
-          <span class="tab-ico" data-ico="zap"></span>
-          <span class="tab-lbl">Practice</span>
+        <button class="tab-btn" data-tab="study" type="button">
+          <span class="tab-ico" data-ico="bookOpen"></span>
+          <span class="tab-lbl">Study</span>
           <span id="navPracticeDueBadge" class="nav-due-badge hidden" aria-label="Flashcards due">0</span>
+        </button>
+        <button id="dockBibbleBtn" class="tab-btn dock-bibble-btn" type="button" aria-label="Ask Bibble AI">
+          <span class="dock-bibble-orb">
+            <img id="dockBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="Bibble AI" />
+          </span>
+          <span class="tab-lbl">Bibble AI</span>
         </button>
         <button class="tab-btn" data-tab="lab" type="button">
           <span class="tab-ico" data-ico="flask"></span>
           <span class="tab-lbl">Lab</span>
+        </button>
+        <button class="tab-btn" data-tab="profile" type="button">
+          <span class="tab-ico dock-profile-ico" id="dockProfileIco" data-ico="user"></span>
+          <img id="dockProfileImg" src="/sprites/bibble_welcome_flask.png" alt="Profile" class="dock-profile-img hidden" referrerpolicy="no-referrer" />
+          <span class="tab-lbl">Profile</span>
         </button>
       </nav>
 
@@ -132,40 +144,22 @@
         <span>OJT Hub · 720h</span>
       </button>
 
-      <!-- Bibble AI Shortcut Card (Desktop Sidebar) -->
-      <button id="sidebarTalkCard" class="sidebar-bibble-card desk-only" type="button" aria-label="Talk to Bibble">
-        <span class="sidebar-bibble-thumb">
-          <img id="sidebarBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="" aria-hidden="true" />
-          <span id="sidebarBibbleAcc" class="bibble-acc-layer" aria-hidden="true"></span>
-        </span>
-        <span class="sidebar-bibble-copy">
-          <span class="sidebar-bibble-title">Ask Bibble AI</span>
-          <span id="sidebarBibbleSub" class="sidebar-bibble-sub">Tutor &amp; Document Studio</span>
-        </span>
-      </button>
-
-      <div class="sidebar-settings-wrap desk-only">
-        <button id="sidebarSettingsBtn" class="sidebar-settings-btn" type="button" aria-label="Open Settings">
-          <span data-ico="settings"></span>
-          <span>Settings</span>
-        </button>
+      <!-- Hidden Desktop sidebar legacy hooks kept for JS compatibility -->
+      <div class="hidden" aria-hidden="true">
+        <button id="sidebarTalkCard" type="button"><img id="sidebarBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="" /><span id="sidebarBibbleAcc"></span><span id="sidebarBibbleSub"></span></button>
+        <button id="sidebarSettingsBtn" type="button"></button>
       </div>
     </aside>
 
-    <!-- RIGHT WORKSPACE PANE (Seamless Apple Top Bar + Search + Main Content) -->
+    <!-- RIGHT WORKSPACE PANE -->
     <div class="app-workspace">
-      <!-- TOP APP BAR (Apple HIG: Brand + Search + Ask Bibble + Focus Timer + Settings/Profile) -->
-      <header class="top-bar">
+      <!-- DESKTOP-ONLY TOP BAR (Hidden on Mobile <1024px so every mobile screen has a clean Apple contextual title header like iOS) -->
+      <header class="top-bar desk-only">
         <div class="top-bar-inner">
-          <div id="mobileBrandSlot" class="mobile-brand-slot">
-            <button id="brandBtn" class="brand-btn" type="button" aria-label="Go to Home">
-              <span class="brand-tile"><img id="navAvatar" src="/sprites/bibble_welcome_flask.png" alt="StudyBibble" /></span>
-              <span class="brand-title">StudyBibble</span>
-            </button>
-          </div>
+          <div id="mobileBrandSlot" class="hidden" aria-hidden="true"></div>
 
-          <!-- Global Search Host (moves between #desktopSearchSlot and #mobileSearchSlot) -->
-          <div id="desktopSearchSlot" class="desktop-search-slot desk-only">
+          <!-- Global Search Host (lives here on Desktop; moves into #spotlightSearchSlot modal on Mobile — zero duplicate search bars) -->
+          <div id="desktopSearchSlot" class="desktop-search-slot">
             <div id="globalSearchHost" class="gsearch-host">
               <div id="globalSearchBar" class="gsearch-bar">
                 <span class="gsearch-ico" data-ico="search"></span>
@@ -188,25 +182,12 @@
                 <kbd class="gsearch-kbd desk-only" aria-hidden="true">⌘K</kbd>
               </div>
               <div id="globalSearchPanel" class="gsearch-panel hidden" role="region" aria-label="Search results">
-                <div class="gsearch-mobile-head mob-only">
-                  <span class="card-title">Search</span>
-                  <button id="globalSearchCloseMob" class="icon-sq-btn" type="button" aria-label="Close search"><span data-ico="x"></span></button>
-                </div>
+                <button id="globalSearchCloseMob" class="hidden" type="button" aria-hidden="true"></button>
                 <div id="globalSearchTypeChips" class="gsearch-type-chips" role="tablist" aria-label="Filter by result type"></div>
-                <div class="gsearch-filter-row">
-                  <label class="gsearch-dd-wrap">
-                    <span class="gsearch-dd-label">Term:</span>
-                    <select id="globalSearchTermFilter" class="gsearch-dd-select" aria-label="Filter results by term">
-                      <option value="second">Current term</option>
-                    </select>
-                  </label>
-                  <label class="gsearch-dd-wrap">
-                    <span class="gsearch-dd-label">Subject:</span>
-                    <select id="globalSearchSubjFilter" class="gsearch-dd-select" aria-label="Filter results by subject">
-                      <option value="all">All subjects</option>
-                    </select>
-                  </label>
-                  <button id="globalSearchResetFilters" class="link-btn gsearch-reset-btn hidden" type="button">Reset</button>
+                <div class="gsearch-filter-row hidden" aria-hidden="true">
+                  <select id="globalSearchTermFilter" tabindex="-1"><option value="second">Current term</option></select>
+                  <select id="globalSearchSubjFilter" tabindex="-1"><option value="all">All subjects</option></select>
+                  <button id="globalSearchResetFilters" class="hidden" type="button"></button>
                 </div>
                 <div id="globalSearchResults" class="gsearch-results" role="listbox"></div>
               </div>
@@ -214,25 +195,20 @@
           </div>
 
           <div class="top-bar-actions">
-            <button id="topTalkBtn" class="icon-sq-btn mob-only top-bibble-btn" type="button" aria-label="Talk to Bibble AI" title="Ask Bibble AI">
-              <span data-ico="messageCircle"></span>
-            </button>
+            <button id="topTalkBtn" class="hidden" type="button" aria-hidden="true"></button>
             <button id="topTimerPill" class="icon-pill-btn" type="button" aria-label="Focus Timer">
               <span id="topTimerIcon"></span>
               <span id="topTimerText" class="timer-pill-text">25:00</span>
             </button>
-            <button id="topProfileBtn" class="icon-sq-btn top-profile-btn" type="button" aria-label="Settings, Profile and Theme" title="Settings &amp; Profile">
-              <img id="topProfileImg" src="/sprites/bibble_welcome_flask.png" alt="Settings &amp; Profile" class="top-profile-img hidden" referrerpolicy="no-referrer" />
-              <span id="topProfileIco" data-ico="settings"></span>
+            <button id="topProfileBtn" class="icon-sq-btn top-profile-btn" type="button" aria-label="Open Profile &amp; Settings" title="Profile &amp; Settings">
+              <img id="topProfileImg" src="/sprites/bibble_welcome_flask.png" alt="Profile" class="top-profile-img hidden" referrerpolicy="no-referrer" />
+              <span id="topProfileIco" data-ico="user"></span>
             </button>
           </div>
         </div>
       </header>
 
-      <!-- MOBILE SPOTLIGHT SEARCH SLOT (clean, seamless — global term picker lives exclusively in Settings) -->
-      <div id="mobileSearchSlot" class="mobile-search-slot mob-only"></div>
-
-      <!-- Hidden compatibility staging slot (Term & Google Auth live exclusively in Settings; zero duplicate IDs) -->
+      <!-- Hidden compatibility staging slot (Term & Google Auth live exclusively inside Profile -> Settings) -->
       <div id="mobileAccountSlot" class="hidden" aria-hidden="true">
         <select id="termSelect" tabindex="-1">
           <option value="first">1st Year · 1st Term</option>
@@ -268,22 +244,29 @@
 
       <!-- MAIN CONTENT COLUMN -->
       <main id="appMain" class="app-main">
-      <!-- ==================== 1. HOME SCREEN (Merged Today + Progress — 4-Tab Apple Layout) ==================== -->
+      <!-- ==================== 1. HOME SCREEN (Apple Welcoming Header + Today | Progress) ==================== -->
       <section id="screen-home" class="screen">
-        <header class="page-head home-calm-head">
+        <header class="page-head apple-screen-head">
           <div id="homeGreetingKicker" class="hidden" aria-hidden="true"></div>
-          <h1 id="homeGreetingTitle" class="page-title">Hi there.</h1>
-          <div class="home-sub-row">
-            <button id="homeTermLink" class="home-term-link" type="button" aria-label="Current term — tap to change in Settings">
-              <span id="homeSubtitle" class="page-sub">1st Year · 2nd Term · 6 subjects</span>
-              <span class="home-term-chev" data-ico="chevronRight"></span>
+          <div class="apple-head-row">
+            <div class="min-w-0 flex-1">
+              <h1 id="homeGreetingTitle" class="page-title">Welcome.</h1>
+              <div class="home-sub-row">
+                <button id="homeTermLink" class="home-term-link" type="button" aria-label="Current term — tap to change in Profile Settings">
+                  <span id="homeSubtitle" class="page-sub">1st Year · 2nd Term · 6 subjects</span>
+                  <span class="home-term-chev" data-ico="chevronRight"></span>
+                </button>
+                <button id="homeNextExamLink" class="home-exam-inline hidden" data-nav="dashboard" type="button"></button>
+              </div>
+            </div>
+            <button class="apple-circle-action mob-only spotlight-trigger" type="button" aria-label="Search StudyBibble">
+              <span data-ico="search"></span>
             </button>
-            <button id="homeNextExamLink" class="home-exam-inline hidden" data-nav="dashboard" type="button"></button>
           </div>
           <p id="homeBriefingLine" class="hidden" aria-hidden="true"></p>
         </header>
 
-        <!-- Apple 2-Segment Toggle: Today | Progress (Merges Dashboard cleanly into Home) -->
+        <!-- Apple 2-Segment Toggle: Today | Progress -->
         <div class="seg-control seg-2 home-seg-control" role="tablist" aria-label="Home sections">
           <button id="homeSegTodayBtn" class="seg-btn is-active" data-homeseg="today" type="button" role="tab" aria-selected="true">Today</button>
           <button id="homeSegProgressBtn" class="seg-btn" data-homeseg="progress" type="button" role="tab" aria-selected="false">Progress</button>
@@ -294,9 +277,15 @@
           <!-- Exam Reminder Banners (only shown when an exam is within 7 days) -->
           <div id="homeExamReminders" class="stack-8 hidden"></div>
 
-          <!-- Hidden legacy workflow IDs kept for JS compatibility -->
-          <div id="homeWorkflowCard" class="hidden" aria-hidden="true">
-            <button id="homeWorkflowDismiss" type="button" aria-hidden="true"></button>
+          <!-- Hidden legacy IDs kept for JS compatibility (Bibble AI lives in center of Floating Dock — zero Home redundancy) -->
+          <div class="hidden" aria-hidden="true">
+            <div id="homeWorkflowCard"><button id="homeWorkflowDismiss" type="button"></button></div>
+            <span id="homeHeroKicker"></span>
+            <span id="homeHeroTitle"></span>
+            <span id="homeHeroSub"></span>
+            <button id="homeTalkBtn" type="button"></button>
+            <button id="homeBibbleSpriteBtn" type="button"><img id="homeBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="" /></button>
+            <div id="homeMilestoneStrip"><span id="homeYearBadge"></span><span id="homeMilestoneText"></span><button id="homeMilestoneOjtBtn" data-nav="ojt" type="button"></button></div>
           </div>
 
           <!-- Dismissible Install App Card (shown only when native PWA prompt is ready) -->
@@ -314,102 +303,87 @@
             </div>
           </div>
 
-          <!-- Refined Apple Companion Card (Zero AI-slop glow/sparkles — clean, calm, tactile) -->
-          <div class="berry-hero-card apple-companion-card">
-            <div class="berry-hero-copy">
-              <div id="homeHeroKicker" class="apple-companion-kicker">Bibble AI Tutor</div>
-              <h2 id="homeHeroTitle" class="apple-companion-title">Ask Bibble</h2>
-              <p id="homeHeroSub" class="apple-companion-sub">Step-by-step ChemE help, problem sets &amp; PDF ↔ Word.</p>
-              <div class="row-gap-8" style="flex-wrap:wrap;">
-                <button id="homeTalkBtn" class="btn-primary btn-sm apple-companion-cta" type="button">
-                  <span>Start chat</span>
-                  <span data-ico="arrowRight"></span>
-                </button>
-                <button id="homeOjtCtaBtn" class="outline-chip-btn btn-sm hidden" data-nav="ojt" type="button">
-                  <span data-ico="briefcase"></span>
-                  <span>OJT Hub</span>
-                </button>
+          <!-- 4th-Year OJT Command Center Shortcut (strictly visible in 4th Year only) -->
+          <button id="homeOjtCtaBtn" class="surface-card row-between hidden" data-nav="ojt" type="button">
+            <div class="row-gap-12 min-w-0">
+              <span class="icon-tile tint-orchid" data-ico="briefcase"></span>
+              <div class="min-w-0" style="text-align:left;">
+                <div class="card-title">720-Hour OJT Hub</div>
+                <div class="caption">Company finder, live DTR &amp; daily journal</div>
               </div>
             </div>
-            <button id="homeBibbleSpriteBtn" class="hero-bibble-btn" type="button" aria-label="Poke Bibble">
-              <img id="homeBibbleImg" src="/sprites/bibble_welcome_flask.png" alt="Bibble mascot" class="hero-bibble-img" />
-            </button>
-          </div>
+            <span class="chev-muted" data-ico="chevronRight"></span>
+          </button>
 
-          <!-- Hidden milestone IDs kept synced cleanly -->
-          <div id="homeMilestoneStrip" class="hidden" aria-hidden="true">
-            <span id="homeYearBadge"></span>
-            <span id="homeMilestoneText"></span>
-            <button id="homeMilestoneOjtBtn" class="hidden" data-nav="ojt" type="button"></button>
-          </div>
-
-          <!-- Today's Focus + Continue -->
+          <!-- Today's Focus + Continue (Apple Inset Grouped rows — zero merging squares!) -->
           <div class="today-grid">
-            <div class="surface-card stack-10">
-              <div class="section-row">
+            <div class="surface-card apple-grouped-card">
+              <div class="section-row apple-grouped-head">
                 <h2 class="section-title">Today's focus</h2>
                 <span id="homeStreakChip" class="streak-chip"><span data-ico="flame"></span><span id="homeStreakText">0d</span></span>
               </div>
 
-              <button id="homeQuestCard" class="today-row" type="button">
-                <div id="homeQuestRing" class="quest-ring quest-ring-sm"></div>
-                <div class="min-w-0 flex-1">
-                  <div class="today-row-title" id="homeQuestTitle">Daily quest · 5 min</div>
-                  <div id="homeQuestMeta" class="caption">Step 1 of 4 · Tap to start</div>
-                </div>
-                <span class="chev-muted" data-ico="chevronRight"></span>
-              </button>
+              <div class="apple-inset-list">
+                <button id="homeQuestCard" class="today-row apple-list-row" type="button">
+                  <div id="homeQuestRing" class="quest-ring quest-ring-sm"></div>
+                  <div class="min-w-0 flex-1">
+                    <div class="today-row-title" id="homeQuestTitle">Daily quest · 5 min</div>
+                    <div id="homeQuestMeta" class="caption">Step 1 of 4 · Tap to start</div>
+                  </div>
+                  <span class="chev-muted" data-ico="chevronRight"></span>
+                </button>
 
-              <button id="homeDueCardsRow" class="today-row" type="button">
-                <span class="icon-tile tint-lilac" data-ico="zap"></span>
-                <div class="min-w-0 flex-1">
-                  <div class="today-row-title">Smart flashcards due</div>
-                  <div id="homeDueCardsMeta" class="caption">0 cards due today</div>
-                </div>
-                <span id="homeDueCardsPill" class="chip-soft">Review</span>
-              </button>
+                <button id="homeDueCardsRow" class="today-row apple-list-row" type="button">
+                  <span class="icon-tile tint-lilac" data-ico="zap"></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="today-row-title">Smart flashcards due</div>
+                    <div id="homeDueCardsMeta" class="caption">0 cards due today</div>
+                  </div>
+                  <span id="homeDueCardsPill" class="chip-soft">Review</span>
+                </button>
 
-              <button id="homeExamPlanRow" class="today-row" type="button">
-                <span class="icon-tile tint-rose" data-ico="calendar"></span>
-                <div class="min-w-0 flex-1">
-                  <div id="homeExamPlanTitle" class="today-row-title">Exam study plan</div>
-                  <div id="homeExamPlanMeta" class="caption">Add an exam in Progress</div>
-                </div>
-                <span class="chev-muted" data-ico="chevronRight"></span>
-              </button>
+                <button id="homeExamPlanRow" class="today-row apple-list-row" type="button">
+                  <span class="icon-tile tint-rose" data-ico="calendar"></span>
+                  <div class="min-w-0 flex-1">
+                    <div id="homeExamPlanTitle" class="today-row-title">Exam study plan</div>
+                    <div id="homeExamPlanMeta" class="caption">Add an exam in Progress</div>
+                  </div>
+                  <span class="chev-muted" data-ico="chevronRight"></span>
+                </button>
 
-              <button id="homeStudyMinRow" class="today-row hidden" type="button" aria-hidden="true">
-                <span class="icon-tile tint-mint" data-ico="clock"></span>
-                <div class="min-w-0 flex-1">
-                  <div class="today-row-title">Study time this week</div>
-                  <div id="homeStudyMinMeta" class="caption">0 / 300 min goal</div>
-                </div>
-                <span id="homeStudyMinPct" class="chip-soft font-mono">0%</span>
-              </button>
+                <button id="homeStudyMinRow" class="today-row apple-list-row hidden" type="button" aria-hidden="true">
+                  <span class="icon-tile tint-mint" data-ico="clock"></span>
+                  <div class="min-w-0 flex-1">
+                    <div class="today-row-title">Study time this week</div>
+                    <div id="homeStudyMinMeta" class="caption">0 / 300 min goal</div>
+                  </div>
+                  <span id="homeStudyMinPct" class="chip-soft font-mono">0%</span>
+                </button>
+              </div>
             </div>
 
-            <div class="surface-card stack-10">
-              <div class="section-row">
+            <div class="surface-card apple-grouped-card">
+              <div class="section-row apple-grouped-head">
                 <h2 class="section-title">Continue</h2>
                 <span id="homeLevelMini" class="chip-soft">Lv 1</span>
               </div>
-              <div id="homeContinueList" class="stack-8"></div>
+              <div id="homeContinueList" class="apple-inset-list"></div>
             </div>
           </div>
 
-          <!-- Collapsible Study Suggestions (Progressive Disclosure) -->
+          <!-- Collapsible Study Suggestions (Crisp non-wrapping label) -->
           <details class="surface-card apple-disclosure">
             <summary class="apple-disclosure-summary">
-              <span class="section-title">Recommended for your term</span>
-              <span class="caption">Expand</span>
+              <span class="section-title">For your term</span>
+              <span class="caption apple-disclosure-hint">Show</span>
             </summary>
             <div id="studyFeedList" class="stack-12 apple-disclosure-body"></div>
           </details>
         </div>
 
-        <!-- PANEL B: PROGRESS (Unified Dashboard Analytics merged cleanly into Home) -->
+        <!-- PANEL B: PROGRESS (Unified Analytics right inside Home) -->
         <div id="home-seg-progress" class="stack-16 hidden">
-          <p id="progressSub" class="caption">Saved on this device · Sign in in Settings to sync</p>
+          <p id="progressSub" class="caption">Saved on this device · Sign in in Profile to sync</p>
           <div id="dashboardRoot" class="stack-16"></div>
 
           <!-- OJT Hub Shortcut Card (strictly visible in 4th Year only) -->
@@ -499,16 +473,28 @@
         </div>
       </section>
 
-      <!-- ==================== 2. LIBRARY SCREEN (Subjects | My notes | Resources) ==================== -->
+      <!-- ==================== 2. STUDY · LIBRARY (Merged with Practice under Study tab) ==================== -->
       <section id="screen-library" class="screen hidden">
-        <header class="page-head">
-          <div class="overline">Your study library</div>
-          <h1 id="subjectsTitle" class="page-title">Library</h1>
-          <p id="subjectsMeta" class="page-sub">SY 2627 · 16 Units (+3 NSTP)</p>
+        <header class="page-head apple-screen-head">
+          <div class="apple-head-row">
+            <div class="min-w-0 flex-1">
+              <h1 id="subjectsTitle" class="page-title">Study</h1>
+              <p id="subjectsMeta" class="page-sub">SY 2627 · 16 Units (+3 NSTP)</p>
+            </div>
+            <button class="apple-circle-action mob-only spotlight-trigger" type="button" aria-label="Search StudyBibble">
+              <span data-ico="search"></span>
+            </button>
+          </div>
         </header>
 
-        <!-- Library Segmented Tabs: Subjects | My notes | Resources -->
-        <div class="seg-control seg-3" role="tablist" aria-label="Library sections">
+        <!-- Study Primary Mode Switcher: Library | Practice -->
+        <div class="seg-control seg-2 study-mode-switch" role="tablist" aria-label="Study mode">
+          <button class="seg-btn is-active" data-studymode="library" type="button" role="tab" aria-selected="true">Library</button>
+          <button class="seg-btn" data-studymode="practice" type="button" role="tab" aria-selected="false">Practice</button>
+        </div>
+
+        <!-- Library Sub-Tabs: Subjects | My notes | Resources -->
+        <div class="seg-control seg-3 study-sub-seg" role="tablist" aria-label="Library sections">
           <button class="seg-btn is-active" data-libseg="subjects" type="button" role="tab" aria-selected="true">Subjects</button>
           <button class="seg-btn" data-libseg="notes" type="button" role="tab" aria-selected="false">My notes</button>
           <button class="seg-btn" data-libseg="resources" type="button" role="tab" aria-selected="false">Resources (<span id="resCountChip">89</span>)</button>
@@ -738,15 +724,28 @@
         </div>
       </section>
 
-      <!-- ==================== 3. PRACTICE SCREEN (Quiz | Flashcards | Missed | Mock exam) ==================== -->
+      <!-- ==================== 3. STUDY · PRACTICE (Merged with Library under Study tab) ==================== -->
       <section id="screen-practice" class="screen hidden">
-        <header class="page-head">
-          <div class="overline">Active recall</div>
-          <h1 class="page-title">Practice</h1>
+        <header class="page-head apple-screen-head">
+          <div class="apple-head-row">
+            <div class="min-w-0 flex-1">
+              <h1 class="page-title">Study</h1>
+              <p class="page-sub">Active recall · Quiz, cards &amp; mock exam</p>
+            </div>
+            <button class="apple-circle-action mob-only spotlight-trigger" type="button" aria-label="Search StudyBibble">
+              <span data-ico="search"></span>
+            </button>
+          </div>
         </header>
 
-        <!-- Practice Segmented Tabs (4 crisp equal columns — zero mobile clipping) -->
-        <div class="seg-control seg-4" role="tablist" aria-label="Practice modes">
+        <!-- Study Primary Mode Switcher: Library | Practice -->
+        <div class="seg-control seg-2 study-mode-switch" role="tablist" aria-label="Study mode">
+          <button class="seg-btn" data-studymode="library" type="button" role="tab" aria-selected="false">Library</button>
+          <button class="seg-btn is-active" data-studymode="practice" type="button" role="tab" aria-selected="true">Practice</button>
+        </div>
+
+        <!-- Practice Sub-Tabs (4 crisp equal columns) -->
+        <div class="seg-control seg-4 study-sub-seg" role="tablist" aria-label="Practice modes">
           <button class="seg-btn is-active" data-pracseg="quiz" type="button" role="tab" aria-selected="true">Quiz</button>
           <button class="seg-btn" data-pracseg="flashcards" type="button" role="tab" aria-selected="false"><span>Cards</span><span id="pracDuePill" class="seg-pill hidden">0</span></button>
           <button class="seg-btn" data-pracseg="missed" type="button" role="tab" aria-selected="false"><span>Missed</span><span id="pracMissedPill" class="seg-pill hidden">0</span></button>
@@ -820,9 +819,16 @@
 
       <!-- ==================== 4. LAB SCREEN (Adaptive by Year & Term) ==================== -->
       <section id="screen-lab" class="screen hidden">
-        <header class="page-head">
-          <div class="overline">Bibble's lab &amp; toolbox</div>
-          <h1 class="page-title">Lab</h1>
+        <header class="page-head apple-screen-head">
+          <div class="apple-head-row">
+            <div class="min-w-0 flex-1">
+              <h1 class="page-title">Lab</h1>
+              <p class="page-sub">Virtual bench, calculators &amp; reference</p>
+            </div>
+            <button class="apple-circle-action mob-only spotlight-trigger" type="button" aria-label="Search StudyBibble">
+              <span data-ico="search"></span>
+            </button>
+          </div>
         </header>
 
         <!-- Adaptive Segments: strictly shows ONLY tools applicable to selected Year & Term -->
@@ -991,6 +997,168 @@
       <!-- ==================== 5. 720-HOUR OJT COMMAND CENTER (SIT-OJT-T, 4th Year only) ==================== -->
       <section id="screen-ojt" class="screen hidden">
         <div id="ojtHubRoot" class="stack-16"></div>
+      </section>
+
+      <!-- ==================== 6. PROFILE & SETTINGS SCREEN (Module #5 of Floating Dock) ==================== -->
+      <section id="screen-profile" class="screen hidden">
+        <header class="page-head apple-screen-head">
+          <div class="apple-head-row">
+            <div class="min-w-0 flex-1">
+              <h1 class="page-title">Profile</h1>
+              <p class="page-sub">Account, term &amp; preferences</p>
+            </div>
+          </div>
+        </header>
+
+        <div class="stack-16">
+          <!-- 1. Apple ID-Style Profile & Google Sync Card -->
+          <div class="surface-card settings-profile-card">
+            <div class="settings-profile-row">
+              <div class="settings-avatar-wrap">
+                <img id="settingsAvatar" src="/sprites/bibble_welcome_flask.png" alt="Student profile" class="settings-avatar" referrerpolicy="no-referrer" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="row-gap-6" style="flex-wrap:wrap;">
+                  <span id="settingsName" class="settings-profile-name">Student</span>
+                  <span id="settingsLevelBadge" class="chip-soft">Lv 1</span>
+                </div>
+                <div id="settingsEmail" class="caption">Saved on this device · Sign in to sync</div>
+              </div>
+            </div>
+            <div id="settingsNameEditRow" class="settings-name-edit-row">
+              <input id="settingsDisplayNameInput" class="bet-input settings-name-input" type="text" maxlength="32" placeholder="Your display name" aria-label="Your display name" />
+              <button id="settingsSaveNameBtn" class="btn-secondary btn-sm" type="button">Save</button>
+            </div>
+            <div class="settings-profile-actions">
+              <button id="settingsAuthBtn" class="btn-primary btn-sm" type="button">
+                <span data-ico="user"></span>
+                <span>Sign in with Google</span>
+              </button>
+              <button id="settingsSignOutBtn" class="outline-chip-btn btn-sm hidden" type="button">Sign out</button>
+            </div>
+          </div>
+
+          <!-- 2. Settings Group (Year & Term, Appearance, Sound, Focus Timer) -->
+          <div class="settings-section">
+            <div class="settings-section-label">Settings</div>
+            <div class="surface-card settings-group">
+              <button id="settingsTermPickerBtn" class="settings-row settings-row-btn" type="button" aria-haspopup="listbox">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-lilac" data-ico="graduationCap"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">Year &amp; Term</div>
+                    <div id="settingsTermValueLabel" class="caption">1st Year · 2nd Term</div>
+                  </div>
+                </div>
+                <span class="chev-muted" data-ico="chevronRight"></span>
+              </button>
+              <select id="settingsTermSelect" class="hidden" aria-hidden="true" tabindex="-1">
+                <option value="first">1st Year · 1st Term</option>
+                <option value="second" selected>1st Year · 2nd Term</option>
+                <option value="third">1st Year · 3rd Term</option>
+                <option value="y2t1">2nd Year · 1st Term</option>
+                <option value="y2t2">2nd Year · 2nd Term</option>
+                <option value="y2t3">2nd Year · 3rd Term</option>
+                <option value="y3t1">3rd Year · 1st Term</option>
+                <option value="y3t2">3rd Year · 2nd Term</option>
+                <option value="y3t3">3rd Year · 3rd Term</option>
+                <option value="y4t1">4th Year · 1st Term (Capstone)</option>
+                <option value="y4t2">4th Year · 2nd Term · OJT (720h)</option>
+              </select>
+
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-orchid" data-ico="moon"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">Appearance</div>
+                    <div id="settingsThemeCaption" class="caption">Daylight Mode</div>
+                  </div>
+                </div>
+                <div class="settings-theme-seg" role="radiogroup" aria-label="Appearance theme">
+                  <button id="settingsThemeLight" class="settings-theme-opt is-active" data-theme-choice="light" type="button" role="radio" aria-checked="true">Light</button>
+                  <button id="settingsThemeDark" class="settings-theme-opt" data-theme-choice="dark" type="button" role="radio" aria-checked="false">Dark</button>
+                </div>
+                <button id="themeToggleBtn" class="hidden" type="button" aria-pressed="false" aria-label="Toggle dark mode"></button>
+              </div>
+
+              <div class="settings-row">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-mint" data-ico="volume2"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">Bibble Sound Effects</div>
+                    <div id="settingsSoundCaption" class="caption">Voice chimes &amp; feedback on</div>
+                  </div>
+                </div>
+                <button id="soundToggleBtn" class="ios-switch is-on" type="button" role="switch" aria-checked="true" aria-pressed="true" aria-label="Toggle Bibble sound effects">
+                  <span class="ios-switch-thumb"></span>
+                </button>
+              </div>
+
+              <button id="profileTimerBtn" class="settings-row settings-row-btn" type="button">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-aqua" data-ico="clock"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">Focus Timer</div>
+                    <div id="profileTimerCaption" class="caption">25:00 study sprint</div>
+                  </div>
+                </div>
+                <span class="chev-muted" data-ico="chevronRight"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Guide & App Group -->
+          <div class="settings-section">
+            <div class="settings-section-label">Guide &amp; App</div>
+            <div class="surface-card settings-group">
+              <button id="settingsTourBtn" class="settings-row settings-row-btn guide-trigger" type="button">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-aqua" data-ico="compass"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">App Tour &amp; Onboarding</div>
+                    <div class="caption">Quick walkthrough</div>
+                  </div>
+                </div>
+                <span class="chev-muted" data-ico="chevronRight"></span>
+              </button>
+
+              <button id="settingsInstallBtn" class="settings-row settings-row-btn" type="button">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-rose" data-ico="smartphone"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">Install StudyBibble</div>
+                    <div class="caption">Add to iPhone, Android, or Desktop</div>
+                  </div>
+                </div>
+                <span class="chev-muted" data-ico="chevronRight"></span>
+              </button>
+
+              <button class="settings-row settings-row-btn legal-trigger" data-legal-tab="privacy" type="button">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-mint" data-ico="shield"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">Data Privacy Policy</div>
+                    <div class="caption">RA 10173 compliance &amp; AI notice</div>
+                  </div>
+                </div>
+                <span class="chev-muted" data-ico="chevronRight"></span>
+              </button>
+
+              <button class="settings-row settings-row-btn legal-trigger" data-legal-tab="terms" type="button">
+                <div class="settings-row-left">
+                  <span class="settings-icon-badge tint-lilac" data-ico="fileText"></span>
+                  <div class="min-w-0">
+                    <div class="settings-row-title">Terms &amp; Conditions</div>
+                    <div class="caption">Safety disclaimer &amp; fair use</div>
+                  </div>
+                </div>
+                <span class="chev-muted" data-ico="chevronRight"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-footer-note">StudyBibble v7.0 · TUP BET-ChemE Companion</div>
+        </div>
       </section>
       </main>
     </div>
@@ -1278,158 +1446,20 @@
       </div>
 
       <div class="row-between" style="padding-top:4px;">
-        <span class="caption">StudyBibble v6.2 · Free Student Companion</span>
+        <span class="caption">StudyBibble v7.0 · Free Student Companion</span>
         <button id="legalAcceptBtn" class="btn-primary btn-sm" type="button">Got it</button>
       </div>
     </div>
   </div>
 
-  <!-- APPLE-STYLE SETTINGS SHEET (Profile & Google Sync, Display Name, Year & Term Picker, Appearance Theme, Sound, App Tour, Legal) -->
-  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <div class="bottom-sheet-card settings-sheet-card">
-      <div class="section-row settings-sheet-head">
-        <h2 id="settingsModalTitle" class="section-title">Settings</h2>
-        <button id="closeSettingsModal" class="icon-sq-btn" type="button" aria-label="Close Settings"></button>
+  <!-- APPLE MOBILE SPOTLIGHT SEARCH OVERLAY (Opens cleanly on 🔍 tap — zero duplicate search bars or double X buttons) -->
+  <div id="spotlightModal" class="modal-backdrop spotlight-backdrop hidden" role="dialog" aria-modal="true" aria-label="Search StudyBibble">
+    <div class="spotlight-sheet">
+      <div class="spotlight-head-row">
+        <span class="spotlight-head-title">Search</span>
+        <button id="closeSpotlightModal" class="link-btn spotlight-cancel-btn" type="button">Cancel</button>
       </div>
-
-      <div class="settings-scroll-body stack-16">
-        <!-- 1. Apple ID-style Profile & Google Sync Card -->
-        <div class="settings-profile-card">
-          <div class="settings-profile-row">
-            <div class="settings-avatar-wrap">
-              <img id="settingsAvatar" src="/sprites/bibble_welcome_flask.png" alt="Student profile" class="settings-avatar" referrerpolicy="no-referrer" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="row-gap-6" style="flex-wrap:wrap;">
-                <span id="settingsName" class="settings-profile-name">Student</span>
-                <span id="settingsLevelBadge" class="chip-soft">Lv 1</span>
-              </div>
-              <div id="settingsEmail" class="caption">Saved on this device · Sign in to sync</div>
-            </div>
-          </div>
-          <div id="settingsNameEditRow" class="settings-name-edit-row">
-            <input id="settingsDisplayNameInput" class="bet-input settings-name-input" type="text" maxlength="32" placeholder="Your display name" aria-label="Your display name" />
-            <button id="settingsSaveNameBtn" class="btn-secondary btn-sm" type="button">Save</button>
-          </div>
-          <div class="settings-profile-actions">
-            <button id="settingsAuthBtn" class="btn-primary btn-sm" type="button">
-              <span data-ico="user"></span>
-              <span>Sign in with Google</span>
-            </button>
-            <button id="settingsSignOutBtn" class="outline-chip-btn btn-sm hidden" type="button">Sign out</button>
-          </div>
-        </div>
-
-        <!-- 2. Academic & Preferences Group -->
-        <div class="settings-section">
-          <div class="settings-section-label">Academic &amp; Preferences</div>
-          <div class="settings-group">
-            <button id="settingsTermPickerBtn" class="settings-row settings-row-btn" type="button" aria-haspopup="listbox">
-              <div class="settings-row-left">
-                <span class="settings-icon-badge tint-lilac" data-ico="graduationCap"></span>
-                <div class="min-w-0">
-                  <div class="settings-row-title">Year &amp; Term</div>
-                  <div id="settingsTermValueLabel" class="caption">1st Year · 2nd Term</div>
-                </div>
-              </div>
-              <span class="chev-muted" data-ico="chevronRight"></span>
-            </button>
-            <select id="settingsTermSelect" class="hidden" aria-hidden="true" tabindex="-1">
-              <option value="first">1st Year · 1st Term</option>
-              <option value="second" selected>1st Year · 2nd Term</option>
-              <option value="third">1st Year · 3rd Term</option>
-              <option value="y2t1">2nd Year · 1st Term</option>
-              <option value="y2t2">2nd Year · 2nd Term</option>
-              <option value="y2t3">2nd Year · 3rd Term</option>
-              <option value="y3t1">3rd Year · 1st Term</option>
-              <option value="y3t2">3rd Year · 2nd Term</option>
-              <option value="y3t3">3rd Year · 3rd Term</option>
-              <option value="y4t1">4th Year · 1st Term (Capstone)</option>
-              <option value="y4t2">4th Year · 2nd Term · OJT (720h)</option>
-            </select>
-
-            <div class="settings-row">
-              <div class="settings-row-left">
-                <span class="settings-icon-badge tint-orchid" data-ico="moon"></span>
-                <div class="min-w-0">
-                  <div class="settings-row-title">Appearance</div>
-                  <div id="settingsThemeCaption" class="caption">Daylight Mode</div>
-                </div>
-              </div>
-              <div class="settings-theme-seg" role="radiogroup" aria-label="Appearance theme">
-                <button id="settingsThemeLight" class="settings-theme-opt is-active" data-theme-choice="light" type="button" role="radio" aria-checked="true">Light</button>
-                <button id="settingsThemeDark" class="settings-theme-opt" data-theme-choice="dark" type="button" role="radio" aria-checked="false">Dark</button>
-              </div>
-              <button id="themeToggleBtn" class="hidden" type="button" aria-pressed="false" aria-label="Toggle dark mode"></button>
-            </div>
-
-            <div class="settings-row">
-              <div class="settings-row-left">
-                <span class="settings-icon-badge tint-mint" data-ico="volume2"></span>
-                <div class="min-w-0">
-                  <div class="settings-row-title">Bibble Sound Effects</div>
-                  <div id="settingsSoundCaption" class="caption">Voice chimes &amp; feedback on</div>
-                </div>
-              </div>
-              <button id="soundToggleBtn" class="ios-switch is-on" type="button" role="switch" aria-checked="true" aria-pressed="true" aria-label="Toggle Bibble sound effects">
-                <span class="ios-switch-thumb"></span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. Guide & App Group -->
-        <div class="settings-section">
-          <div class="settings-section-label">Guide &amp; App</div>
-          <div class="settings-group">
-            <button id="settingsTourBtn" class="settings-row settings-row-btn guide-trigger" type="button">
-              <div class="settings-row-left">
-                <span class="settings-icon-badge tint-aqua" data-ico="compass"></span>
-                <div class="min-w-0">
-                  <div class="settings-row-title">App Tour &amp; Onboarding</div>
-                  <div class="caption">Interactive walkthrough</div>
-                </div>
-              </div>
-              <span class="chev-muted" data-ico="chevronRight"></span>
-            </button>
-
-            <button id="settingsInstallBtn" class="settings-row settings-row-btn" type="button">
-              <div class="settings-row-left">
-                <span class="settings-icon-badge tint-rose" data-ico="smartphone"></span>
-                <div class="min-w-0">
-                  <div class="settings-row-title">Install StudyBibble</div>
-                  <div class="caption">Add to iPhone, Android, or Desktop</div>
-                </div>
-              </div>
-              <span class="chev-muted" data-ico="chevronRight"></span>
-            </button>
-
-            <button class="settings-row settings-row-btn legal-trigger" data-legal-tab="privacy" type="button">
-              <div class="settings-row-left">
-                <span class="settings-icon-badge tint-mint" data-ico="shield"></span>
-                <div class="min-w-0">
-                  <div class="settings-row-title">Data Privacy Policy</div>
-                  <div class="caption">RA 10173 compliance &amp; AI notice</div>
-                </div>
-              </div>
-              <span class="chev-muted" data-ico="chevronRight"></span>
-            </button>
-
-            <button class="settings-row settings-row-btn legal-trigger" data-legal-tab="terms" type="button">
-              <div class="settings-row-left">
-                <span class="settings-icon-badge tint-lilac" data-ico="fileText"></span>
-                <div class="min-w-0">
-                  <div class="settings-row-title">Terms &amp; Conditions</div>
-                  <div class="caption">Safety disclaimer &amp; fair use</div>
-                </div>
-              </div>
-              <span class="chev-muted" data-ico="chevronRight"></span>
-            </button>
-          </div>
-        </div>
-
-        <div class="settings-footer-note">StudyBibble v6.2 · TUP BET-ChemE Companion</div>
-      </div>
+      <div id="spotlightSearchSlot" class="spotlight-slot"></div>
     </div>
   </div>
 
@@ -1447,11 +1477,11 @@
     </div>
   </div>
 
-  <!-- APPLE-STYLE 5-STEP ONBOARDING & INTERACTIVE APP TOUR (Name First → Year/Term → App Tour; Login in Settings) -->
+  <!-- APPLE-STYLE 4-STEP ONBOARDING (Name First → Zero-Redundancy Year/Term → 5-Module Dock → Profile & Sync) -->
   <div id="onboardingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
     <div class="bottom-sheet-card onboard-sheet-card apple-tour-sheet">
       <div class="section-row">
-        <span id="onboardStepKicker" class="chip-soft onboard-step-pill">1 of 5 · Welcome</span>
+        <span id="onboardStepKicker" class="chip-soft onboard-step-pill">1 of 4 · Welcome</span>
         <button id="closeOnboardModal" class="icon-sq-btn" type="button" aria-label="Close onboarding"></button>
       </div>
 
@@ -1460,19 +1490,19 @@
           <img id="onboardSprite" src="/sprites/bibble_welcome_flask.png" alt="Bibble" class="onboard-sprite" />
         </div>
         <h2 id="onboardTitle" class="apple-tour-title">Welcome to StudyBibble</h2>
-        <p id="onboardBody" class="apple-tour-sub">Let's personalize your ChemE study companion. First, what should Bibble call you?</p>
+        <p id="onboardBody" class="apple-tour-sub">First, what should Bibble call you?</p>
       </div>
 
-      <!-- Step 1: Ask User's Name First (Login is independent in Settings) -->
+      <!-- Step 1: Ask User's Name First (Login is independent inside Profile) -->
       <div id="onboardNameWrap" class="stack-8">
         <div class="field-group">
           <label for="onboardNameInput" class="field-label">Your name</label>
           <input id="onboardNameInput" class="bet-input apple-onboard-input" type="text" maxlength="32" autocomplete="given-name" placeholder="e.g. King, Bea, Alex" />
         </div>
-        <p class="caption" style="text-align:center;">No account required. Optional Google cloud sync is available anytime in Settings.</p>
+        <p class="caption" style="text-align:center;">No account needed. Optional Google sync lives in Profile.</p>
       </div>
 
-      <!-- Step 2: Apple-Style Year & Term Picker (4-Year Segmented Pills + Checkmark Term Rows — zero generic <select>) -->
+      <!-- Step 2: Zero-Redundancy Apple Year & Term Picker -->
       <div id="onboardTermPickerWrap" class="stack-10 hidden">
         <div id="onboardYearTabs" class="seg-control seg-4" role="tablist" aria-label="Choose academic year">
           <button class="seg-btn is-active" data-ob-year="y1" type="button" role="tab" aria-selected="true">1st Yr</button>
@@ -1494,25 +1524,23 @@
           <option value="y4t1">4th Year · 1st Term (Capstone)</option>
           <option value="y4t2">4th Year · 2nd Term · OJT (720h)</option>
         </select>
-        <div id="onboardTermPreview" class="apple-tour-preview" aria-live="polite"></div>
       </div>
 
-      <!-- Steps 3–5: Apple-Style Crisp Feature Rows -->
+      <!-- Steps 3–4: Apple-Style Crisp Feature Rows -->
       <div id="onboardFeatureList" class="apple-tour-features hidden"></div>
 
       <!-- Subtle Interactive Status / Theme Try Strip -->
       <div id="onboardSpotlightWrap" class="apple-tour-spotlight hidden">
-        <span id="onboardSpotlightLabel" class="caption">Viewing live behind tour</span>
+        <span id="onboardSpotlightLabel" class="caption"></span>
         <button id="onboardTryThemeBtn" class="outline-chip-btn btn-xs hidden" type="button">Try Dark Mode</button>
       </div>
 
-      <!-- Apple Paging Dots -->
+      <!-- Apple Paging Dots (4 crisp steps) -->
       <div class="onboard-dots" role="tablist" aria-label="Onboarding steps">
         <button class="onboard-dot is-active" data-ob-dot="0" type="button" aria-label="Step 1: Welcome & Name"></button>
         <button class="onboard-dot" data-ob-dot="1" type="button" aria-label="Step 2: Year & Term"></button>
-        <button class="onboard-dot" data-ob-dot="2" type="button" aria-label="Step 3: 4 Clean Tabs"></button>
-        <button class="onboard-dot" data-ob-dot="3" type="button" aria-label="Step 4: Practice, Lab & Bibble AI"></button>
-        <button class="onboard-dot" data-ob-dot="4" type="button" aria-label="Step 5: Settings & Sync"></button>
+        <button class="onboard-dot" data-ob-dot="2" type="button" aria-label="Step 3: 5-Module Floating Dock"></button>
+        <button class="onboard-dot" data-ob-dot="3" type="button" aria-label="Step 4: Profile & Settings"></button>
       </div>
 
       <div class="apple-tour-footer">

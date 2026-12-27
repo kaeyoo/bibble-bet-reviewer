@@ -1932,4 +1932,377 @@ body.theme-dark .apple-picker-check {
   padding-bottom: 4px;
 }
 
+/* ==========================================================================
+   v7.0 FLOATING APPLE LIQUID-GLASS DOCK, CONTEXTUAL HEADERS & ZERO REDUNDANCY
+   ========================================================================== */
+
+/* 1. Apple Contextual Screen Headers (Matches iOS Tasks / Records reference) */
+.apple-screen-head {
+  padding-top: 6px;
+  margin-bottom: 4px;
+}
+.apple-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.apple-circle-action {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(166, 61, 184, 0.12);
+  color: var(--bibble-orchid);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  margin-top: 2px;
+  transition: transform 140ms var(--hig-spring), background-color 140ms ease;
+}
+.apple-circle-action:active {
+  transform: scale(0.92);
+}
+body.theme-dark .apple-circle-action {
+  background: rgba(196, 108, 214, 0.18);
+  color: #E09BF0;
+}
+
+/* 2. Floating Apple Pill Dock (Mobile <1024px: 5 Modules with Bibble AI centered) */
+.dock-bibble-orb {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #B549C7 0%, #7C3AED 100%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  box-shadow: 0 4px 12px rgba(154, 54, 172, 0.34);
+  flex-shrink: 0;
+}
+.dock-bibble-orb img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+.dock-profile-img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(166, 61, 184, 0.4);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1023px) {
+  .app-main {
+    padding-top: max(12px, env(safe-area-inset-top, 12px)) !important;
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .primary-nav.nav-5-dock {
+    position: fixed !important;
+    left: 14px !important;
+    right: 14px !important;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-width: 440px;
+    margin: 0 auto !important;
+    height: 66px !important;
+    padding: 6px 8px !important;
+    border-radius: 33px !important;
+    border: none !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    align-items: center !important;
+    background: rgba(255, 255, 255, 0.86) !important;
+    -webkit-backdrop-filter: saturate(200%) blur(28px) !important;
+    backdrop-filter: saturate(200%) blur(28px) !important;
+    box-shadow:
+      0 10px 32px rgba(24, 16, 44, 0.14),
+      0 2px 8px rgba(24, 16, 44, 0.06),
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.85) !important;
+    z-index: 95 !important;
+  }
+
+  body.theme-dark .primary-nav.nav-5-dock {
+    background: rgba(28, 28, 30, 0.88) !important;
+    box-shadow:
+      0 12px 36px rgba(0, 0, 0, 0.58),
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.14) !important;
+  }
+
+  .primary-nav.nav-5-dock .tab-btn {
+    height: 54px !important;
+    min-height: 54px !important;
+    border-radius: 24px !important;
+    padding: 4px 2px !important;
+    gap: 2px !important;
+    background: transparent !important;
+    transition: background-color 180ms ease, transform 140ms var(--hig-spring), color 160ms ease !important;
+  }
+  .primary-nav.nav-5-dock .tab-btn.is-active {
+    background: rgba(166, 61, 184, 0.12) !important;
+    color: var(--bibble-orchid) !important;
+  }
+  body.theme-dark .primary-nav.nav-5-dock .tab-btn.is-active {
+    background: rgba(196, 108, 214, 0.20) !important;
+    color: #E3A0F4 !important;
+  }
+  .primary-nav.nav-5-dock .tab-btn:active {
+    transform: scale(0.93);
+  }
+  .primary-nav.nav-5-dock .tab-lbl {
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.01em !important;
+  }
+  .primary-nav.nav-5-dock .dock-bibble-btn {
+    position: relative;
+  }
+  .primary-nav.nav-5-dock .dock-bibble-orb {
+    width: 34px;
+    height: 34px;
+    margin-top: -2px;
+  }
+  .primary-nav.nav-5-dock .dock-bibble-orb img {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* Desktop Sidebar 5-Module Styling */
+@media (min-width: 1024px) {
+  .primary-nav.nav-5-dock .dock-bibble-btn {
+    color: var(--bibble-orchid) !important;
+    font-weight: 600 !important;
+  }
+  .primary-nav.nav-5-dock .dock-bibble-orb {
+    width: 24px;
+    height: 24px;
+  }
+  .primary-nav.nav-5-dock .dock-bibble-orb img {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* 3. Floating Apple Module Cards + Zero Merging Squares on Home */
+.surface-card {
+  border-radius: 22px !important;
+  box-shadow: 0 4px 18px rgba(24, 16, 44, 0.045) !important;
+}
+body.theme-dark .surface-card {
+  background: #1C1C1E !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.32) !important;
+}
+
+.apple-grouped-card {
+  padding: 16px 0 6px !important;
+  gap: 0 !important;
+  overflow: hidden;
+}
+.apple-grouped-head {
+  padding: 0 16px 10px !important;
+}
+.apple-inset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+}
+.apple-inset-list > .today-row {
+  position: relative;
+  width: 100%;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 12px 16px !important;
+  margin: 0 !important;
+  min-height: 58px !important;
+  box-shadow: none !important;
+}
+body.theme-dark .apple-inset-list > .today-row {
+  background: transparent !important;
+}
+.apple-inset-list > .today-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 68px;
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background: var(--hig-separator);
+  pointer-events: none;
+}
+.apple-inset-list > .today-row:hover {
+  background: rgba(166, 61, 184, 0.06) !important;
+}
+.apple-inset-list > .today-row:active {
+  background: rgba(166, 61, 184, 0.11) !important;
+  transform: none !important;
+}
+
+/* Fix Disclosure Label Wrapping ("Expan / d") */
+.apple-disclosure-summary {
+  flex-wrap: nowrap !important;
+}
+.apple-disclosure-summary .section-title {
+  min-width: 0;
+  flex: 1;
+}
+.apple-disclosure-hint {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+/* 4. Study Primary Switcher + Subtle Sub-Segments */
+.study-mode-switch {
+  margin-bottom: 2px;
+}
+.study-sub-seg {
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 6px !important;
+}
+.study-sub-seg .seg-btn {
+  background: var(--hig-surface) !important;
+  border-radius: 12px !important;
+  min-height: 36px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+}
+body.theme-dark .study-sub-seg .seg-btn {
+  background: #1C1C1E !important;
+  box-shadow: none !important;
+}
+.study-sub-seg .seg-btn.is-active {
+  background: var(--bibble-orchid) !important;
+  color: #FFFFFF !important;
+}
+body.theme-dark .study-sub-seg .seg-btn.is-active {
+  background: #A63DB8 !important;
+  color: #FFFFFF !important;
+}
+
+/* 5. Mobile Spotlight Search Overlay (Zero Double X & Zero Clutter) */
+.spotlight-backdrop {
+  align-items: flex-start !important;
+  justify-content: center !important;
+  padding: max(12px, env(safe-area-inset-top, 12px)) 12px 16px !important;
+}
+.spotlight-sheet {
+  width: 100%;
+  max-width: 540px;
+  background: var(--hig-glass-strong);
+  -webkit-backdrop-filter: saturate(200%) blur(28px);
+  backdrop-filter: saturate(200%) blur(28px);
+  border-radius: 22px;
+  padding: 12px 14px 14px;
+  box-shadow: var(--hig-shadow-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.spotlight-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.spotlight-head-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--hig-label);
+}
+.spotlight-cancel-btn {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 2px 6px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: var(--bibble-orchid) !important;
+}
+.spotlight-slot {
+  width: 100%;
+  min-width: 0;
+}
+#spotlightModal .gsearch-host,
+#spotlightModal .gsearch-host.is-open {
+  position: static !important;
+  inset: auto !important;
+  z-index: auto !important;
+  width: 100% !important;
+  padding: 0 !important;
+  background: transparent !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+#spotlightModal .gsearch-bar {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+#spotlightModal .gsearch-panel {
+  position: static !important;
+  margin-top: 0 !important;
+  max-height: 62dvh !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#spotlightModal .gsearch-results {
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+/* 6. Inline Profile & Settings Screen Polish + Resize & Clearance Guards */
+#screen-profile .settings-profile-card {
+  background: var(--hig-surface) !important;
+  border-radius: 22px !important;
+  padding: 16px !important;
+}
+#screen-profile .settings-group {
+  background: var(--hig-surface) !important;
+  border-radius: 22px !important;
+  padding: 0 !important;
+}
+.talk-sheet:not(.is-open) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.talk-sheet.is-open {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+@media (max-width: 1023px) {
+  .app-main {
+    padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body:not(.is-subscreen) .sticky-action-bar {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 14px !important;
+    right: 14px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  body:not(.is-subscreen) .sticky-action-bar .btn-primary {
+    box-shadow: 0 8px 24px rgba(166, 61, 184, 0.34);
+  }
+  #screen-practice {
+    padding-bottom: 72px;
+  }
+}
+
+
 

@@ -12,6 +12,20 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [7.0.0] - 2026-12-27
+
+### Changed
+- **Floating 5-Module Apple Liquid-Glass Dock (`Home · Study · Bibble AI · Lab · Profile`):**
+  - Rebuilt bottom navigation as a detached frosted floating Apple capsule with **Bibble AI** centered in the middle (`#dockBibbleBtn`), **Library + Practice** merged cleanly into **Study** (`Library | Practice` switcher), **Lab**, and a dedicated **Profile** tab (`#screen-profile`) containing Profile, Google Cloud Sync, Focus Timer, and all Settings inline.
+- **Apple Contextual Screen Headers (Removed Mobile Brand & Timer Bar):**
+  - Removed the persistent `"StudyBibble"` brand bar and Focus Timer pill from the mobile top header; each module now opens directly with its clean Apple Large Title (`Good evening, Name.` on Home, `Study`, `Lab`, `Profile`) and a single circular Spotlight Search (`🔍`) trigger.
+- **Zero-Redundancy Polish Across Search, Home & Onboarding:**
+  - Removed duplicate `×` headers and redundant `Term:` / `Subject:` dropdowns from Global Search; moved Mobile Search into an on-demand frosted Apple Spotlight overlay (`#spotlightModal`) so zero duplicate search bars stack on screen.
+  - Removed the redundant `"Ask Bibble"` hero card on Home (Bibble AI lives in the center of the floating dock), converted `Today's focus` and `Continue` rows to authentic Apple Inset Grouped rows with subtle indented hairlines (fixing merging squares), fixed `"Expand"` text wrapping (`For your term` / `Show`), and updated `"Add an exam in Progress"` copy.
+  - Tightened Onboarding to 4 zero-redundancy Apple steps (Name First → Clean Term picker with inline subject/calc counts → 5-Module Floating Dock → Profile & Sync).
+
+---
+
 ## [6.2.0] - 2026-12-27
 
 ### Changed
