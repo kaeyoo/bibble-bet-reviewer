@@ -1,4 +1,5 @@
 import './styles.css';
+import './styles-apple-hig.css';
 import {
   SPRITES,
   CURRICULUM,
@@ -312,7 +313,7 @@ function applyTheme(mode, notify = true) {
   themeMode = mode === 'dark' ? 'dark' : 'light';
   document.body.classList.toggle('theme-dark', themeMode === 'dark');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', themeMode === 'dark' ? '#1B1233' : '#FFF6F9');
+  if (meta) meta.setAttribute('content', themeMode === 'dark' ? '#0D0A16' : '#F6F3F8');
   const btn = document.getElementById('themeToggleBtn');
   if (btn) {
     btn.innerHTML = iconSvg(themeMode === 'dark' ? 'sun' : 'moon', 20);

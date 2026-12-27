@@ -1,0 +1,1050 @@
+/* ==========================================================================
+   StudyBibble v6.0 — Apple Human Interface Guidelines (HIG) Design System
+   Preserves Bibble's Fairytopia Mascot & Palette (Orchid, Aqua, Blush, Meadow)
+   Cross-platform: Native SF Pro on Apple, Inter/Roboto on Android & Web
+   Principles: Clarity · Deference · Depth · Vibrancy · 44pt Touch Targets
+   ========================================================================== */
+
+:root {
+  /* Apple HIG Typography Stack (SF Pro on iOS/macOS, Inter/Roboto on Android/Web) */
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Preserved Bibble Fairytopia Palette — Refined to Apple Semantic Roles */
+  --bibble-orchid: #A63DB8;
+  --bibble-orchid-deep: #852C96;
+  --bibble-orchid-mist: rgba(166, 61, 184, 0.10);
+  --bibble-aqua: #6FBBC9;
+  --bibble-aqua-ink: #1F6E7C;
+  --bibble-aqua-mist: rgba(111, 187, 201, 0.14);
+  --meadow-deep: #2E7D55;
+  --fairy-glow: #F7D060;
+
+  /* Apple Grouped System Surfaces (Light Mode · Delicate Fairytopia Blush Tint) */
+  --hig-bg: #F6F3F8;
+  --hig-bg-top: #FBF7FC;
+  --hig-surface: #FFFFFF;
+  --hig-surface-2: #F2EDF5;
+  --hig-fill: rgba(42, 31, 74, 0.055);
+  --hig-fill-strong: rgba(42, 31, 74, 0.095);
+  --hig-glass: rgba(250, 247, 252, 0.78);
+  --hig-glass-sidebar: rgba(246, 242, 249, 0.84);
+  --hig-separator: rgba(42, 31, 74, 0.09);
+  --hig-separator-strong: rgba(42, 31, 74, 0.14);
+
+  /* Apple Ink Hierarchy (High Contrast WCAG AA+) */
+  --ink: #1D152E;
+  --ink-plum: #1D152E;
+  --ink-body: #322747;
+  --ink-muted: #675C7D;
+
+  /* Mapped Tokens */
+  --sky-blush: var(--hig-bg);
+  --sky-pink: var(--hig-bg-top);
+  --surface: var(--hig-surface);
+  --bg-surface: var(--hig-surface);
+  --bg-nav: var(--hig-glass);
+  --bg-soft: var(--hig-surface-2);
+  --bg-lilac: var(--bibble-orchid-mist);
+  --bg-stage: var(--bibble-aqua-mist);
+  --line: var(--hig-separator);
+  --border-soft: var(--hig-separator);
+  --border-chip: var(--hig-separator-strong);
+  --accent-berry: var(--bibble-orchid);
+  --accent-berry-deep: var(--bibble-orchid-deep);
+  --accent-blush: var(--bibble-orchid-mist);
+  --accent-blush-edge: rgba(166, 61, 184, 0.24);
+
+  /* Apple Continuous Radii & Whisper Shadows */
+  --radius-card: 18px;
+  --radius-btn: 13px;
+  --shadow-soft: 0 1px 2px rgba(29, 21, 46, 0.04), 0 4px 14px rgba(29, 21, 46, 0.035);
+  --card-shadow: var(--shadow-soft);
+  --hig-shadow-sheet: 0 20px 60px rgba(20, 12, 36, 0.20), 0 0 0 0.5px rgba(29, 21, 46, 0.08);
+  --hig-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   APPLE ELEVATED DARK MODE (Starlight Bibble Dark · True OLED-Friendly Depth)
+   ========================================================================== */
+body.theme-dark {
+  --bibble-orchid: #DF87EB;
+  --bibble-orchid-deep: #C568D4;
+  --bibble-orchid-mist: rgba(223, 135, 235, 0.16);
+  --bibble-aqua: #78C8D6;
+  --bibble-aqua-ink: #92DAE7;
+  --bibble-aqua-mist: rgba(120, 200, 214, 0.16);
+  --meadow-deep: #64D39B;
+
+  --hig-bg: #0D0A16;
+  --hig-bg-top: #140F22;
+  --hig-surface: #1A1529;
+  --hig-surface-2: #241D38;
+  --hig-fill: rgba(255, 255, 255, 0.07);
+  --hig-fill-strong: rgba(255, 255, 255, 0.12);
+  --hig-glass: rgba(20, 15, 34, 0.78);
+  --hig-glass-sidebar: rgba(17, 13, 29, 0.86);
+  --hig-separator: rgba(255, 255, 255, 0.09);
+  --hig-separator-strong: rgba(255, 255, 255, 0.15);
+
+  --ink: #F7F4FC;
+  --ink-plum: #F7F4FC;
+  --ink-body: #DCD4EB;
+  --ink-muted: #A498BC;
+
+  --sky-blush: var(--hig-bg);
+  --sky-pink: var(--hig-bg-top);
+  --surface: var(--hig-surface);
+  --bg-surface: var(--hig-surface);
+  --bg-nav: var(--hig-glass);
+  --bg-soft: var(--hig-surface-2);
+  --bg-lilac: var(--bibble-orchid-mist);
+  --bg-stage: var(--bibble-aqua-mist);
+  --line: var(--hig-separator);
+  --border-soft: var(--hig-separator);
+  --border-chip: var(--hig-separator-strong);
+  --accent-berry: var(--bibble-orchid);
+  --accent-berry-deep: #9639AD;
+  --accent-blush: var(--bibble-orchid-mist);
+  --accent-blush-edge: rgba(223, 135, 235, 0.30);
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.30), inset 0 0.5px 0 rgba(255, 255, 255, 0.06);
+  --card-shadow: var(--shadow-soft);
+  --hig-shadow-sheet: 0 24px 70px rgba(0, 0, 0, 0.62), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+
+  background: linear-gradient(180deg, var(--hig-bg-top) 0%, var(--hig-bg) 260px) fixed var(--hig-bg);
+}
+
+/* ==========================================================================
+   BASE CANVAS, DEFERENCE & CROSS-PLATFORM TOUCH ERGONOMICS (iOS + Android + Web)
+   ========================================================================== */
+html, body {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.48;
+  color: var(--ink-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: linear-gradient(180deg, var(--hig-bg-top) 0%, var(--hig-bg) 240px) fixed var(--hig-bg);
+}
+
+/* Deference: Whisper-soft Fairytopia meadow & sparkles so content always leads */
+.meadow {
+  opacity: 0.18;
+  filter: saturate(0.75);
+}
+.sidebar-meadow {
+  opacity: 0.14;
+}
+.sky-sparkles {
+  opacity: 0.35;
+}
+body.theme-dark .meadow {
+  opacity: 0.22;
+}
+body.theme-dark .sidebar-meadow {
+  opacity: 0.16;
+}
+
+/* Crisp Apple Focus Ring */
+:focus-visible {
+  outline: 2.5px solid var(--bibble-orchid);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   APPLE HIG TYPOGRAPHY HIERARCHY (Large Title -> Title 2 -> Headline -> Footnote)
+   ========================================================================== */
+.overline {
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bibble-orchid);
+}
+
+.page-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 3.2vw, 34px);
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.page-sub {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 24px;
+  letter-spacing: -0.018em;
+  color: var(--ink);
+}
+
+.card-title {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 21px;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.body-text {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--ink-body);
+}
+
+.caption {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.home-briefing-line {
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+/* ==========================================================================
+   TRANSLUCENT VIBRANCY TOP BAR & CONTEXT ROW (iOS / macOS Frosted Glass)
+   ========================================================================== */
+.top-bar {
+  background: var(--hig-glass) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--hig-separator) !important;
+  box-shadow: none !important;
+}
+
+.top-bar-inner {
+  height: 54px;
+}
+
+.brand-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px; /* Apple App Icon squircle ratio */
+  background: linear-gradient(145deg, #E8F6F9 0%, #F6E6FA 100%);
+  box-shadow: inset 0 0 0 0.5px rgba(29, 21, 46, 0.08), 0 1px 3px rgba(29, 21, 46, 0.06);
+}
+body.theme-dark .brand-tile {
+  background: linear-gradient(145deg, #213A45 0%, #36224F 100%);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 17px;
+}
+@media (min-width: 420px) {
+  .brand-title { font-size: 19px; }
+}
+
+.dept-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--hig-fill);
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.top-bar .icon-sq-btn,
+.top-bar .icon-pill-btn {
+  border-radius: 999px;
+  min-width: 40px;
+  height: 40px;
+  color: var(--ink);
+  transition: background-color 160ms var(--hig-spring), transform 140ms var(--hig-spring);
+}
+.top-bar .icon-sq-btn:hover,
+.top-bar .icon-pill-btn:hover {
+  background: var(--hig-fill);
+}
+.top-bar .icon-sq-btn:active,
+.top-bar .icon-pill-btn:active {
+  transform: scale(0.93);
+}
+
+/* Mobile Context Bar (clean frosted bar beneath top bar) */
+.context-bar {
+  background: var(--hig-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  border-bottom: 0.5px solid var(--hig-separator);
+}
+.context-bar-inner {
+  padding: 8px 16px;
+}
+
+/* Apple Pop-Up Button Style for Single Grouped Year & Term Selector */
+.term-chip-select,
+.single-term-select {
+  appearance: none;
+  min-height: 36px;
+  padding: 6px 30px 6px 13px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hig-separator-strong);
+  background: var(--hig-surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23675C7D' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1px 2px rgba(29, 21, 46, 0.05);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.term-chip-select:hover,
+.single-term-select:hover {
+  border-color: rgba(166, 61, 184, 0.38);
+}
+body.theme-dark .term-chip-select,
+body.theme-dark .single-term-select {
+  background: var(--hig-surface-2)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23A498BC' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   IOS FROSTED BOTTOM TAB BAR (Mobile < 1024px) & MACOS SOURCE-LIST SIDEBAR (>= 1024px)
+   ========================================================================== */
+@media (max-width: 1023px) {
+  .primary-nav {
+    height: calc(58px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 6px env(safe-area-inset-bottom, 0px);
+    background: var(--hig-glass) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    border-top: 0.5px solid var(--hig-separator) !important;
+    box-shadow: none !important;
+  }
+
+  .tab-btn {
+    min-height: 48px;
+    gap: 2px;
+    color: var(--ink-muted);
+    transition: color 150ms ease, transform 140ms var(--hig-spring);
+  }
+  .tab-btn:active {
+    transform: scale(0.92);
+  }
+  /* Authentic iOS tab item: crisp tinted icon + label, no chunky background pill */
+  .tab-ico {
+    width: 30px;
+    height: 26px;
+    border-radius: 8px;
+    background: transparent !important;
+  }
+  .tab-lbl {
+    font-size: 10.5px;
+    line-height: 13px;
+    font-weight: 500;
+    letter-spacing: 0.005em;
+  }
+  .tab-btn.is-active {
+    color: var(--bibble-orchid);
+  }
+  .tab-btn.is-active .tab-ico {
+    background: transparent !important;
+    color: var(--bibble-orchid);
+  }
+  .tab-btn.is-active .tab-lbl {
+    color: var(--bibble-orchid);
+    font-weight: 600;
+  }
+
+  body:not(.is-subscreen) .sticky-action-bar {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    background: var(--hig-glass);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-top: 0.5px solid var(--hig-separator);
+  }
+}
+
+/* Desktop macOS / iPadOS Translucent Source-List Sidebar (>= 1024px) */
+@media (min-width: 1024px) {
+  .app-sidebar {
+    width: 260px;
+    background: var(--hig-glass-sidebar) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    border-right: 0.5px solid var(--hig-separator) !important;
+    box-shadow: none !important;
+    padding: 16px 14px;
+    gap: 10px;
+  }
+
+  .sidebar-level-pill {
+    border-radius: 10px;
+    border: 0.5px solid var(--hig-separator);
+    background: var(--hig-surface);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 11px;
+    min-height: 36px;
+    box-shadow: 0 1px 2px rgba(29, 21, 46, 0.04);
+  }
+  body.theme-dark .sidebar-level-pill {
+    background: var(--hig-surface-2);
+  }
+
+  .primary-nav {
+    gap: 2px;
+  }
+
+  .tab-btn {
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 10px;
+    gap: 10px;
+    font-weight: 500;
+    color: var(--ink-body);
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .tab-btn:hover {
+    background: var(--hig-fill);
+    color: var(--ink);
+  }
+  .tab-btn .tab-ico {
+    width: 22px;
+    height: 22px;
+    background: transparent !important;
+    color: var(--ink-muted);
+  }
+  .tab-btn .tab-lbl {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .tab-btn.is-active {
+    background: var(--bibble-orchid-mist) !important;
+    color: var(--bibble-orchid) !important;
+    box-shadow: none !important;
+  }
+  .tab-btn.is-active .tab-ico {
+    background: transparent !important;
+    color: var(--bibble-orchid) !important;
+  }
+  .tab-btn.is-active .tab-lbl {
+    color: var(--bibble-orchid) !important;
+    font-weight: 600;
+  }
+
+  .sidebar-bibble-card {
+    border-radius: 14px;
+    border: 0.5px solid var(--hig-separator);
+    background: var(--hig-surface);
+    padding: 10px;
+    box-shadow: 0 1px 3px rgba(29, 21, 46, 0.05);
+    transition: transform 160ms var(--hig-spring), box-shadow 160ms ease;
+  }
+  .sidebar-bibble-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(29, 21, 46, 0.08);
+  }
+  body.theme-dark .sidebar-bibble-card {
+    background: var(--hig-surface-2);
+  }
+
+  .sidebar-ojt-pill {
+    border-radius: 11px;
+    border: 0.5px solid rgba(166, 61, 184, 0.25);
+    background: var(--bibble-orchid-mist);
+    color: var(--bibble-orchid);
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 38px;
+  }
+
+  .top-bar-inner {
+    height: 58px;
+    padding: 0 24px;
+  }
+
+  .app-main {
+    max-width: 920px;
+    padding: 28px 32px 96px;
+  }
+}
+
+/* ==========================================================================
+   APPLE SPOTLIGHT-STYLE GLOBAL SEARCH BAR
+   ========================================================================== */
+.gsearch-bar {
+  min-height: 40px !important;
+  border-radius: 12px !important;
+  border: 0.5px solid var(--hig-separator-strong) !important;
+  background: var(--hig-fill) !important;
+  box-shadow: none !important;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.gsearch-bar:focus-within {
+  background: var(--hig-surface) !important;
+  border-color: var(--bibble-orchid) !important;
+  box-shadow: 0 0 0 3.5px rgba(166, 61, 184, 0.16) !important;
+}
+.gsearch-input {
+  font-size: 14.5px !important;
+  font-weight: 400 !important;
+}
+.gsearch-kbd {
+  border-radius: 6px;
+  border: 0.5px solid var(--hig-separator-strong);
+  background: var(--hig-surface);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 6px;
+}
+.gsearch-panel {
+  border-radius: 18px !important;
+  border: 0.5px solid var(--hig-separator-strong) !important;
+  background: var(--hig-glass) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  box-shadow: var(--hig-shadow-sheet) !important;
+}
+
+/* ==========================================================================
+   APPLE INSET GROUPED CARDS, LIST ROWS & EDITORIAL HERO
+   ========================================================================== */
+.surface-card,
+.subject-tile,
+.module-tile,
+.list-row-card,
+.flashcard-card,
+.ojt-company-card,
+.ojt-doc-row,
+.formula-card,
+.resource-card {
+  background: var(--hig-surface);
+  border: 0.5px solid var(--hig-separator);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  transition: transform 180ms var(--hig-spring), box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.subject-tile:hover,
+.module-tile:hover,
+.list-row-card:hover {
+  border-color: rgba(166, 61, 184, 0.28);
+  box-shadow: 0 4px 18px rgba(29, 21, 46, 0.065);
+  transform: translateY(-1px);
+}
+.subject-tile:active,
+.module-tile:active,
+.list-row-card:active {
+  transform: scale(0.985);
+}
+
+/* Inset Grouped Rows inside Cards */
+.today-row,
+.dash-weak-row,
+.dash-exam-row,
+.dash-lab-row,
+.badge-tile {
+  background: var(--hig-surface-2);
+  border: 0.5px solid transparent;
+  border-radius: 13px;
+  min-height: 52px;
+  transition: background-color 150ms ease, transform 140ms var(--hig-spring);
+}
+.today-row:hover {
+  background: var(--bibble-orchid-mist);
+  border-color: rgba(166, 61, 184, 0.16);
+  transform: none;
+}
+.today-row:active {
+  transform: scale(0.99);
+}
+.today-row-title {
+  font-weight: 600;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+}
+
+/* Apple Editorial Hero Card (Preserving Bibble Orchid + Fairy Glow Accent) */
+.berry-hero-card,
+.berry-result-card {
+  border-radius: 22px;
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(135deg, #9F38B2 0%, #6D319B 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 32px rgba(133, 44, 150, 0.22);
+}
+body.theme-dark .berry-hero-card,
+body.theme-dark .berry-result-card {
+  background: linear-gradient(135deg, #7E2E91 0%, #44216E 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 34px rgba(0, 0, 0, 0.42);
+}
+
+.hero-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+.hero-card-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+.hero-card-sub {
+  font-weight: 400;
+  opacity: 0.92;
+}
+
+/* Apple Icon Squircles */
+.icon-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+/* ==========================================================================
+   AUTHENTIC IOS UISegmentedControl
+   ========================================================================== */
+.seg-control {
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--hig-fill);
+  border: 0.5px solid var(--hig-separator);
+  gap: 2px;
+}
+.seg-btn {
+  min-height: 34px;
+  border-radius: 8.5px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink-muted);
+  transition: background-color 180ms var(--hig-spring), color 160ms ease, box-shadow 180ms ease;
+}
+.seg-btn.is-active {
+  background: var(--hig-surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(29, 21, 46, 0.10), 0 0 0 0.5px rgba(29, 21, 46, 0.05);
+}
+body.theme-dark .seg-control {
+  background: rgba(255, 255, 255, 0.07);
+}
+body.theme-dark .seg-btn.is-active {
+  background: #30264A;
+  color: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.40);
+}
+
+/* ==========================================================================
+   APPLE BUTTONS (Filled · Tinted · Gray · Plain) & CHIPS
+   ========================================================================== */
+.btn-primary {
+  min-height: 46px;
+  border-radius: 13px;
+  background: var(--bibble-orchid);
+  border: 0;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 2px 8px rgba(166, 61, 184, 0.22);
+  transition: background-color 150ms ease, transform 140ms var(--hig-spring), opacity 150ms ease;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--bibble-orchid-deep);
+}
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn-primary:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+body.theme-dark .btn-primary {
+  background: #A945BC;
+  color: #FFFFFF;
+}
+body.theme-dark .btn-primary:hover:not(:disabled) {
+  background: #BC55CF;
+}
+
+.btn-secondary {
+  min-height: 44px;
+  border-radius: 13px;
+  background: var(--bibble-orchid-mist);
+  border: 0;
+  color: var(--bibble-orchid-deep);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, transform 140ms var(--hig-spring);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(166, 61, 184, 0.17);
+}
+.btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+body.theme-dark .btn-secondary {
+  background: rgba(223, 135, 235, 0.18);
+  color: #F0B6F7;
+}
+
+.btn-yellow {
+  border-radius: 999px;
+  min-height: 42px;
+  padding: 0 18px;
+  background: #FFFFFF;
+  color: #2A1645;
+  font-weight: 600;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  box-shadow: 0 2px 10px rgba(20, 8, 36, 0.14);
+  transition: transform 150ms var(--hig-spring), background-color 150ms ease;
+}
+.btn-yellow:hover {
+  background: #FFF9E6;
+}
+.btn-yellow:active {
+  transform: scale(0.97);
+}
+
+.outline-chip-btn {
+  min-height: 36px;
+  border-radius: 999px;
+  border: 0.5px solid var(--hig-separator-strong);
+  background: var(--hig-fill);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms ease, transform 140ms var(--hig-spring);
+}
+.outline-chip-btn:hover {
+  background: var(--hig-fill-strong);
+  border-color: var(--hig-separator-strong);
+}
+.outline-chip-btn:active {
+  transform: scale(0.97);
+}
+
+.filter-chip {
+  min-height: 34px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 0.5px solid var(--hig-separator);
+  background: var(--hig-surface);
+  color: var(--ink-body);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease, transform 140ms var(--hig-spring);
+}
+.filter-chip:active {
+  transform: scale(0.96);
+}
+.filter-chip.is-active {
+  background: var(--bibble-orchid);
+  border-color: transparent;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.chip-soft {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--hig-fill);
+  color: var(--ink-body);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.link-btn {
+  font-weight: 500;
+  color: var(--bibble-orchid);
+}
+
+/* ==========================================================================
+   APPLE FORM INPUTS (16px font prevents iOS Safari zoom · Clean Recessed Fill)
+   ========================================================================== */
+.bet-input,
+.bet-textarea,
+.bet-select {
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 0.5px solid var(--hig-separator-strong);
+  background: var(--hig-surface-2);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.bet-input:focus,
+.bet-textarea:focus,
+.bet-select:focus {
+  border-color: var(--bibble-orchid);
+  background: var(--hig-surface);
+  box-shadow: 0 0 0 3.5px rgba(166, 61, 184, 0.16);
+}
+.field-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.search-field {
+  min-height: 42px;
+  border-radius: 12px;
+  border: 0.5px solid var(--hig-separator);
+  background: var(--hig-fill);
+}
+.search-field:focus-within {
+  background: var(--hig-surface);
+  border-color: var(--bibble-orchid);
+  box-shadow: 0 0 0 3px rgba(166, 61, 184, 0.14);
+}
+
+/* ==========================================================================
+   QUIZ & MOCK EXAM OPTIONS (Apple List Selection Aesthetics)
+   ========================================================================== */
+.quiz-option,
+.answer-row {
+  border-radius: 14px;
+  border: 1px solid var(--hig-separator-strong);
+  background: var(--hig-surface);
+  padding: 13px 14px;
+  font-weight: 500;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 140ms var(--hig-spring);
+}
+.quiz-option:active:not(:disabled),
+.answer-row:active:not(:disabled) {
+  transform: scale(0.99);
+}
+.quiz-option.is-selected,
+.answer-row.is-selected {
+  border-color: var(--bibble-orchid);
+  background: var(--bibble-orchid-mist);
+  box-shadow: 0 0 0 1px var(--bibble-orchid);
+}
+
+.mock-q-dot {
+  border-radius: 10px;
+  border: 0.5px solid var(--hig-separator-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   APPLE PRESENTATION SHEETS, MODALS & TALK TO BIBBLE (iMessage Style)
+   ========================================================================== */
+.modal-backdrop {
+  background: rgba(16, 10, 28, 0.38);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.bottom-sheet-card {
+  border-radius: 22px;
+  border: 0.5px solid var(--hig-separator-strong);
+  background: var(--hig-surface);
+  box-shadow: var(--hig-shadow-sheet);
+  overscroll-behavior-y: contain;
+}
+
+/* Authentic iOS Bottom Presentation Sheet with Top Grabber Pill on Phones */
+@media (max-width: 639px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .bottom-sheet-card {
+    width: 100%;
+    max-width: 100% !important;
+    border-radius: 24px 24px 0 0;
+    padding: 10px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+  .bottom-sheet-card::before {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 4.5px;
+    border-radius: 999px;
+    background: var(--hig-separator-strong);
+    margin: 0 auto 10px;
+    flex-shrink: 0;
+  }
+}
+
+/* Talk to Bibble — Apple Messages + Translucent Sheet */
+.talk-sheet {
+  border: 0.5px solid var(--hig-separator-strong) !important;
+  box-shadow: var(--hig-shadow-sheet) !important;
+  overscroll-behavior-y: contain;
+}
+.talk-sheet-header {
+  background: var(--hig-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--hig-separator);
+}
+.chat-bubble {
+  border-radius: 18px;
+  font-size: 14.5px;
+  line-height: 1.48;
+  font-weight: 400;
+}
+.chat-row.is-user .chat-bubble {
+  border-bottom-right-radius: 6px;
+  background: var(--bibble-orchid);
+  color: #FFFFFF;
+}
+.chat-row.is-bibble .chat-bubble {
+  border-bottom-left-radius: 6px;
+  background: var(--hig-surface-2);
+  border: 0.5px solid var(--hig-separator);
+}
+.chat-input-bar {
+  background: var(--hig-glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--hig-separator);
+}
+
+/* Dynamic-Island Inspired Floating Capsule Toast */
+.app-toast {
+  border-radius: 999px !important;
+  padding: 10px 18px !important;
+  background: rgba(29, 21, 46, 0.88) !important;
+  color: #FFFFFF !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 30px rgba(12, 6, 24, 0.28);
+}
+body.theme-dark .app-toast {
+  background: rgba(46, 36, 72, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Refined Floating Bibble Action Button (Clean Apple Floating Control) */
+.fab-bibble {
+  border: 0.5px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 8px 24px rgba(133, 44, 150, 0.24), 0 2px 6px rgba(29, 21, 46, 0.10);
+  transition: transform 200ms var(--hig-spring), opacity 200ms ease, box-shadow 200ms ease;
+}
+.fab-bibble:active {
+  transform: scale(0.92);
+}
+
+/* ==========================================================================
+   HOME WORKFLOW STRIP, OJT HERO & DICTIONARY — CALM APPLE EDITORIAL FINISH
+   ========================================================================== */
+.workflow-guide-strip {
+  background: var(--hig-surface);
+  border: 0.5px solid var(--hig-separator-strong);
+  border-radius: 18px;
+  box-shadow: var(--shadow-soft);
+}
+body.theme-dark .workflow-guide-strip {
+  background: var(--hig-surface);
+  border-color: var(--hig-separator-strong);
+}
+
+.ojt-hero-card,
+.dict-hero-banner {
+  background: var(--hig-surface);
+  border: 0.5px solid var(--hig-separator-strong);
+  box-shadow: var(--shadow-soft);
+}
+body.theme-dark .ojt-hero-card,
+body.theme-dark .dict-hero-banner {
+  background: var(--hig-surface);
+  border-color: var(--hig-separator-strong);
+}
+
+.ojt-clock-card {
+  background: var(--hig-surface);
+  border: 0.5px solid rgba(111, 187, 201, 0.45);
+}
+body.theme-dark .ojt-clock-card {
+  background: var(--hig-surface);
+  border-color: rgba(120, 200, 214, 0.35);
+}
+
+.ojt-kpi-pill {
+  background: var(--hig-surface-2);
+  border: 0.5px solid var(--hig-separator);
+  border-radius: 12px;
+}
+
+.home-milestone-strip {
+  background: var(--hig-surface);
+  border: 0.5px solid var(--hig-separator);
+  border-radius: 14px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* Final v6.0 QA Visual Polishes */
+body.theme-dark .ojt-pct-badge {
+  background: #8E339E;
+  color: #FFFFFF;
+}
+.ojt-subtabs {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ojt-subtabs::-webkit-scrollbar {
+  display: none;
+}
+.onboard-sheet-card .section-row {
+  flex-wrap: nowrap;
+}
+@media (max-width: 520px) {
+  .workflow-steps-inline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+  }
+  .workflow-steps-inline > [aria-hidden="true"] {
+    display: none;
+  }
+}

@@ -12,6 +12,17 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [6.0.0] - 2026-12-27
+
+### Changed
+- **Apple Human Interface Guidelines (HIG) UI/UX Rebuild (`src/styles-apple-hig.css`, `index.html`, `src/main.js`, `public/manifest.webmanifest`, `public/sw.js`):**
+  - Rebuilt the entire visual system around Apple HIG principles (**Clarity, Deference, Depth, Translucent Vibrancy, and 44pt+ Touch Targets**) while 100% preserving the Bibble mascot (all 34 sprites), Fairytopia Orchid/Aqua/Blush/Meadow palette, and every feature.
+  - **Cross-Platform System Typography:** Native `SF Pro Display` / `SF Pro Text` on iOS/iPadOS/macOS with crisp `Inter` / `Roboto` fallback on Android & Desktop Web, Apple Large Titles (`clamp(28px, 3.2vw, 34px)` with tight negative tracking), and tabular numerals on timers/DTR/calculators.
+  - **Translucent Vibrancy Navigation & Surfaces:** Frosted glass sticky top bar, Spotlight-style Global Search, macOS/iPadOS translucent source-list sidebar (`>= 1024px`), iOS frosted bottom tab bar (`< 1024px`, safe-area aware for both iPhone Home Indicator and Android Gesture Navigation), and inset grouped cards with crisp hairline separators.
+  - **Authentic Apple Controls & Sheets:** Recessed `UISegmentedControl`, Filled/Tinted/Gray button hierarchy with Apple spring micro-interactions, iMessage-style frosted Talk to Bibble sheet, iOS presentation bottom sheets with top grabber pills on phones, Dynamic-Island-inspired floating capsule toast, and dynamic Light (`#F6F3F8`) / Elevated Starlight Dark (`#0D0A16`) `theme-color` syncing for iOS Safari & Android Chrome.
+
+---
+
 ## [5.1.0] - 2026-12-23
 
 ### Added

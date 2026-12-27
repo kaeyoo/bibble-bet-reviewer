@@ -1,15 +1,15 @@
 {
   "name": "StudyBibble",
   "short_name": "StudyBibble",
-  "description": "StudyBibble — Fairytopia Bibble-themed Chemical Engineering Technology study hub, AI tutor, Periodic Table, 12 engineering calculators, flashcards, and quizzes.",
+  "description": "StudyBibble — Clean Apple-style 4-Year BET Chemical Engineering Technology study hub & 720-hour OJT companion with Bibble AI, 3D Virtual Lab, 20 calculators, Plant Tools, and Dictionary.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#FFF6F9",
-  "theme_color": "#FFF6F9",
+  "background_color": "#F6F3F8",
+  "theme_color": "#F6F3F8",
   "categories": ["education", "utilities", "productivity"],
   "icons": [
     {
