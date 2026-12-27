@@ -1581,3 +1581,355 @@ body.theme-dark .ios-switch.is-on {
   justify-content: center;
 }
 
+/* ==========================================================================
+   v6.2 AUTHENTIC APPLE UI/UX — ZERO DIVIDER CLUTTER, ZERO AI SLOP, 4 TABS & APPLE PICKERS
+   ========================================================================== */
+
+/* 1. True Apple System Grouped Canvas & Surface Elevation (No Harsh Borders/Lines) */
+:root {
+  --hig-canvas: #F2F2F7;
+  --hig-surface: #FFFFFF;
+  --hig-surface-2: #F2F2F7;
+  --hig-separator: rgba(60, 60, 67, 0.08);
+  --hig-separator-strong: rgba(60, 60, 67, 0.14);
+}
+body.theme-dark {
+  --hig-canvas: #000000;
+  --hig-surface: #1C1C1E;
+  --hig-surface-2: #2C2C2E;
+  --hig-glass: rgba(20, 20, 22, 0.86);
+  --hig-glass-strong: rgba(16, 16, 18, 0.94);
+  --hig-separator: rgba(255, 255, 255, 0.07);
+  --hig-separator-strong: rgba(255, 255, 255, 0.12);
+  --hig-fill: rgba(118, 118, 128, 0.24);
+}
+body {
+  background: var(--hig-canvas) !important;
+}
+
+/* Remove harsh divider lines on Top Bar, Search Bar & Cards */
+.top-bar {
+  border-bottom: none !important;
+  box-shadow: none !important;
+  background: var(--hig-glass) !important;
+}
+.mobile-search-slot {
+  border-bottom: none !important;
+  background: transparent !important;
+  padding: 2px 16px 8px !important;
+}
+.gsearch-bar {
+  border: none !important;
+  background: rgba(118, 118, 128, 0.12) !important;
+  border-radius: 12px !important;
+}
+body.theme-dark .gsearch-bar {
+  background: rgba(118, 118, 128, 0.22) !important;
+}
+.surface-card,
+.subject-tile,
+.module-tile,
+.list-row-card,
+.flashcard-card,
+.ojt-company-card,
+.ojt-doc-row,
+.formula-card,
+.resource-card {
+  border: none !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  border-radius: 18px !important;
+}
+body.theme-dark .surface-card,
+body.theme-dark .subject-tile,
+body.theme-dark .module-tile,
+body.theme-dark .list-row-card,
+body.theme-dark .flashcard-card,
+body.theme-dark .ojt-company-card,
+body.theme-dark .ojt-doc-row,
+body.theme-dark .formula-card,
+body.theme-dark .resource-card {
+  background: #1C1C1E !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body.theme-dark .today-row,
+body.theme-dark .dash-weak-row,
+body.theme-dark .dash-exam-row,
+body.theme-dark .dash-lab-row,
+body.theme-dark .badge-tile,
+body.theme-dark .ojt-kpi-pill {
+  background: #2C2C2E !important;
+  border: none !important;
+}
+.app-sidebar {
+  border-right: none !important;
+}
+.primary-nav {
+  border-top: none !important;
+  box-shadow: 0 -1px 16px rgba(0, 0, 0, 0.06) !important;
+}
+body.theme-dark .primary-nav {
+  box-shadow: 0 -1px 20px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 2. Clean 4-Tab Apple Bottom Bar (Home, Library, Practice, Lab) */
+@media (max-width: 1023px) {
+  .primary-nav.nav-4 {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 3. Refined Apple Editorial Companion Card (Replaces heavy glowing AI-slop gradient) */
+.berry-hero-card.apple-companion-card {
+  background: linear-gradient(145deg, #FFFFFF 0%, #FAF4FC 100%) !important;
+  color: var(--ink-main) !important;
+  border: none !important;
+  box-shadow: 0 2px 12px rgba(29, 21, 46, 0.05) !important;
+  padding: 18px 20px !important;
+  border-radius: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+}
+body.theme-dark .berry-hero-card.apple-companion-card {
+  background: linear-gradient(145deg, #1C1C1E 0%, #261B2E 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+.apple-companion-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bibble-orchid);
+  letter-spacing: -0.01em;
+  margin-bottom: 2px;
+}
+body.theme-dark .apple-companion-kicker {
+  color: #D88CE8;
+}
+.apple-companion-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--ink-main);
+}
+body.theme-dark .apple-companion-title {
+  color: #FFFFFF;
+}
+.apple-companion-sub {
+  margin: 4px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  max-width: 34ch;
+}
+body.theme-dark .apple-companion-sub {
+  color: rgba(235, 235, 245, 0.68);
+}
+.apple-companion-cta {
+  width: auto !important;
+  min-height: 36px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  font-size: 13.5px !important;
+}
+.apple-companion-card .hero-bibble-btn {
+  position: static !important;
+  transform: none !important;
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+  border-radius: 22px;
+  background: var(--bibble-orchid-mist);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+body.theme-dark .apple-companion-card .hero-bibble-btn {
+  background: rgba(196, 108, 214, 0.16);
+}
+.apple-companion-card .hero-bibble-img {
+  width: 72px !important;
+  height: 72px !important;
+  object-fit: contain;
+}
+
+/* Home Subtitle Tappable Term Link + Today | Progress Segmented Control */
+.home-term-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink-muted);
+  transition: opacity 150ms ease;
+}
+.home-term-link:hover {
+  opacity: 0.78;
+}
+.home-term-chev {
+  display: inline-flex;
+  opacity: 0.65;
+  transform: scale(0.8);
+}
+.home-seg-control {
+  margin-top: -2px;
+}
+.top-bibble-btn {
+  color: var(--bibble-orchid) !important;
+}
+body.theme-dark .top-bibble-btn {
+  color: #D88CE8 !important;
+}
+
+/* 4. Authentic Apple-Style Picker Trigger & Frosted Bottom Picker Sheet */
+.apple-picker-trigger {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: none;
+  background: var(--hig-surface-2);
+  color: var(--ink-main);
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+.apple-picker-trigger:active {
+  transform: scale(0.99);
+}
+.apple-picker-value {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apple-picker-chev {
+  color: var(--ink-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.apple-picker-sheet {
+  max-width: 480px !important;
+  max-height: 82dvh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 18px !important;
+}
+.apple-picker-head {
+  padding-bottom: 6px;
+  flex-shrink: 0;
+}
+.apple-picker-done {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: var(--bibble-orchid) !important;
+  padding: 6px 4px !important;
+}
+.apple-picker-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.apple-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.apple-picker-group {
+  background: var(--hig-surface-2);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.apple-picker-item {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 0.5px solid var(--hig-separator);
+  background: transparent;
+  color: var(--ink-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.apple-picker-item:last-child {
+  border-bottom: 0;
+}
+.apple-picker-item:hover {
+  background: var(--bibble-orchid-mist);
+}
+.apple-picker-item.is-selected .apple-picker-item-title {
+  color: var(--bibble-orchid);
+  font-weight: 600;
+}
+body.theme-dark .apple-picker-item.is-selected .apple-picker-item-title {
+  color: #D88CE8;
+}
+.apple-picker-item-title {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.apple-picker-check {
+  color: var(--bibble-orchid);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  flex-shrink: 0;
+}
+body.theme-dark .apple-picker-check {
+  color: #D88CE8;
+}
+
+/* Settings Inline Display Name Editor & Onboarding Name Input */
+.settings-name-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-name-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px !important;
+  font-size: 14.5px !important;
+}
+.apple-onboard-input {
+  text-align: center;
+  font-size: 17px !important;
+  font-weight: 500 !important;
+  min-height: 50px !important;
+  border-radius: 14px !important;
+}
+
+/* Remove harsh borders inside Settings groups & disclosures too */
+.settings-profile-card,
+.settings-group,
+.apple-tour-preview,
+.apple-tour-features {
+  border: none !important;
+}
+.apple-disclosure[open] > .apple-disclosure-summary {
+  border-bottom: none !important;
+  padding-bottom: 4px;
+}
+
+

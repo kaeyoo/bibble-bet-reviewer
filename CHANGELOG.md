@@ -12,6 +12,19 @@ _Add upcoming features, fixes, or study-pack updates here before tagging the nex
 
 ---
 
+## [6.2.0] - 2026-12-27
+
+### Changed
+- **4-Tab Apple Navigation (`Home · Library · Practice · Lab`):** Merged `Dashboard` cleanly into `Home` via an Apple `Today | Progress` segmented control so the bottom navigation stays calm at exactly 4 tabs while keeping 100% of analytics, exam countdowns, and 4th-year OJT access.
+- **Global Year & Term Picker Moved Exclusively to Settings:** Removed the top `.context-bar` dropdown from the main UI; Year & Term is now managed inside **Settings** (and during **Onboarding**) using a frosted **Apple Bottom Picker Sheet** (`#applePickerModal`) instead of raw OS `<select>` dialogs.
+- **Zero Harsh Divider Lines & Authentic Apple HIG Polish:** Removed decorative sky sparkles, heavy card/header divider borders, glowing gradient hero hype copy, and the overlapping floating mobile FAB (Bibble AI now sits cleanly in the Top Bar on Mobile and Sidebar on Desktop). Switched to true Apple system grouped surfaces (`#F2F2F7` / `#FFFFFF` Light, `#000000` / `#1C1C1E` OLED Dark).
+- **Name-First Apple Onboarding & App Tour (`#onboardingModal`):** Step 1 greets the student and asks for their preferred name first (independent of login; Google Cloud Sync lives cleanly in Settings), Step 2 provides an Apple-style 4-Year segmented & checkmark Term picker with live unlock preview, and Steps 3–5 tour the 4 tabs, Active Recall/Lab/Bibble AI, and Settings.
+
+### Fixed
+- **Strict Year & Term Validation Across All Modules:** Fixed `populateUploadSubjects()` (Library → My Notes), `populateExamSubjects()` (Add Exam Deadline), and Global Search term/subject filters so selecting any Year & Term (e.g. `1st Year · 1st Term`) strictly restricts subject pickers to that term's subjects only, replacing native OS radio popups with the frosted Apple Picker Sheet.
+
+---
+
 ## [6.1.0] - 2026-12-27
 
 ### Added

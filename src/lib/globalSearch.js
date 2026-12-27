@@ -430,20 +430,37 @@ export function createGlobalSearchController({
 
   function populateTermDropdown() {
     if (!termSelect) return;
+    const activeTerm = getCurrentTerm();
+    const activeIdx = Math.max(0, ALL_TERM_KEYS.indexOf(activeTerm));
+    const allowedKeys = ALL_TERM_KEYS.slice(0, activeIdx + 1);
     const opts = [
-      '<option value="all">All years &amp; terms</option>',
-      ...ALL_TERM_KEYS.map((k) => `<option value="${esc(k)}">${esc(CURRICULUM[k]?.name || k)}</option>`),
+      `<option value="${esc(activeTerm)}">${esc(CURRICULUM[activeTerm]?.name || activeTerm)} (Current)</option>`,
+      ...allowedKeys
+        .filter((k) => k !== activeTerm)
+        .map((k) => `<option value="${esc(k)}">${esc(CURRICULUM[k]?.name || k)}</option>`),
     ];
+    if (allowedKeys.length > 1) {
+      opts.push('<option value="all">All unlocked terms</option>');
+    }
     termSelect.innerHTML = opts.join('');
-    termSelect.value = termFilter === 'all' || ALL_TERM_KEYS.includes(termFilter) ? termFilter : 'all';
+    if (termFilter !== 'all' && !allowedKeys.includes(termFilter)) {
+      termFilter = activeTerm;
+    }
+    if (termFilter === 'all' && allowedKeys.length <= 1) {
+      termFilter = activeTerm;
+    }
+    termSelect.value = termFilter;
   }
   populateTermDropdown();
 
   function populateSubjectDropdown() {
     if (!subjSelect) return;
     const prev = subjFilter;
-    const opts = [{ code: 'all', label: 'All subjects' }];
-    const terms = termFilter === 'all' ? Object.keys(CURRICULUM) : [termFilter];
+    const activeTerm = getCurrentTerm();
+    const activeIdx = Math.max(0, ALL_TERM_KEYS.indexOf(activeTerm));
+    const allowedKeys = ALL_TERM_KEYS.slice(0, activeIdx + 1);
+    const opts = [{ code: 'all', label: 'All subjects in term' }];
+    const terms = termFilter === 'all' ? allowedKeys : [allowedKeys.includes(termFilter) ? termFilter : activeTerm];
     const seen = new Set();
     terms.forEach((tk) => {
       (CURRICULUM[tk]?.subjects || []).forEach((s) => {
@@ -455,7 +472,7 @@ export function createGlobalSearchController({
     });
     (getUserReviewers() || []).forEach((rev) => {
       const code = rev.subjectCode;
-      if (code && !seen.has(code)) {
+      if (code && !seen.has(code) && (!rev.term || rev.term === activeTerm || terms.includes(rev.term))) {
         seen.add(code);
         opts.push({ code, label: `${code} (My notes)` });
       }
@@ -700,6 +717,7 @@ export function createGlobalSearchController({
   function syncTermFromPicker(nextTerm) {
     termFilter = nextTerm || 'second';
     subjFilter = 'all';
+    populateTermDropdown();
     if (termSelect) termSelect.value = termFilter;
     populateSubjectDropdown();
     renderActiveInlineChips();
